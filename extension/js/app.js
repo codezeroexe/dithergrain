@@ -37,7 +37,10 @@
     { value: 'tide', title: 'Tide', text: 'A sea line that rises and breaks.' },
     { value: 'contour', title: 'Contour', text: 'Height lines that shift like a map of moving ground.' },
     { value: 'snow', title: 'Snow', text: 'Slow flakes, settling at the bottom.' },
-    { value: 'koi', title: 'Koi pond', text: 'Koi swimming under lily pads in moving water. Press the water to feed them.' }
+    { value: 'koi', title: 'Koi pond', text: 'Koi swimming under lily pads in moving water. Press the water to feed them.' },
+    { value: 'embers', title: 'Embers', text: 'A low fire with sparks rising and cooling as they climb. Press anywhere to throw sparks.' },
+    { value: 'orbit', title: 'Orbit', text: 'A sun and five planets on tilted orbits, a ringed giant and a moon. Press the sky to send a comet.' },
+    { value: 'aurora', title: 'Aurora', text: 'Curtains of northern lights folding over dark hills. Press the sky to send a surge along them.' }
   ];
   var DEFAULTS = {
     v: 2, field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
@@ -49,6 +52,8 @@
     align: 'left', valign: 'middle', gap: 'Tight', showDate: true, showSearch: true, hints: true, showName: true,
     infoPlace: 'corner', space: 'Normal', infoTime: true, showWeather: true, infoFace: 'mono', greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
     btnFocus: true, btnTheme: true, btnSettings: true, ripples: false, changeAnim: true,
+    color: 'mono', amount: {}, dateFmt: 'long', units: 'C', dayField: 'drift', nightField: 'night', dayAt: '07:00', nightAt: '19:00', battery: 'move',
+    notes: false, noteText: '', timer: false, timerMin: 25, timerEnd: 0, timerLeft: 0, recent: false,
     searchStyle: 'Brackets', advanced: false, logoFace: 'pixel', logoWord: true, userName: '', greetLines: 'two', searchSize: 'M', tile: 'S', linksPlace: 'top',
     links: [
       { name: 'Mail', url: 'https://mail.google.com' },
@@ -107,6 +112,10 @@
       if (!(k in o)) return;
       var v = o[k], d = DEFAULTS[k];
       if (k === 'links') s.links = cleanLinks(v);
+      else if (k === 'amount') {
+        s.amount = {};
+        if (v && typeof v === 'object' && !Array.isArray(v)) FIELDS.forEach(function (f) { var a = v[f.value]; if (typeof a === 'number' && isFinite(a)) s.amount[f.value] = Math.max(0, Math.min(100, a)); });
+      } else if (k === 'noteText') s.noteText = typeof v === 'string' ? v.slice(0, 20000) : '';
       else if (k === 'city') {
         s.city = v && isFinite(v.lat) && isFinite(v.lon) && Math.abs(v.lat) <= 90 && Math.abs(v.lon) <= 180
           ? { name: String(v.name || '').slice(0, 80), lat: +v.lat, lon: +v.lon } : null;
@@ -247,6 +256,19 @@
     return now;
   }
 
+  // true while the computer runs on battery, when asked to watch for it
+  function useOnBattery(watch) {
+    var st = useState(false), on = st[0], set = st[1];
+    useEffect(function () {
+      if (!watch || !navigator.getBattery) { set(false); return; }
+      var bat = null, live = true;
+      function upd() { if (live && bat) set(!bat.charging); }
+      navigator.getBattery().then(function (b) { bat = b; upd(); b.addEventListener('chargingchange', upd); }, function () {});
+      return function () { live = false; if (bat) bat.removeEventListener('chargingchange', upd); };
+    }, [watch]);
+    return on;
+  }
+
   // ---- weather (Open-Meteo, no key) --------------------------------------
   function useWeather(city) {
     var st = useState(null), w = st[0], set = st[1];
@@ -256,7 +278,7 @@
       function load() {
         fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
           var t = d && d.current && +d.current.temperature_2m;
-          if (isFinite(t)) set({ temp: Math.round(t), word: WMO[d.current.weather_code] || 'Unknown' }); else set({ error: true });
+          if (isFinite(t)) set({ temp: Math.round(t * 10) / 10, word: WMO[d.current.weather_code] || 'Unknown' }); else set({ error: true });
         }).catch(function () { set({ error: true }); });
       }
       load(); var id = setInterval(load, 30 * 60 * 1000); return function () { clearInterval(id); };
@@ -312,7 +334,7 @@
         parsed.bang ? h('span', { className: 'chip' }, h(D.Scramble, { text: parsed.bang.name })) : null,
         h('input', {
           ref: inputRef, value: q, onChange: change, onKeyDown: key, autoFocus: true, spellCheck: false, autoComplete: 'off',
-          'aria-label': 'Search or type an address', placeholder: 'Search ' + p.engine + ', or type ! for a site',
+          'aria-label': 'Search or type an address', placeholder: window.innerWidth < 640 ? 'Search ' + p.engine : 'Search ' + p.engine + ', or type ! for a site',
           role: 'combobox', 'aria-expanded': list.length > 0, 'aria-controls': 'bangs'
         }),
         h('span', { className: 'kbd', 'aria-hidden': true }, q ? 'Enter' : '/'),
@@ -666,15 +688,83 @@
         h(D.Button, { variant: 'quiet', size: 'sm', onClick: forget }, 'Stop reading bookmarks')));
   }
 
+  // ---- settings controls ------------------------------------------------------
+  // The panel's own controls, drawn here rather than taken from the library, so every row has the
+  // same height, the same outline and the same filled selection.
+  function Opt(p) { // a row of choices; the chosen one is filled
+    var refs = useRef([]), n = p.options.length;
+    return h('div', { className: 'opts' + (p.grid ? ' grid' : ''), role: 'radiogroup', 'aria-label': p.label, style: p.grid ? { gridTemplateColumns: 'repeat(' + p.grid + ', 1fr)' } : null }, p.options.map(function (o, i) {
+      var on = o.v === p.value;
+      return h('button', {
+        key: o.v, type: 'button', role: 'radio', 'aria-checked': on, tabIndex: on || (i === 0 && !p.options.some(function (x) { return x.v === p.value; })) ? 0 : -1,
+        ref: function (el) { refs.current[i] = el; }, className: 'op' + (on ? ' on' : ''), style: o.style, title: o.title,
+        onClick: function () { p.onChange(o.v); },
+        onKeyDown: function (e) {
+          var d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0; if (!d) return;
+          e.preventDefault(); var j = (i + d + n) % n; p.onChange(p.options[j].v); refs.current[j] && refs.current[j].focus();
+        }
+      }, o.label);
+    }));
+  }
+  function Tog(p) { // on or off
+    return h('button', { type: 'button', role: 'switch', 'aria-checked': !!p.on, 'aria-label': p.label, className: 'tog' + (p.on ? ' on' : ''), onClick: function () { p.onChange(!p.on); } }, h('i'));
+  }
+  function Meter(p) { // a number, as a row of ticks: press or drag along it, or use the arrow keys
+    var ref = useRef(null), N = 20;
+    var fmt = p.format ? p.format(p.value) : String(p.value);
+    function clamp(v) { return Math.max(p.min, Math.min(p.max, +(Math.round(v / p.step) * p.step).toFixed(4))); }
+    function from(x) { var r = ref.current.getBoundingClientRect(), f = Math.max(0, Math.min(1, (x - r.left) / r.width)); var v = clamp(p.min + f * (p.max - p.min)); if (v !== p.value) p.onChange(v); }
+    var on = Math.round((p.value - p.min) / (p.max - p.min) * N);
+    return h('div', { className: 'meter' },
+      h('div', {
+        ref: ref, className: 'mt', role: 'slider', tabIndex: 0, 'aria-label': p.label, 'aria-valuemin': p.min, 'aria-valuemax': p.max, 'aria-valuenow': p.value, 'aria-valuetext': fmt,
+        onPointerDown: function (e) { if (e.button) return; e.preventDefault(); ref.current.focus(); ref.current.setPointerCapture(e.pointerId); from(e.clientX); },
+        onPointerMove: function (e) { if (ref.current.hasPointerCapture(e.pointerId)) from(e.clientX); },
+        onKeyDown: function (e) {
+          var d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+          if (e.key === 'Home') d = -1e9; if (e.key === 'End') d = 1e9; if (!d) return;
+          e.preventDefault(); p.onChange(clamp(p.value + d * p.step));
+        }
+      }, Array.apply(null, Array(N)).map(function (_, i) { return h('i', { key: i, className: i < on ? (i === on - 1 ? 'on end' : 'on') : '' }); })),
+      h('output', { className: 'mv' }, fmt));
+  }
+  function Pick(p) { // a short menu, for lists too long to show as a row
+    var o = useState(false), open = o[0], setOpen = o[1], up = useState(false), ref = useRef(null);
+    var cur = p.options.find(function (x) { return x.v === p.value; }) || p.options[0];
+    useEffect(function () {
+      if (!open) return;
+      var r = ref.current.getBoundingClientRect(); up[1](r.bottom + p.options.length * 34 + 16 > innerHeight);
+      function off(e) { if (ref.current && !ref.current.contains(e.target)) setOpen(false); }
+      function key(e) { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } }
+      addEventListener('pointerdown', off, true); addEventListener('keydown', key, true);
+      return function () { removeEventListener('pointerdown', off, true); removeEventListener('keydown', key, true); };
+    }, [open]);
+    function step(d) { var i = p.options.indexOf(cur), j = Math.max(0, Math.min(p.options.length - 1, i + d)); p.onChange(p.options[j].v); }
+    return h('div', { className: 'pick' + (open ? ' open' : '') + (up[0] ? ' up' : ''), ref: ref },
+      h('button', {
+        type: 'button', className: 'pk', 'aria-haspopup': 'listbox', 'aria-expanded': open, 'aria-label': p.label + ': ' + cur.label,
+        onClick: function () { setOpen(!open); },
+        onKeyDown: function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); step(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); } }
+      }, h('span', null, cur.label), h('svg', { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': true }, h('path', { d: 'M3 4.5 6 7.5 9 4.5', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }))),
+      open ? h('ul', { className: 'pl', role: 'listbox', 'aria-label': p.label }, p.options.map(function (x) {
+        return h('li', { key: x.v, role: 'option', 'aria-selected': x.v === p.value, className: x.v === p.value ? 'on' : '', onClick: function () { p.onChange(x.v); setOpen(false); } }, x.label);
+      })) : null);
+  }
+  function opts(list) { return list.map(function (x) { return Array.isArray(x) ? { v: x[0], label: x[1] } : { v: x, label: x }; }); }
+
   // ---- settings data --------------------------------------------------------
   var SEARCH_STYLES = ['Brackets', 'Outline', 'Filled', 'Line', 'Pill', 'Bare'];
   var INTROS = ['Field', 'Quick', 'None'];
   var INTRO_TEXT = {
-    Field: 'The background builds itself: stars ignite on Night, the shower starts on Rain, the sea rises on Tide, lines draw in on Contour, snow starts falling on Snow, fog gathers on Drift, a drop ripples out and the koi swim in on Koi pond. Then the page arrives.',
+    Field: 'Each background builds itself first: stars ignite, the rain starts, the fire catches, the planets are set on their orbits. Then the page arrives.',
     Quick: 'The same, at double speed.',
     None: 'Everything is there at once.'
   };
   var SPACE = { Tight: 6, Normal: 12, Roomy: 20 };
+  // what the amount control changes, for each background
+  var AMOUNT = { drift: 'How thick the fog is', night: 'How many stars', rain: 'How heavy the rain is', tide: 'How high the waves run', contour: 'How many height lines', snow: 'How much snow falls', koi: 'How many koi', embers: 'How many sparks fly', orbit: 'How many stars and rocks', aurora: 'How bright the lights are' };
+  var CLOCK_CHANGE = [['plain', 'None'], ['roll', 'Roll'], ['dither', 'Dither'], ['dissolve', 'Dissolve'], ['scramble', 'Scramble'], ['flap', 'Split-flap']];
+  var CLOCK_TEXT = { plain: 'Digits swap at once', roll: 'Digits roll over', dither: 'A changing digit passes through dither', dissolve: 'The old digit breaks into the background\u2019s characters', scramble: 'The digit shuffles before it settles', flap: 'Digits flip like a departures board' };
   var FACES = {
     sans: { font: '"Geist", system-ui, sans-serif', weight: 550, ls: -0.055 },
     mono: { font: '"Geist Mono", ui-monospace, monospace', weight: 500, ls: -0.06 },
@@ -694,30 +784,32 @@
       img.onerror = no; img.src = url;
     });
   }
+  function amountOf(s, field) { var a = s.amount && s.amount[field]; return typeof a === 'number' && isFinite(a) ? a : s.density; }
+  function dateText(s, d) {
+    if (s.dateFmt === 'iso') return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    if (s.dateFmt === 'num') return d.toLocaleDateString();
+    if (s.dateFmt === 'short') return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  }
+  function hasSessionsApi() { return isExt && chrome.permissions; }
 
-  // ---- settings panel: floating, one section at a time -----------------------
-  var SW = 18; // switch height in px: the switch draws its knob for this size, so the CSS must not resize it
+  // ---- settings panel: a sheet down the right side, sections in a rail ----------
   function Settings(p) {
     var s = p.s, set = p.set;
-    var tab = useState('Look'), cur = tab[0], setCur = tab[1];
+    var tab = useState('Background'), cur = tab[0], setCur = tab[1];
     var cs = useState(''), city = cs[0], setCity = cs[1];
     var bs = useState(false), busy = bs[0], setBusy = bs[1];
-    var fileRef = useRef(null), adv = s.advanced;
-    // one row: label and hint on the left, the control on the right
-    function row(label, hint, ctl, key) { return h('div', { className: 'r', key: key || label }, h('div', { className: 'rl' }, h('b', null, label), hint ? h('small', null, hint) : null), h('div', { className: 'rc' }, ctl)); }
-    function group(title, rows) { rows = rows.filter(Boolean); return rows.length ? h('section', { className: 'grp', key: title }, title ? h('h4', null, title) : null, h('div', { className: 'card' }, rows)) : null; }
-    function seg(key, opts, map) {
-      var to = map || {}, from = {}; Object.keys(to).forEach(function (k) { from[to[k]] = k; });
-      return h(D.Segmented, { label: key, options: opts, value: from[s[key]] || s[key], onChange: function (v) { var o = {}; o[key] = to[v] || v; set(o); } });
-    }
-    function sw(key, label) { return h(D.Check, { type: 'switch', size: SW, checked: !!s[key], 'aria-label': label, onChange: function (e) { var o = {}; o[key] = e.target.checked; set(o); } }); }
-    function sel(key, opts, map) {
-      var to = map || {}, from = {}; Object.keys(to).forEach(function (k) { from[to[k]] = k; });
-      return h(D.Select, { label: '', options: opts, value: from[s[key]] || s[key], onChange: function (v) { var o = {}; o[key] = to[v] || v; set(o); } });
-    }
-    function num(key, min, max, step, unit) { return h(D.Slider, { label: '', value: s[key], min: min, max: max, step: step, format: function (v) { return v + (unit || ''); }, onChange: function (v) { var o = {}; o[key] = v; set(o); } }); }
-    function face(key) { return seg(key, Object.keys(FACE_OPTS), FACE_OPTS); }
-    function btn(label, on) { return h(D.Button, { variant: 'secondary', size: 'sm', onClick: on }, label); }
+    var fileRef = useRef(null), bodyRef = useRef(null), adv = s.advanced;
+    // one row: label and hint on the left, the control on the right; wide controls go under the label
+    function row(label, hint, ctl, wide) { return h('div', { className: 'r' + (wide ? ' wide' : ''), key: label }, h('div', { className: 'rl' }, h('b', null, label), hint ? h('small', null, hint) : null), h('div', { className: 'rc' }, ctl)); }
+    function group(title, rows) { rows = rows.filter(Boolean); return rows.length ? h('section', { className: 'grp', key: title || rows.length }, title ? h('h4', null, title) : null, h('div', { className: 'card' }, rows)) : null; }
+    function patch(key, v) { var o = {}; o[key] = v; set(o); }
+    function opt(key, list, grid) { return h(Opt, { label: key, options: opts(list), value: s[key], grid: grid, onChange: function (v) { patch(key, v); } }); }
+    function tog(key, label) { return h(Tog, { on: !!s[key], label: label, onChange: function (v) { patch(key, v); } }); }
+    function pick(key, list, label) { return h(Pick, { label: label || key, options: opts(list), value: s[key], onChange: function (v) { patch(key, v); } }); }
+    function meter(key, min, max, step, fmt, label) { return h(Meter, { label: label || key, value: s[key], min: min, max: max, step: step, format: fmt, onChange: function (v) { patch(key, v); } }); }
+    function face(key) { return h(Opt, { label: 'Font', value: s[key], options: Object.keys(FACE_OPTS).map(function (k) { var f = FACES[FACE_OPTS[k]]; return { v: FACE_OPTS[k], label: k, style: { fontFamily: f.font } }; }), onChange: function (v) { patch(key, v); } }); }
+    function btn(label, on, extra) { return h('button', { type: 'button', className: 'sbtn' + (extra ? ' ' + extra : ''), onClick: on }, label); }
     function findCity() {
       if (!city.trim()) return;
       setBusy(true);
@@ -743,122 +835,162 @@
         .catch(function () { p.toast('That file is not a settings file'); });
       e.target.value = '';
     }
-    var LOGOS = { 'Dithergrain': 'grain', Helium: 'helium', Chrome: 'chrome', Word: 'word', 'Your image': 'image' };
+    // recently closed tabs need Chrome's "sessions" permission, asked for when you turn the list on
+    function toggleRecent(on) {
+      if (!on) { set({ recent: false }); return; }
+      if (!hasSessionsApi()) { p.toast('Recently closed tabs work in the extension only'); return; }
+      chrome.permissions.request({ permissions: ['sessions'] }).then(function (ok) {
+        if (ok) set({ recent: true }); else p.toast('Chrome did not allow reading recently closed tabs');
+      }, function () { p.toast('Chrome did not allow reading recently closed tabs'); });
+    }
+    var LOGOS = [['grain', 'Dithergrain'], ['helium', 'Helium'], ['chrome', 'Chrome'], ['word', 'Word'], ['image', 'Your image']];
+    var fieldOpts = FIELDS.map(function (f) { return [f.value, f.title]; });
+    var amount = amountOf(s, s.field);
     var tabs = {
-      Look: function () {
+      Background: function () {
         return [
-          h('section', { className: 'grp', key: 'bg' }, h('h4', null, 'Background'),
-            h('div', { className: 'thumbs', role: 'radiogroup', 'aria-label': 'Field style' }, FIELDS.map(function (f) {
-              return h('button', { key: f.value, type: 'button', role: 'radio', 'aria-checked': s.field === f.value, className: 'thumb' + (s.field === f.value ? ' on' : ''), onClick: function () { set({ field: f.value }); }, title: f.text },
-                h('span', { className: 'tp', 'aria-hidden': true }, THUMB[f.value]), h('span', { className: 'tn' }, f.title));
-            }))),
-          group('Appearance', [
-            row('Theme', null, seg('theme', ['Dark', 'Light'], { Dark: 'dark', Light: 'light' })),
-            row('Position', 'Where the center piece, search and shortcuts sit', seg('align', ['Left', 'Center', 'Right'], { Left: 'left', Center: 'center', Right: 'right' })),
-            adv ? row('Height', null, seg('valign', ['Top', 'Middle', 'Bottom'], { Top: 'top', Middle: 'middle', Bottom: 'bottom' })) : null,
-            adv ? row('Spacing', 'Between the clock, search and shortcuts', seg('gap', ['Tight', 'Normal', 'Roomy'])) : null,
-            row('Clear space', 'The empty margin the field keeps around text and buttons', seg('space', ['Tight', 'Normal', 'Roomy'])),
-            row('Focus mode', 'Just the center piece and search', sw('focus', 'Focus mode'))
+          h('section', { className: 'grp', key: 'bg' },
+            h('div', { className: 'thumbs', role: 'radiogroup', 'aria-label': 'Background' }, FIELDS.map(function (f) {
+              var on = s.field === f.value;
+              return h('button', {
+                key: f.value, type: 'button', role: 'radio', 'aria-checked': on, className: 'thumb' + (on ? ' on' : ''), title: f.text,
+                onClick: function () { if (s.rotate !== 'Never' && s.rotate) { set({ field: f.value, rotate: 'Never' }); p.toast('Automatic change turned off'); } else set({ field: f.value }); }
+              }, h('span', { className: 'tp', 'aria-hidden': true }, THUMB[f.value]), h('span', { className: 'tn' }, f.title));
+            })),
+            h('p', { className: 'hint' }, (FIELDS.find(function (f) { return f.value === s.field; }) || FIELDS[0]).text)),
+          group('Look', [
+            row('Color', s.color === 'color' ? 'Each background in its own colors' : 'Shades of gray', opt('color', [['mono', 'Monochrome'], ['color', 'Color']])),
+            row('Amount', AMOUNT[s.field], h(Meter, { label: 'Amount', value: amount, min: 0, max: 100, step: 5, format: function (v) { return v + '%'; }, onChange: function (v) { var a = Object.assign({}, s.amount); a[s.field] = v; set({ amount: a }); } })),
+            row('Speed', null, meter('speed', 0, 10, 1)),
+            adv ? row('Cell size', 'Smaller cells, finer grain', meter('cell', 8, 22, 1, function (v) { return v + 'px'; })) : null,
+            row('Light under the pointer', null, tog('pointer', 'Light under the pointer')),
+            adv ? row('Ripples', 'On click and typing', tog('ripples', 'Ripples')) : null
           ]),
-          group('Field', [
-            adv ? row('Cell size', null, num('cell', 8, 22, 1, 'px')) : null,
-            row('Speed', null, num('speed', 0, 10, 1, '')),
-            adv ? row('Density', null, num('density', 0, 100, 5, '%')) : null,
-            row('Light under the pointer', null, sw('pointer', 'Light under the pointer')),
-            adv ? row('Ripples', 'On click and typing', sw('ripples', 'Ripples')) : null,
-            adv ? row('Change field', s.rotate === 'Never' ? null : 'Takes effect from the next tab', sel('rotate', ['Never', 'Each tab', 'Hourly', 'Daily'])) : null
+          group('Change by itself', [
+            row('Change', s.rotate === 'By time' ? 'One background by day, another by night' : s.rotate === 'Never' ? null : 'Takes effect from the next tab', pick('rotate', [['Never', 'Never'], ['Each tab', 'Each tab'], ['Hourly', 'Every hour'], ['Daily', 'Every day'], ['By time', 'By time of day']], 'Change')),
+            s.rotate === 'By time' ? row('By day', null, pick('dayField', fieldOpts, 'By day')) : null,
+            s.rotate === 'By time' ? row('By night', null, pick('nightField', fieldOpts, 'By night')) : null,
+            s.rotate === 'By time' ? row('Day starts', null, h('input', { type: 'time', className: 'tin time', value: s.dayAt, 'aria-label': 'Day starts', onChange: function (e) { if (/^\d\d:\d\d$/.test(e.target.value)) set({ dayAt: e.target.value }); } })) : null,
+            s.rotate === 'By time' ? row('Night starts', null, h('input', { type: 'time', className: 'tin time', value: s.nightAt, 'aria-label': 'Night starts', onChange: function (e) { if (/^\d\d:\d\d$/.test(e.target.value)) set({ nightAt: e.target.value }); } })) : null
+          ])
+        ];
+      },
+      Layout: function () {
+        return [
+          group('', [
+            row('Theme', null, opt('theme', [['dark', 'Dark'], ['light', 'Light']])),
+            row('Position', 'Where the center piece, search and shortcuts sit', opt('align', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']])),
+            adv ? row('Height', null, opt('valign', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']])) : null,
+            adv ? row('Spacing', 'Between the clock, search and shortcuts', opt('gap', ['Tight', 'Normal', 'Roomy'])) : null,
+            row('Clear space', 'The margin the background keeps around text and buttons', opt('space', ['Tight', 'Normal', 'Roomy'])),
+            row('Focus mode', 'Just the center piece and search', tog('focus', 'Focus mode'))
           ])
         ];
       },
       Center: function () {
         return [
-          group('', [row('Center piece', null, sel('hero', ['Clock', 'Greeting', 'Logo', 'Nothing'], { Clock: 'clock', Greeting: 'greeting', Logo: 'logo', Nothing: 'minimal' }))]),
+          group('', [row('Center piece', null, opt('hero', [['clock', 'Clock'], ['greeting', 'Greeting'], ['logo', 'Logo'], ['minimal', 'Nothing']]))]),
           s.hero === 'clock' ? group('Clock', [
             row('Font', null, face('clock')),
-            row('Change', s.clockStyle === 'dither' ? 'A changing digit passes through dither' : s.clockStyle === 'roll' ? 'Digits roll over' : 'Digits swap at once', seg('clockStyle', ['Dither', 'Roll', 'None'], { Dither: 'dither', Roll: 'roll', None: 'plain' })),
-            row('24-hour', null, h(D.Check, { type: 'switch', size: SW, checked: s.hours === '24 h', 'aria-label': '24-hour', onChange: function (e) { set({ hours: e.target.checked ? '24 h' : '12 h' }); } })),
-            row('Seconds', null, sw('seconds', 'Seconds')),
-            row('Size', null, num('heroSize', 40, 160, 5, '%'))
+            row('Change', CLOCK_TEXT[s.clockStyle], opt('clockStyle', CLOCK_CHANGE, 3), true),
+            row('24-hour', null, h(Tog, { on: s.hours === '24 h', label: '24-hour', onChange: function (v) { set({ hours: v ? '24 h' : '12 h' }); } })),
+            row('Seconds', null, tog('seconds', 'Seconds')),
+            row('Size', null, meter('heroSize', 40, 160, 5, function (v) { return v + '%'; }, 'Size'))
           ]) : null,
           s.hero === 'greeting' ? group('Greeting', [
             row('Your name', 'Some lines greet you by it', h('input', { className: 'tin', value: s.userName, maxLength: 24, placeholder: 'Name', 'aria-label': 'Your name', onChange: function (e) { set({ userName: e.target.value }); } })),
-            row('Lines', s.greetLines === 'one' ? 'One line, as wide as the page allows' : 'Wraps onto two lines', seg('greetLines', ['One', 'Two'], { One: 'one', Two: 'two' })),
+            row('Lines', s.greetLines === 'one' ? 'One line, as wide as the page allows' : 'Wraps onto two lines', opt('greetLines', [['one', 'One'], ['two', 'Two']])),
             row('Font', null, face('greetFace')),
-            row('Time under it', null, sw('greetClock', 'Time under it')),
-            row('Size', 'A line for the time of day, kept for an hour', num('heroSize', 40, 160, 5, '%'))
+            row('Time under it', null, tog('greetClock', 'Time under it')),
+            row('Size', 'A line for the time of day, kept for an hour', meter('heroSize', 40, 160, 5, function (v) { return v + '%'; }, 'Size'))
           ]) : null,
           s.hero === 'logo' ? group('Logo', [
-            row('Logo', s.logoKind === 'word' ? 'Your word, in pixel type' : 'Drawn by the field, in its characters', sel('logoKind', Object.keys(LOGOS), LOGOS)),
+            row('Logo', s.logoKind === 'word' ? 'Your word, in your chosen font' : 'Drawn by the background, in its characters', pick('logoKind', LOGOS, 'Logo')),
             s.logoKind === 'word' ? row('Word', null, h('input', { className: 'tin', value: s.logoText, maxLength: 18, 'aria-label': 'Word', onChange: function (e) { set({ logoText: e.target.value }); } })) : null,
             s.logoKind === 'word' ? row('Font', null, face('logoFace')) : null,
-            s.logoKind === 'helium' || s.logoKind === 'chrome' ? row('Wordmark', 'The name beside the mark', sw('logoWord', 'Wordmark')) : null,
+            s.logoKind === 'helium' || s.logoKind === 'chrome' ? row('Wordmark', 'The name beside the mark', tog('logoWord', 'Wordmark')) : null,
             s.logoKind === 'image' ? row('Picture', s.logoImage ? 'Set' : 'None yet', h('div', { className: 'row' },
               h(D.FileDrop, { accept: 'image/*', onFile: function (f) { shrinkImage(f).then(function (r) { set({ logoImage: r }); p.toast('Logo set'); }, function () { p.toast('That file is not an image'); }); } }, s.logoImage ? 'Replace' : 'Pick'),
-              s.logoImage ? h(D.Button, { variant: 'quiet', size: 'sm', onClick: function () { set({ logoImage: null }); } }, 'Remove') : null)) : null,
-            row('Size', s.logoKind !== 'word' ? 'Smaller cells in Look give a finer logo' : null, num('heroSize', 40, 160, 5, '%'))
+              s.logoImage ? btn('Remove', function () { set({ logoImage: null }); }) : null)) : null,
+            row('Size', s.logoKind !== 'word' ? 'Smaller cells give a finer logo' : null, meter('heroSize', 40, 160, 5, function (v) { return v + '%'; }, 'Size'))
           ]) : null
         ];
       },
-      Shortcuts: function () {
+      'Date and weather': function () {
+        var d = new Date();
         return [
           group('', [
-            row('Show shortcuts', 'Edit on the page to remove or drag', sw('shortcuts', 'Show shortcuts')),
-            row('Place', 'Top is a bookmarks row; More holds the rest', seg('linksPlace', ['Top', 'Center'], { Top: 'top', Center: 'center' })),
-            row('Size', null, seg('tile', ['S', 'M', 'L'])),
-            row('Font', 'Top row and center tiles', face('tileFace')),
-            row('Add your own', null, btn('Add', function () { p.onClose(); p.onAdd(); }))
-          ]),
-          h('section', { className: 'grp', key: 'bm' }, h('h4', null, 'From bookmarks'),
-            h('div', { className: 'card pad' }, h(BookmarkPicker, { links: s.links, setLinks: function (l) { set({ links: l }); }, toast: p.toast })))
-        ];
-      },
-      Info: function () {
-        return [
-          group('', [
-            row('Date', null, sw('showDate', 'Date')),
-            row('Time', 'When the center piece is not a clock', sw('infoTime', 'Time')),
-            row('Weather', 'From Open-Meteo', sw('showWeather', 'Weather')),
+            row('Date', null, tog('showDate', 'Date')),
+            s.showDate ? row('Date format', dateText(s, d), opt('dateFmt', [['long', 'Long'], ['short', 'Short'], ['num', 'Numbers'], ['iso', 'ISO']])) : null,
+            row('Time', 'When the center piece is not a clock', tog('infoTime', 'Time')),
+            row('Weather', 'From Open-Meteo', tog('showWeather', 'Weather')),
             s.showWeather ? row('City', s.city ? s.city.name : 'Not set', h('div', { className: 'row' },
               h('input', { className: 'tin', value: city, placeholder: 'City', 'aria-label': 'City', onChange: function (e) { setCity(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') findCity(); } }),
-              h(D.Button, { variant: 'secondary', size: 'sm', loading: busy, onClick: findCity }, 'Set'))) : null,
-            row('Place', null, seg('infoPlace', ['Corner', 'Center'], { Corner: 'corner', Center: 'center' })),
-            row('Font', 'Date, time and weather', face('infoFace'))
+              btn(busy ? 'Finding' : 'Set', findCity))) : null,
+            s.showWeather ? row('Units', null, opt('units', [['C', '\u00b0C'], ['F', '\u00b0F']])) : null,
+            row('Place', null, opt('infoPlace', [['corner', 'Corner'], ['center', 'Center']])),
+            row('Font', null, face('infoFace'))
           ]),
           group('Corners', [
-            row('Name, bottom left', null, sw('showName', 'Name')),
-            row('Key legend', null, sw('hints', 'Key legend')),
-            row('Focus button', null, sw('btnFocus', 'Focus button')),
-            row('Theme button', null, sw('btnTheme', 'Theme button')),
-            row('Settings button', 'Hidden: point at the corner, or press ,', sw('btnSettings', 'Settings button'))
+            row('Name, bottom left', null, tog('showName', 'Name')),
+            row('Key legend', null, tog('hints', 'Key legend')),
+            row('Focus button', null, tog('btnFocus', 'Focus button')),
+            row('Theme button', null, tog('btnTheme', 'Theme button')),
+            row('Settings button', 'Hidden: point at the corner, or press ,', tog('btnSettings', 'Settings button'))
           ])
         ];
       },
       Search: function () {
         return [
           group('', [
-            row('Search box', 'When off, it appears as you start typing', sw('showSearch', 'Search box')),
-            row('Style', null, sel('searchStyle', SEARCH_STYLES)),
-            row('Search engine', null, sel('engine', Object.keys(ENGINES))),
-            adv ? row('Size', null, seg('searchSize', ['S', 'M', 'L'])) : null,
-            row('Font', 'Search box and suggestions', face('searchFace'))
+            row('Search box', 'When off, it appears as you start typing', tog('showSearch', 'Search box')),
+            row('Style', null, opt('searchStyle', SEARCH_STYLES, 3), true),
+            row('Search engine', null, pick('engine', Object.keys(ENGINES), 'Search engine')),
+            adv ? row('Size', null, opt('searchSize', ['S', 'M', 'L'])) : null,
+            row('Font', null, face('searchFace'))
           ]),
           h('p', { className: 'hint', key: 'h' }, 'Type ! for a site, a sum such as 12*7, or 5 km to mi.')
+        ];
+      },
+      Shortcuts: function () {
+        return [
+          group('', [
+            row('Show shortcuts', 'Right-click one to rename, move or remove it', tog('shortcuts', 'Show shortcuts')),
+            row('Place', s.linksPlace === 'top' ? 'A bookmarks row; More holds the rest' : 'Tiles under the search', opt('linksPlace', [['top', 'Top'], ['center', 'Center']])),
+            row('Size', null, opt('tile', ['S', 'M', 'L'])),
+            row('Font', null, face('tileFace')),
+            row('Add your own', null, btn('Add', function () { p.onClose(); p.onAdd(); }))
+          ]),
+          h('section', { className: 'grp', key: 'bm' }, h('h4', null, 'From bookmarks'),
+            h('div', { className: 'card pad' }, h(BookmarkPicker, { links: s.links, setLinks: function (l) { set({ links: l }); }, toast: p.toast })))
+        ];
+      },
+      Widgets: function () {
+        return [
+          group('', [
+            row('Notes', 'A note on the page, saved as you type', tog('notes', 'Notes')),
+            row('Focus timer', 'Counts down, then the background rings', tog('timer', 'Focus timer')),
+            s.timer ? row('Timer length', null, opt('timerMin', [[15, '15 min'], [25, '25 min'], [50, '50 min']])) : null,
+            row('Recently closed', 'Your last closed tabs, to open again. Chrome asks once', h(Tog, { on: !!s.recent, label: 'Recently closed', onChange: toggleRecent }))
+          ]),
+          h('p', { className: 'hint', key: 'h' }, 'Widgets sit on the side away from the clock. All are off until you turn them on.')
         ];
       },
       Motion: function () {
         return [
           group('Intro', [
-            row('Entrance', INTRO_TEXT[s.intro], seg('intro', ['Background', 'Quick', 'None'], { Background: 'Field' })),
-            adv ? row('Play on', 'Takes effect from the next tab', seg('introWhen', ['First tab', 'Every tab', 'Never'])) : null,
-            adv ? row('Animation speed', null, num('motion', 0.5, 2, 0.25, '×')) : null,
+            row('Entrance', INTRO_TEXT[s.intro], opt('intro', [['Field', 'Background'], ['Quick', 'Quick'], ['None', 'None']])),
+            adv ? row('Play on', 'Takes effect from the next tab', opt('introWhen', ['First tab', 'Every tab', 'Never'])) : null,
+            adv ? row('Animation speed', null, meter('motion', 0.5, 2, 0.25, function (v) { return v + '\u00d7'; }, 'Animation speed')) : null,
             row('Play intro', 'Plays behind this panel', btn('Play', function () { p.replay(); }))
           ]),
           group('Effects', [
-            row('Frame rate', s.effects === 'Full' ? 'As fast as your display refreshes: 60, 120, 144 Hz and up' : s.effects === 'Light' ? '30 fps, for slower machines' : 'The field stands still', seg('effects', ['Display', '30 fps', 'Still'], { Display: 'Full', '30 fps': 'Light', Still: 'Still' })),
-            row('Dither between changes', 'Old dithers out, new dithers in', sw('changeAnim', 'Dither between changes')),
-            s.theme === 'dark' ? row('Glow', 'Every character glows like a CRT terminal', sw('bloom', 'Glow')) : row('Glow', 'Dark theme only', h('span', { className: 'off' }, 'Off')),
-            s.bloom && s.theme === 'dark' ? row('Glow amount', null, num('bloomAmount', 10, 100, 5, '%')) : null,
-            row('Quiet when idle', 'After 8 s, only the center and search stay', sw('idle', 'Quiet when idle'))
+            row('Frame rate', s.effects === 'Full' ? 'As fast as your display refreshes' : s.effects === 'Light' ? '30 fps, for slower machines' : 'The background stands still', opt('effects', [['Full', 'Display'], ['Light', '30 fps'], ['Still', 'Still']])),
+            row('On battery', s.battery === 'still' ? 'The background holds still until you plug in' : 'Keeps moving on battery', opt('battery', [['move', 'Keep moving'], ['still', 'Hold still']])),
+            row('Dither between changes', 'Old dithers out, new dithers in', tog('changeAnim', 'Dither between changes')),
+            s.theme === 'dark' ? row('Glow', 'Every character glows like a CRT terminal', tog('bloom', 'Glow')) : row('Glow', 'Dark theme only', h('span', { className: 'off' }, 'Off')),
+            s.bloom && s.theme === 'dark' ? row('Glow amount', null, meter('bloomAmount', 10, 100, 5, function (v) { return v + '%'; }, 'Glow amount')) : null,
+            row('Quiet when idle', 'After 8 s, only the center and search stay', tog('idle', 'Quiet when idle'))
           ])
         ];
       },
@@ -877,17 +1009,26 @@
       function key(e) { if (e.key === 'Escape') p.onClose(); }
       addEventListener('keydown', key); return function () { removeEventListener('keydown', key); };
     }, [p.open]);
+    useEffect(function () { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [cur]);
+    var names = Object.keys(tabs);
     return h(Gone, { show: p.open, cls: 'panelg' },
       h('div', { className: 'panel', role: 'dialog', 'aria-label': 'Settings', 'data-object': '' },
-        h('div', { className: 'ptop' }, h('h3', null, 'Settings'),
-          h(D.Segmented, { label: 'Detail', options: ['Simple', 'Advanced'], value: adv ? 'Advanced' : 'Simple', onChange: function (v) { set({ advanced: v === 'Advanced' }); } })),
-        h('div', { className: 'pbody' }, h('div', { className: 'set' }, tabs[cur]())),
-        h('nav', { className: 'ptabs', role: 'tablist' }, Object.keys(tabs).map(function (k) {
-          return h('button', { key: k, type: 'button', role: 'tab', 'aria-selected': cur === k, className: cur === k ? 'on' : '', onClick: function () { setCur(k); } }, k);
-        }))));
+        h('nav', { className: 'rail', role: 'tablist', 'aria-orientation': 'vertical' },
+          h('h3', null, 'Settings'),
+          names.map(function (k, i) {
+            return h('button', {
+              key: k, type: 'button', role: 'tab', 'aria-selected': cur === k, tabIndex: cur === k ? 0 : -1, className: cur === k ? 'on' : '', onClick: function () { setCur(k); },
+              onKeyDown: function (e) { var d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!d) return; e.preventDefault(); var n = names[(i + d + names.length) % names.length]; setCur(n); var el = e.currentTarget.parentNode.querySelectorAll('[role=tab]')[(i + d + names.length) % names.length]; el && el.focus(); }
+            }, k);
+          }),
+          h('div', { className: 'rail-end' },
+            h('label', { className: 'more' }, h(Tog, { on: adv, label: 'More options', onChange: function (v) { set({ advanced: v }); } }), h('span', null, 'More options')))),
+        h('div', { className: 'pmain' },
+          h('div', { className: 'phead' }, h('h2', null, cur), h('button', { type: 'button', className: 'px', 'aria-label': 'Close settings', onClick: p.onClose }, h('svg', { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': true }, h('path', { d: 'M2.5 2.5l7 7M9.5 2.5l-7 7', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' })))),
+          h('div', { className: 'pbody', ref: bodyRef }, h('div', { className: 'set' }, tabs[cur]())))));
   }
   // small previews of each field, in its own characters
-  var THUMB = { drift: ' .:-=+:. \n.:=+*+=:.\n :-=+=-: ', night: ' .  *   .\n   .   + \n*    .   ', rain: ' | :  | :\n : |  : |\n |  : |  ', tide: '         \n.-=*=-.  \n=*#%#*=-.', contour: ' .-=-.   \n-=   =-. \n .-=-.  =', snow: ' *  .  * \n.  *  .  \n=-=-=-=-=', koi: ' ~  ><>  \n  (@) ~  \n<><   o ~' };
+  var THUMB = { drift: ' .:-=+:. \n.:=+*+=:.\n :-=+=-: ', night: ' .  *   .\n   .   + \n*    .   ', rain: ' | :  | :\n : |  : |\n |  : |  ', tide: '         \n.-=*=-.  \n=*#%#*=-.', contour: ' .-=-.   \n-=   =-. \n .-=-.  =', snow: ' *  .  * \n.  *  .  \n=-=-=-=-=', koi: ' ~  ><>  \n  (@) ~  \n<><   o ~', embers: '  .  *   \n . +  . * \n=*#%@%#*=', orbit: ' .  -=-  .\n  (  @  o\n .  -=-   ', aurora: ' :=+*+=:  \n  .:=+=:. \n.-=-.._.-' };
 
   function AddShortcut(p) {
     var a = useState(''), b = useState('');
@@ -934,11 +1075,59 @@
     return h('span', { className: 'ddig', 'aria-hidden': true }, chars.map(function (c, i) {
       var key = chars.length - i;
       if (!/\d/.test(c)) return h('span', { key: 'c' + key, className: 'sepc' }, c);
-      var digit = h('span', { className: 'dg', style: { width: w } }, c);
-      if (p.mode === 'plain') return h('span', { key: 'd' + key, className: 'dgw', style: { width: w } }, digit);
-      return h('span', { key: 'd' + key, className: 'dgw', style: { width: w } },
-        h(D.DitherSwap, { id: c, inline: true, duration: p.fast && i >= chars.length - 2 ? 200 : 520 }, digit));
+      var digit = h('span', { className: 'dg', style: { width: w } }, c), fast = p.fast && i >= chars.length - 2;
+      var box = function (x) { return h('span', { key: 'd' + key, className: 'dgw', style: { width: w } }, x); };
+      if (p.mode === 'plain' || reduce.matches) return box(digit);
+      if (p.mode === 'scramble') return box(h(ScrDigit, { c: c, ms: fast ? 260 : 520 }));
+      if (p.mode === 'dissolve') return box(h(DzDigit, { c: c }));
+      if (p.mode === 'flap') return box(h(FlapDigit, { c: c, ms: fast ? 300 : 560 }));
+      return box(h(D.DitherSwap, { id: c, inline: true, duration: fast ? 200 : 520 }, digit));
     }));
+  }
+  // scramble: the digit shuffles through other digits and grain, then settles
+  var SCR = '0123456789#%=+*';
+  function ScrDigit(p) {
+    var ref = useRef(null), prev = useRef(null);
+    useLayoutEffect(function () {
+      var el = ref.current; if (!el) return;
+      if (prev.current === null || prev.current === p.c) { prev.current = p.c; el.textContent = p.c; return; }
+      prev.current = p.c;
+      var t0 = performance.now(), id = setInterval(function () {
+        var u = (performance.now() - t0) / p.ms;
+        if (u >= 1) { clearInterval(id); el.textContent = p.c; return; }
+        el.textContent = SCR[(Math.random() * SCR.length) | 0];
+      }, 55);
+      return function () { clearInterval(id); el.textContent = p.c; };
+    }, [p.c]);
+    return h('span', { ref: ref, className: 'dg' });
+  }
+  // dissolve: the old digit breaks up into the background's characters, which scatter and fade,
+  // while the new digit comes in under them
+  function DzDigit(p) {
+    var ref = useRef(null), prev = useRef(p.c);
+    useLayoutEffect(function () {
+      if (prev.current === p.c) return;
+      var old = prev.current, el = ref.current; prev.current = p.c;
+      if (!el || !window.Grain) return;
+      var cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      Grain.dissolve(r, old, cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily);
+    }, [p.c]);
+    return h('span', { ref: ref, key: p.c, className: 'dg dz' }, p.c);
+  }
+  // split-flap: the top half of the old digit falls, and the bottom half of the new one lands
+  function FlapDigit(p) {
+    var prev = useRef(p.c), st = useState(null), anim = st[0], setAnim = st[1];
+    useLayoutEffect(function () {
+      if (prev.current === p.c) return;
+      var old = prev.current; prev.current = p.c; setAnim({ from: old, to: p.c, id: Math.random() });
+    }, [p.c]);
+    useEffect(function () { if (!anim) return; var t = setTimeout(function () { setAnim(null); }, p.ms + 60); return function () { clearTimeout(t); }; }, [anim]);
+    if (!anim || anim.to !== p.c) return h('span', { className: 'flap' }, h('span', { className: 'dg' }, p.c));
+    return h('span', { className: 'flap go', key: anim.id, style: { '--fd': p.ms + 'ms' } },
+      h('span', { className: 'dg fl top' }, anim.to),
+      h('span', { className: 'dg fl bot' }, anim.from),
+      h('span', { className: 'dg fl top a' }, anim.from),
+      h('span', { className: 'dg fl bot b' }, anim.to));
   }
   // the largest size, up to max, at which one line of text fits in width
   function fitLine(text, face, width, max) {
@@ -953,7 +1142,12 @@
   }
   function Hero(p) {
     var s = p.s, vp = useViewport(), now = p.now;
-    var base = Math.min(vp[0] * 0.13, vp[1] * 0.22) * s.heroSize / 100;
+    // Sized against a 1440 by 900 window. A smaller window shrinks it gently (by the square root of the
+    // change, never below half), so a narrow or short window keeps a readable clock; only a window too
+    // narrow for the line itself makes it smaller still.
+    var fit = Math.min(vp[0] / 1440, vp[1] / 900), soft = Math.max(0.5, Math.min(1.35, Math.sqrt(fit)));
+    var base = Math.max(40, 187 * soft * s.heroSize / 100);
+    base = Math.max(32, Math.min(base, (vp[0] - 64) / (s.seconds ? 3.6 : 3.4), (vp[1] - 220) / 0.95));
     if (s.hero === 'minimal') return null;
     if (s.hero === 'logo') {
       if (s.logoKind === 'word') {
@@ -985,11 +1179,11 @@
   // date, time and weather, in the corner or under the center piece
   function Info(p) {
     var s = p.s, w = p.weather, parts = [];
-    if (s.showDate) parts.push(h('span', { key: 'd' }, p.now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })));
+    if (s.showDate) parts.push(h('span', { key: 'd' }, dateText(s, p.now)));
     if (s.infoTime && s.hero !== 'clock') parts.push(h('span', { key: 't' }, h(D.Roll, { value: clockText(s, p.now) })));
     if (s.showWeather && s.city) {
       parts.push(!w ? h('span', { key: 'w' }, s.city.name) : w.error ? h('span', { key: 'w' }, s.city.name + ', weather unavailable')
-        : h('span', { key: 'w' }, h('b', null, h(D.Roll, { value: w.temp })), '°C ', w.word, ', ', s.city.name));
+        : h('span', { key: 'w' }, h('b', null, h(D.Roll, { value: s.units === 'F' ? Math.round(w.temp * 9 / 5 + 32) : Math.round(w.temp) })), s.units === 'F' ? '\u00b0F ' : '\u00b0C ', w.word, ', ', s.city.name));
     }
     if (!parts.length) return null;
     var out = []; parts.forEach(function (x, i) { if (i) out.push(h('span', { key: 's' + i, className: 'sep' }, '/')); out.push(x); });
@@ -1058,6 +1252,64 @@
         b(s.btnSettings, 'Settings', 'set', p.onSettings, p.open)));
   }
 
+  // ---- widgets: notes, a focus timer, recently closed tabs ----------------------
+  function Notes(p) {
+    var st = useState(p.text), t = st[0], setT = st[1], tm = useRef(0), last = useRef(p.text);
+    function save(v) { clearTimeout(tm.current); if (v !== last.current) { last.current = v; p.save(v); } }
+    useEffect(function () { return function () { clearTimeout(tm.current); }; }, []);
+    var lines = Math.max(3, Math.min(12, t.split('\n').length + 1));
+    return h('section', { className: 'wd notes', 'data-object': '' },
+      h('h5', null, 'Notes'),
+      h('textarea', {
+        value: t, rows: lines, maxLength: 20000, spellCheck: false, placeholder: 'Write a note', 'aria-label': 'Notes',
+        onChange: function (e) { var v = e.target.value; setT(v); clearTimeout(tm.current); tm.current = setTimeout(function () { save(v); }, 400); },
+        onBlur: function () { save(t); }
+      }));
+  }
+  function mmss(ms) { var x = Math.ceil(ms / 1000); return pad(Math.floor(x / 60)) + ':' + pad(x % 60); }
+  function Timer(p) {
+    var s = p.s, set = p.set, total = s.timerMin * 60000, running = s.timerEnd > 0;
+    var left = running ? Math.max(0, s.timerEnd - p.now.getTime()) : s.timerLeft > 0 ? s.timerLeft : total;
+    useEffect(function () { if (running && s.timerEnd <= Date.now()) { set({ timerEnd: 0, timerLeft: 0 }); p.done(); } }, [p.now, running]);
+    var N = 20, on = Math.round((1 - left / total) * N), started = running || s.timerLeft > 0;
+    return h('section', { className: 'wd timer', 'data-object': '' },
+      h('h5', null, 'Focus', h('span', null, running ? 'running' : started ? 'paused' : s.timerMin + ' min')),
+      h('div', { className: 'tt', role: 'timer', 'aria-label': 'Time left' }, mmss(left)),
+      h('div', { className: 'tbar', 'aria-hidden': true }, Array.apply(null, Array(N)).map(function (_, i) { return h('i', { key: i, className: i < on ? 'on' : '' }); })),
+      h('div', { className: 'row' },
+        h(D.Button, { variant: 'secondary', size: 'sm', onClick: function () { running ? set({ timerEnd: 0, timerLeft: left }) : set({ timerEnd: Date.now() + left, timerLeft: 0 }); } }, running ? 'Pause' : started ? 'Resume' : 'Start'),
+        started ? h(D.Button, { variant: 'quiet', size: 'sm', onClick: function () { set({ timerEnd: 0, timerLeft: 0 }); } }, 'Reset') : null));
+  }
+  function Recent(p) {
+    var st = useState(null), list = st[0], setList = st[1];
+    var api = isExt && chrome.sessions;
+    useEffect(function () {
+      if (!api) return;
+      function load() {
+        chrome.sessions.getRecentlyClosed({ maxResults: 10 }).then(function (r) {
+          setList((r || []).filter(function (x) { return x.tab && safeUrl(x.tab.url); }).slice(0, 5).map(function (x) { return { id: x.tab.sessionId, title: String(x.tab.title || domain(x.tab.url)).slice(0, 120), url: x.tab.url }; }));
+        }, function () { setList([]); });
+      }
+      load(); chrome.sessions.onChanged.addListener(load);
+      return function () { chrome.sessions.onChanged.removeListener(load); };
+    }, [api]);
+    return h('section', { className: 'wd recent', 'data-object': '' },
+      h('h5', null, 'Recently closed'),
+      !api ? h('p', { className: 'wmuted' }, 'Turn it on again in Settings, Widgets.')
+        : !list ? null : !list.length ? h('p', { className: 'wmuted' }, 'Nothing closed yet.')
+        : h('ul', null, list.map(function (x) {
+          return h('li', { key: x.id }, h('button', { type: 'button', className: 'rcb', title: x.url, onClick: function () { chrome.sessions.restore(x.id).catch(function () { go(x.url); }); } },
+            h('span', { className: 'rt' }, x.title), h('small', null, domain(x.url))));
+        })));
+  }
+  function Widgets(p) {
+    var s = p.s;
+    return h('aside', { className: 'widgets faced side-' + (s.align === 'right' ? 'left' : 'right'), style: faceStyle(s.infoFace), 'aria-label': 'Widgets' },
+      s.timer ? h(Timer, { s: s, set: p.set, now: p.now, done: p.done }) : null,
+      s.notes ? h(Notes, { text: s.noteText, save: function (v) { p.set({ noteText: v }); } }) : null,
+      s.recent ? h(Recent, null) : null);
+  }
+
   // ---- page ---------------------------------------------------------------
   var CAPS = { Full: 1000, Light: 30, Still: 0 }; // Full: every frame the display gives
   function App(p) {
@@ -1070,6 +1322,8 @@
     var tl = D.useToasts(3), toasts = tl[0], toast = tl[1];
     var inputRef = useRef(null);
     var now = useNow(), weather = useWeather(s.showWeather ? s.city : null);
+    var liveField = s.rotate === 'By time' ? timeField(s, now) : s.field;
+    var battery = useOnBattery(s.battery === 'still');
     var k = 1 / (s.motion || 1);
     var greeting = useMemo(function () { return sayGreeting(heldGreeting(!!(s.userName || '').trim()), s.userName); }, [!!(s.userName || '').trim(), s.userName]);
     var un = useState(null), undo = un[0], setUndo = un[1];
@@ -1127,8 +1381,8 @@
       var glow = !!s.bloom && s.theme === 'dark';
       de.toggleAttribute('data-bloom', glow);
       de.style.setProperty('--bloom', s.bloom ? s.bloomAmount / 100 : 0);
-      Grain.set({ style: s.field, cell: s.cell, speed: s.speed, density: s.density / 100, pointer: s.pointer, motion: k, cap: CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12 });
-    }, [s.theme, s.field, s.cell, s.speed, s.density, s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples, s.space]);
+      Grain.set(grainOpts(s, liveField, battery));
+    }, [s.theme, liveField, s.cell, s.speed, s.density, amountOf(s, liveField), s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples, s.space, s.color, battery]);
 
     // type anywhere to search; / to focus; , for settings; Ctrl or Cmd K for commands
     useEffect(function () {
@@ -1200,6 +1454,8 @@
               }),
               h('div', { className: 'under', 'data-hug': '' }, h(D.Button, { variant: 'quiet', size: 'sm', onClick: function () { setEdit(!edit); } }, edit ? 'Done editing' : 'Edit shortcuts'))))))
       ),
+      h(Gone, { k: k, show: stage >= 4 && !s.focus && !!(s.notes || s.timer || s.recent), cls: 'wdg' }, h(Quiet, { hide: idle },
+        h(Widgets, { s: s, set: set, now: now, done: function () { toast('Focus time is up'); var x = innerWidth / 2, y = innerHeight / 2; [0, 350, 700].forEach(function (d) { setTimeout(function () { Grain.pulse(x, y, 1.6); }, d); }); } }))),
       h(Gone, { k: k, show: stage >= 4 && (s.showName || (s.hints && !s.focus)), cls: 'footg' }, h(Quiet, { hide: idle },
         h('footer', { className: 'foot' },
           s.showName ? h('span', { className: 'name', 'data-hug': '' }, 'Dithergrain') : null,
@@ -1231,6 +1487,19 @@
     if (!SPACE[s.space]) s.space = 'Normal';
     if (['S', 'M', 'L'].indexOf(s.tile) < 0) s.tile = 'S';
     if (['top', 'center'].indexOf(s.linksPlace) < 0) s.linksPlace = 'top';
+    // 1.0
+    if (['plain', 'roll', 'dither', 'dissolve', 'scramble', 'flap'].indexOf(s.clockStyle) < 0) s.clockStyle = 'dither';
+    if (['mono', 'color'].indexOf(s.color) < 0) s.color = 'mono';
+    if (['long', 'short', 'num', 'iso'].indexOf(s.dateFmt) < 0) s.dateFmt = 'long';
+    if (['C', 'F'].indexOf(s.units) < 0) s.units = 'C';
+    if (['move', 'still'].indexOf(s.battery) < 0) s.battery = 'move';
+    if ([15, 25, 50].indexOf(s.timerMin) < 0) s.timerMin = 25;
+    if (['Never', 'Each tab', 'Hourly', 'Daily', 'By time'].indexOf(s.rotate) < 0) s.rotate = 'Never';
+    var known = FIELDS.map(function (f) { return f.value; });
+    if (known.indexOf(s.dayField) < 0) s.dayField = 'drift';
+    if (known.indexOf(s.nightField) < 0) s.nightField = 'night';
+    if (!/^\d\d:\d\d$/.test(s.dayAt)) s.dayAt = '07:00';
+    if (!/^\d\d:\d\d$/.test(s.nightAt)) s.nightAt = '19:00';
     s.v = DEFAULTS.v;
     return s;
   }
@@ -1240,7 +1509,19 @@
     if (s.rotate === 'Each tab') { var n = Math.floor(Math.random() * (list.length - 1)); return list[n >= i ? n + 1 : n]; }
     if (s.rotate === 'Hourly') return list[Math.floor(Date.now() / 3600000) % list.length];
     if (s.rotate === 'Daily') { var d = new Date(); return list[Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86400000) % list.length]; }
+    if (s.rotate === 'By time') return timeField(s, new Date());
     return s.field;
+  }
+  // By time of day: the day background from dayAt, the night one from nightAt
+  function timeField(s, d) {
+    function mins(t) { var m = /^(\d\d):(\d\d)$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : 0; }
+    var n = d.getHours() * 60 + d.getMinutes(), a = mins(s.dayAt), b = mins(s.nightAt);
+    var day = a <= b ? n >= a && n < b : n >= a || n < b;
+    return day ? s.dayField : s.nightField;
+  }
+  function grainOpts(s, field, still) {
+    var glow = !!s.bloom && s.theme === 'dark';
+    return { style: field, cell: s.cell, speed: s.speed, density: amountOf(s, field) / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: still ? 0 : CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12, color: s.color === 'color' };
   }
 
   // ---- start --------------------------------------------------------------
@@ -1251,7 +1532,7 @@
     s = migrate(s, raw);
     s.field = rotated(s);
     document.documentElement.dataset.theme = s.theme;
-    Grain.set({ style: s.field, cell: s.cell, speed: s.speed, density: s.density / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: CAPS[s.effects], ripple: !!s.ripples, bloom: s.bloom && s.theme === 'dark' ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12 });
+    Grain.set(grainOpts(s, s.field, false));
     Grain.mount(document.body);
     var play = s.effects !== 'Still' && (s.introWhen === 'Every tab' || (s.introWhen === 'First tab' && r[1]));
     ReactDOM.createRoot(document.getElementById('root')).render(h(App, { initial: s, intro: play ? s.intro : null }));
