@@ -2,6 +2,19 @@
 
 All versions of Dithergrain Tab. Each has a release on GitHub; versions marked "Build not preserved" have notes but no download.
 
+## [0.3.0] - 2026-12-16
+
+> Build not preserved. Only these notes remain.
+
+- Clock: the type stays clean; only a changing digit passes through the ASCII dither (Dithergrain's Dither swap). Mono added as a clock font.
+- Logo center piece: Dithergrain, Helium, Chrome or your own picture, drawn in characters.
+- Search box styles: Dither (default) and Halftone added.
+- Tighter spacing, with a Spacing setting (Tight, Normal, Roomy).
+- Bloom rebuilt so only bright parts spread light.
+- Click and typing ripples off by default (switch under Field).
+- Floating pill at the bottom right (Focus, Theme, Settings) opening a panel split into 8 sections: Center, Info, Search, Shortcuts, Field, Motion, Page, Data.
+- More to customize: date, time and weather in the corner, under the center piece or hidden; a font choice per part; every pill button, the name and the key legend can be hidden; layout and style changes dither between old and new.
+
 ## [0.2.0] - 2026-12-16
 
 > Build not preserved. Only these notes remain.
