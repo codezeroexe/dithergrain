@@ -2,6 +2,9 @@
 
 A new tab page for Chrome, Helium and other Chromium browsers, built from the Dithergrain design system.
 
+## 2.9.0
+- Dithergrain background: Ball option adds Horizon, Cradle, Moon phase (follows the real moon) and Lantern. Scenes sit on the side away from the clock; with centered layout they move lower and smaller.
+
 ## 2.8.0
 - Dithergrain logo: Bayer-dithered ball beside a Bayer-dithered serif wordmark that sweeps in.
 - Dithergrain ball background: new Ball option, Bayer or ASCII globe.

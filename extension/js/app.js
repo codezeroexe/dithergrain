@@ -1022,7 +1022,7 @@
             })),
             h('p', { className: 'hint' }, (FIELDS.find(function (f) { return f.value === s.field; }) || FIELDS[0]).text)),
           group('Look', [
-            s.field === 'ball' ? row('Ball', null, opt('ballStyle', [['bayer', 'Bayer'], ['globe', 'ASCII globe']])) : null,
+            s.field === 'ball' ? row('Ball', null, pick('ballStyle', [['bayer', 'Bayer'], ['globe', 'ASCII globe'], ['horizon', 'Horizon'], ['cradle', 'Cradle'], ['moon', 'Moon phase'], ['lantern', 'Lantern']], 'Ball')) : null,
             s.field === 'drift' && colorOf(s, s.field) === 'color' ? row('Scheme', null, h(Opt, { label: 'Scheme', options: opts([['dusk', 'Dusk'], ['ember', 'Ember'], ['sea', 'Sea'], ['moss', 'Moss'], ['rose', 'Rose'], ['aurora', 'Aurora']]), value: s.driftScheme || 'dusk', onChange: function (v) { set({ driftScheme: v }); } })) : null,
             MONO_ONLY[s.field] ? row('Color', 'Mono only') : row('Color', null, h(Opt, { label: 'Color', options: opts([['mono', 'Monochrome'], ['color', 'Color']]), value: colorOf(s, s.field), onChange: function (v) { var c = Object.assign({}, s.colors); c[s.field] = v; set({ colors: c }); } })),
             row('Amount', AMOUNT[s.field], rmeter(h(Meter, { label: 'Amount', value: amount, min: 0, max: 100, step: 5, format: function (v) { return v + '%'; }, onChange: function (v) { var a = Object.assign({}, s.amount); a[s.field] = v; set({ amount: a }); } }), s.amount && s.amount[s.field] != null, function () { var a = Object.assign({}, s.amount); delete a[s.field]; set({ amount: a }); })),
@@ -1866,7 +1866,7 @@
     if (['move', 'still'].indexOf(s.battery) < 0) s.battery = 'move';
     if (['with', 'top', 'center', 'bottom'].indexOf(s.searchPlace) < 0) s.searchPlace = 'with';
     if (['left', 'center', 'right'].indexOf(s.searchAlign) < 0) s.searchAlign = 'center';
-    if (['bayer', 'globe'].indexOf(s.ballStyle) < 0) s.ballStyle = 'bayer';
+    if (['bayer', 'globe', 'horizon', 'cradle', 'moon', 'lantern'].indexOf(s.ballStyle) < 0) s.ballStyle = 'bayer';
     if (['plain', 'brackets', 'cells', 'ledger', 'prompt', 'meters', 'tab'].indexOf(s.infoStyle) < 0) s.infoStyle = 'plain';
     ['clockWeight', 'greetWeight', 'logoWeight', 'widgetWeight'].forEach(function (k) { if (typeof s[k] !== 'number') s[k] = 0; });
     if ([15, 25, 50].indexOf(s.timerMin) < 0) s.timerMin = 25;

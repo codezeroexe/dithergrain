@@ -1476,6 +1476,15 @@
     };
   };
 
+  // moon surface for the Moon scene: maria roughly where they sit on the near side, rimmed craters, one rayed
+  var MARIA = [[-.35, -.38, .3, .24], [-.1, -.05, .22, .2], [.25, -.3, .2, .16], [.4, .05, .16, .2], [-.55, .15, .22, .32], [.1, .35, .18, .14], [.5, -.45, .1, .1]];
+  var CRAT = [[.05, .62, .09, 1], [-.3, .5, .06, 0], [.6, .35, .05, 0], [-.65, -.2, .05, 0], [.3, .7, .04, 0], [-.15, -.7, .05, 0], [.7, -.15, .04, 0], [-.45, .7, .04, 0], [.15, -.55, .04, 0]];
+  function moonAlb(x, y) {
+    var a = 1, i, d;
+    for (i = 0; i < MARIA.length; i++) { var M = MARIA[i]; d = Math.pow((x - M[0]) / M[2], 2) + Math.pow((y - M[1]) / M[3], 2); if (d < 1) a -= 0.45 * (1 - d * d); }
+    for (i = 0; i < CRAT.length; i++) { var C = CRAT[i]; d = Math.hypot(x - C[0], y - C[1]) / C[2]; if (d < 0.75) a -= 0.25; else if (d < 1.05) a += 0.35; else if (C[3] && d < 4) { if (Math.abs(Math.sin(Math.atan2(y - C[1], x - C[0]) * 7)) > 0.93) a += 0.25 * (1 - d / 4); } }
+    a += 0.08 * Math.sin(x * 23 + y * 7) * Math.sin(y * 19 - x * 5); return Math.max(0.2, Math.min(1.25, a));
+  }
   // ---- Dithergrain ball: the system's own picture, a lit ball on a field of dots ------------
   // Ordered dither (4 x 4 Bayer) in square grains, like the cover. The light moves slowly round the
   // ball, so its shading and its shadow turn; a press makes it hop.
@@ -1501,6 +1510,59 @@
         var la = t * 0.1, L = [-0.62 + 0.38 * Math.cos(la), -0.55 + 0.2 * Math.sin(la * 1.3), -0.55], ll = Math.sqrt(L[0] * L[0] + L[1] * L[1] + L[2] * L[2]); L[0] /= ll; L[1] /= ll; L[2] /= ll;
         spinA += dt * 0.25;
         var dither = function (fi, fj, v) { return v * 16 > BAYER[(fj & 3) * 4 + (fi & 3)] + 0.5; };
+        // 2.9: ball scenes. Drawn in fine cells, 1-bit Bayer; placed on the side away from the text
+        var mode = F.opt.ball;
+        if (mode === 'horizon' || mode === 'cradle' || mode === 'moon' || mode === 'lantern') {
+          var gw = F.fc, gh = F.fr, fx = F.focusX(), mid = F.opt.align === 'center', T = t * 1000, on = F.seg(0.05, 0.5);
+          var px = function (x, y) { F.fput(x | 0, y | 0, 1, 1, 1, SQ); };
+          var thr = function (x, y) { return (BAYER[((y | 0) & 3) * 4 + ((x | 0) & 3)] + 0.5) / 16 / Math.max(0.05, on); };
+          var sph = function (nx, ny, L) { var r2 = nx * nx + ny * ny; if (r2 > 1) return -1; var z = Math.sqrt(1 - r2); return Math.max(0, nx * L[0] + ny * L[1] + z * L[2]); };
+          var nrm = function (a) { var n = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); return [a[0] / n, a[1] / n, a[2] / n]; };
+          var Lb = nrm([-0.6 + 0.35 * Math.cos(T * 0.0004), -0.55 + 0.2 * Math.sin(T * 0.00052), 0.8]);
+          var x, y;
+          for (y = 0; y < gh; y += 1) for (x = 0; x < gw; x += 1) if (hash(x, y) < 0.0018) F.fput(x, y, 0.5, 0.5, 0.5, SQ);
+          if (mode === 'horizon') {
+            var R = Math.min(gw * 0.22, gh * 0.42), cx = gw * fx, hz = gh * 0.66, rise = 0.5 + 0.5 * Math.sin(T * 0.00012), cy = hz + R * 0.15 - rise * R * 0.55, L = nrm([Math.cos(T * 0.00025) * 0.5, -0.8, 0.45]);
+            for (y = 0; y < hz; y++) for (x = cx - R - 1 | 0; x < cx + R + 1; x++) { var v = sph((x - cx) / R, (y - cy) / R, L); if (v < 0) continue; var band = Math.floor((y - cy + R) / (R * 0.11)) % 2 === 0 && y > cy + R * 0.25 ? 0.35 : 0; if ((0.04 + 0.96 * v) * (1 - band) > thr(x, y)) px(x, y); }
+            for (y = hz * 0.86 | 0; y < hz; y += 4) for (x = 0; x < gw; x++) if (0.22 > thr(x, y)) px(x, y);
+            for (x = 0; x < gw; x++) px(x, hz);
+            for (y = (hz | 0) + 1; y < gh; y++) { var k = (y - hz) / (gh - hz), wob = Math.sin(y * 0.9 + T * 0.004) * (2 + k * 6), my = 2 * hz - y; for (x = cx - R * 1.3 | 0; x < cx + R * 1.3; x++) { var v2 = sph((x + wob - cx) / R, (my - cy) / R, L), val = v2 >= 0 ? (0.04 + 0.96 * v2) * 0.55 * (1 - k * 0.7) : 0; if (((y - hz) | 0) % Math.max(2, (3 + k * 5) | 0) === 0) val *= 0.25; if (val > thr(x, y)) px(x, y); } }
+            return;
+          }
+          if (mode === 'moon') {
+            var Rm = Math.min(gh * 0.3, gw * 0.22), mx = gw * fx, mcy = mid ? gh * 0.78 : gh * 0.47; if (mid) Rm *= 0.55;
+            var now = Date.now(), p = (((now - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % 29.530588) / 29.530588, ang = p * Math.PI * 2, Lm = nrm([Math.sin(ang), -0.1, -Math.cos(ang)]);
+            for (y = mcy - Rm | 0; y < mcy + Rm; y++) for (x = mx - Rm | 0; x < mx + Rm; x++) { var nx = (x - mx) / Rm, ny = (y - mcy) / Rm, r2 = nx * nx + ny * ny; if (r2 > 1) continue; var z = Math.sqrt(1 - r2), lv = Math.max(0, nx * Lm[0] + ny * Lm[1] + z * Lm[2]); if (lv * moonAlb(nx, ny) + 0.02 > thr(x, y)) px(x, y); else F.fput(x, y, 0, 0, 0, 0); }
+            return;
+          }
+          if (mode === 'cradle') {
+            var sc = mid ? 0.6 : 1, top = mid ? gh * 0.58 : gh * 0.2, len = gh * 0.26 * sc, Rc = gh * 0.04 * sc, floor = top + len + Rc * 2.2, sp = Rc * 2.02, n = 5, base = gw * fx - (n - 1) * sp / 2, sw = Math.sin(T * 0.0028), A = 0.45;
+            for (x = base - sp * 1.4 | 0; x < base + (n - 1) * sp + sp * 1.4; x++) { px(x, top); px(x, top + 1); }
+            [base - sp * 1.4, base + (n - 1) * sp + sp * 1.4].forEach(function (fx2) { for (var yy = top | 0; yy < floor; yy++) if (yy % 3) px(fx2, yy); });
+            for (x = base - sp * 1.8 | 0; x < base + (n - 1) * sp + sp * 1.8; x++) px(x, floor);
+            for (var b = 0; b < n; b++) {
+              var an = b === 0 && sw < 0 ? sw * A : b === n - 1 && sw > 0 ? sw * A : 0, ax = base + b * sp, bx = ax + Math.sin(an) * len, by = top + Math.cos(an) * len;
+              [-Rc * 1.5, Rc * 1.5].forEach(function (side) { for (var q = 0; q < 1; q += 0.6 / len) if ((q * len | 0) % 2) px(ax + side * (1 - q) + (bx - ax) * q, top + (by - Rc * 0.8 - top) * q); });
+              for (var yy = -Rc; yy < Rc; yy++) for (var xx = -Rc; xx < Rc; xx++) { var vv = sph(xx / Rc, yy / Rc, Lb); if (vv < 0) continue; if (0.03 + 0.97 * vv > thr(bx + xx, by + yy)) px(bx + xx, by + yy); else F.fput(bx + xx | 0, by + yy | 0, 0, 0, 0, 0); var ry = 2 * floor - (by + yy); if (ry < gh && (0.03 + 0.97 * vv) * 0.3 > thr(bx + xx, ry)) px(bx + xx, ry); }
+            }
+            return;
+          }
+          if (mode === 'lantern') {
+            var word = 'dithergrain', key = gw + 'x' + gh + mid;
+            if (!F._lw || F._lw.key !== key) {
+              var o = document.createElement('canvas'), ww = Math.round(gw * (mid ? 0.5 : 0.34)), wh = Math.round(gh * 0.3); o.width = ww; o.height = wh; var og = o.getContext('2d'); og.fillStyle = '#fff'; var fs = wh * 0.8; og.font = '400 ' + fs + 'px "Geist Serif", Georgia, serif'; while (og.measureText(word).width > ww * 0.98) { fs *= 0.96; og.font = '400 ' + fs + 'px "Geist Serif", Georgia, serif'; } og.fillText(word, (ww - og.measureText(word).width) / 2, wh * 0.85);
+              var dd = og.getImageData(0, 0, ww, wh).data, m = new Uint8Array(ww * wh), hg = new Float32Array(ww); for (var kk = 0; kk < ww * wh; kk++) m[kk] = dd[kk * 4] > 110; for (var cx2 = 0; cx2 < ww; cx2++) for (var cy2 = 0; cy2 < wh; cy2++) if (m[cy2 * ww + cx2]) { hg[cx2] = wh * 0.85 - cy2; break; }
+              F._lw = { key: key, m: m, hg: hg, w: ww, h: wh };
+            }
+            var W2 = F._lw, ox = Math.round(gw * fx - W2.w / 2), oy = Math.round(mid ? gh * 0.68 : gh * 0.36), baseY = oy + W2.h * 0.85;
+            var a2 = T * 0.0005, bx2 = gw * fx + Math.cos(a2) * W2.w * 0.62, dep = Math.sin(a2), by2 = baseY - W2.h * 1.05 + dep * W2.h * 0.15, Rl = W2.h * (0.16 + 0.05 * dep), front = dep > 0;
+            for (y = 0; y < W2.h; y++) for (x = 0; x < W2.w; x++) { if (!W2.m[y * W2.w + x]) continue; var X = ox + x, Y = oy + y, dist = Math.hypot(X - bx2, Y - by2) / W2.w, lv2 = Math.max(0.28, 1.15 - dist * 1.6) * (front ? 1 : 0.7); if (lv2 > thr(X, Y)) px(X, Y); }
+            var depthMax = gh - baseY;
+            for (y = baseY + 1 | 0; y < Math.min(gh, baseY + W2.h * 1.2); y++) { var d = y - baseY; for (x = ox - W2.w * 0.3 | 0; x < ox + W2.w * 1.3; x++) { var sx = bx2 + (x - bx2) / (1 + d * 0.02 * (front ? 1 : -0.6)), col = W2.hg[(sx - ox) | 0] || 0, sh = col > 0 && col * 0.7 > d * (front ? 1.4 : 2.4); var lf = Math.max(0, 1 - Math.hypot(x - bx2, d * 2.5) / (W2.w * 0.7)) * 0.5 * (1 - d / (W2.h * 1.2)) + ((d | 0) % 6 === 0 ? 0.1 : 0); if (!sh && lf > thr(x, y)) px(x, y); } }
+            for (y = -Rl; y < Rl; y++) for (x = -Rl; x < Rl; x++) { var r2b = (x * x + y * y) / (Rl * Rl); if (r2b >= 1) continue; var X2 = bx2 + x | 0, Y2 = by2 + y | 0; if (!front && Y2 >= oy && Y2 < oy + W2.h && W2.m[(Y2 - oy) * W2.w + (X2 - ox)]) continue; if (0.55 + 0.45 * Math.sqrt(1 - r2b) > thr(X2, Y2)) px(X2, Y2); else F.fput(X2, Y2, 0, 0, 0, 0); }
+            return;
+          }
+        }
         // backdrop: a sparse grid of dots, every fourth fine cell; the floor recedes in rows
         var gridOn = F.seg(0, 0.5);
         for (var fj = 0; fj < F.fr; fj += 4) {
@@ -1524,6 +1586,7 @@
             F.fput(fi2, fj2, fb, fb, fb, row > 3 ? SQ : SQS);
           }
         }
+
         // 2.8: ASCII globe. The ball in coarse character cells: shading picks the glyph, bands spin round it
         if (F.opt.ball === 'globe') {
           var RAMPG = ' .:-=+*#%@', cc = F.c, rc = R / cc, gcx = g0.cx / cc, gcy = cy / cc, onG = F.seg(0.05, 0.4);
