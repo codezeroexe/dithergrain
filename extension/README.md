@@ -26,6 +26,26 @@ A new tab page for Chrome, Helium and other Chromium browsers, built from the Di
 - open-meteo.com: weather and city lookup, only if you turn weather on. Nothing else goes over the network.
 
 ## Changelog
+### 2.0.0
+- Widgets are back as a grid of 150px cells: weather (today, week), to-do (list, terminal), timer (digits, sand), day and year, clock (digits, ring, world, words), calendar (next, agenda, month). Each comes in S, M and L.
+- The grid fills the space the clock and search leave free: left block puts widgets on the right, right on the left, center on both sides, top below, bottom above.
+- Widget big type follows the main clock font or a font of its own; labels stay mono; 12/24 h follows the clock.
+- The corner date and weather can be turned off.
+- Search finds open tabs (switch to them), history, recently closed tabs and live suggestions, each opt-in.
+- Ctrl/Cmd+Enter opens in the background, Alt+Enter opens every ticked site, pasting an address into the empty box opens it.
+
+### 1.6.0
+- Settings redrawn in Dithergrain: square cells sharing 1px lines, fill to select, mono section labels.
+- Plain mode: the field flows around each part and brightens along its edge, instead of boxes painted over it.
+- Resolution replaces cell size: more characters means more detail, not a repeated picture.
+- Drift colour schemes: Dusk, Ember, Sea, Moss, Rose, Aurora.
+- Black hole: closer and larger, matter streaming round the disk, leans toward the text's side.
+- Bare background: a quiet terminal log of the session with a blinking cursor.
+- Logos drawn crisp from their vectors on their own pane; glass padding follows the text's size.
+- Page text no longer selects on double click. Widgets removed.
+- Shift+Enter cycles chosen !bang sites (Google, YouTube, Reddit, ChatGPT, Claude, Wikipedia by default; pick in Settings, Search); let go of Shift to open.
+- Search results panel in three looks: Cells (default), Terminal, Split. Box restyled square in mono with the ⌕ mark; Style is a dropdown; cycle sites are checkboxes. Every settings tab follows suit: fonts, clock change, date format, entrance and align are dropdowns (fonts shown in their own face); corner pieces are checkboxes.
+
 ### 1.5.0
 - Drawing moved to the GPU. The field and the glass are drawn by WebGL shaders straight into the page's canvas; the CPU only works out the scene and fills two small textures. Main-thread time per frame in tests: about 0.4 to 4.7 ms. Falls back to 2D drawing where WebGL is missing.
 - Koi redrawn after the way koi read in characters: slim bodies of dense characters that travel with the fish, fins and a long two-lobed tail in hatched strokes that row, trail and swing out of turns. Koi dart away from the pointer.

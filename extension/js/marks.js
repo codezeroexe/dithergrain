@@ -44,6 +44,8 @@
     g.globalCompositeOperation = 'source-over';
     if (arg !== 'mark') { g.fillStyle = '#fff'; CHROME_WORD.forEach(function (d) { bold(g, d, k, 0.45); }); }
   };
+  // the same vectors, for drawing the logos crisp in the page (Logo in app.js)
+  M.vec = { helium: HELIUM, heliumWord: HELIUM_WORD, chrome: CHROME, chromeWord: CHROME_WORD };
   // width over height of each lockup, for laying out its box
   M.ratio = { helium: 1123 / 256, chrome: 160 / 44 };
   // Dithergrain's own mark: a disc lit from the top left, so the characters shade it

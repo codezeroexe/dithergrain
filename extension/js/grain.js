@@ -47,7 +47,7 @@
   // one copy on the CPU side. Falls back to 2D drawing where WebGL is missing.
   function makeGL(cvIn) {
     var cv = null, gl = null, P = {}, tCol, tMeta, failed = false, texOf = typeof WeakMap === 'function' ? new WeakMap() : null;
-    var fbA = null, fbB = null, fbC = null, MAXR = 24;
+    var fbA = null, fbB = null, fbC = null, chain = [], MAXR = 24;
     var VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
     var FIELD = [
       'precision highp float;',
@@ -145,15 +145,27 @@
         if (!useGlass) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3); return cv; }
         // 1. the field into a texture
         fbA = fbo(fbA, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, fbA.f); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3);
-        // 2. shrink and blur it twice
-        var f = sat(glass.frost), k = 1 / (5 + f * 9), sw = Math.max(2, Math.round(w * k)), shh = Math.max(2, Math.round(h * k));
-        fbB = fbo(fbB, sw, shh); fbC = fbo(fbC, sw, shh);
+        // 2. shrink it by halves (each step averages 4x4 texels, so fine characters never alias
+        // into a grid), then blur the small copy twice
+        var f = sat(glass.frost), k = 1 / (5 + f * 9), tw = Math.max(2, Math.round(w * k)), th = Math.max(2, Math.round(h * k));
         var ub = P.blur.u; gl.useProgram(P.blur.p); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(ub.uSrc, 0);
-        gl.bindTexture(gl.TEXTURE_2D, fbA.t); gl.bindFramebuffer(gl.FRAMEBUFFER, fbB.f); gl.viewport(0, 0, sw, shh);
-        gl.uniform2f(ub.uOut, sw, shh); gl.uniform2f(ub.uSrcSize, fbA.w, fbA.h); gl.uniform2f(ub.uScale, w / fbA.w, h / fbA.h); gl.uniform1f(ub.uR, 2.5 / k);
+        var src = fbA, sw0 = w, sh0 = h, lvl = 0;
+        while (sw0 > tw * 1.5 && lvl < 6) {
+          var nw = Math.max(tw, Math.ceil(sw0 / 2)), nh = Math.max(th, Math.ceil(sh0 / 2));
+          chain[lvl] = fbo(chain[lvl], nw, nh);
+          gl.useProgram(P.blur.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.bindFramebuffer(gl.FRAMEBUFFER, chain[lvl].f); gl.viewport(0, 0, nw, nh);
+          gl.uniform2f(ub.uOut, nw, nh); gl.uniform2f(ub.uSrcSize, src.w, src.h); gl.uniform2f(ub.uScale, sw0 / src.w, sh0 / src.h); gl.uniform1f(ub.uR, 1.0);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+          src = chain[lvl]; sw0 = nw; sh0 = nh; lvl++;
+        }
+        var sw = sw0, shh = sh0;
+        fbB = fbo(fbB, sw, shh); fbC = fbo(fbC, sw, shh);
+        gl.useProgram(P.blur.p); gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, src.t); gl.bindFramebuffer(gl.FRAMEBUFFER, fbB.f); gl.viewport(0, 0, sw, shh);
+        gl.uniform2f(ub.uOut, sw, shh); gl.uniform2f(ub.uSrcSize, src.w, src.h); gl.uniform2f(ub.uScale, sw / src.w, shh / src.h); gl.uniform1f(ub.uR, 1.5 + f);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindTexture(gl.TEXTURE_2D, fbB.t); gl.bindFramebuffer(gl.FRAMEBUFFER, fbC.f);
-        gl.uniform2f(ub.uSrcSize, fbB.w, fbB.h); gl.uniform2f(ub.uScale, sw / fbB.w, shh / fbB.h); gl.uniform1f(ub.uR, 1.2 + f);
+        gl.uniform2f(ub.uSrcSize, fbB.w, fbB.h); gl.uniform2f(ub.uScale, sw / fbB.w, shh / fbB.h); gl.uniform1f(ub.uR, 1.5 + f);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         // 3. the field, with glass laid in soft-edged panes
         var ug = P.glass.u, d = glass.dpr, n = Math.min(MAXR, glass.rects.length);
@@ -274,6 +286,11 @@
     F.fput = function (i, j, r, g, b, ch) {
       if (i < 0 || j < 0 || i >= F.fc || j >= F.fr) return;
       var k = j * F.fc + i, o = k * 3; FL[o] = r; FL[o + 1] = g; FL[o + 2] = b; FCH[k] = ch || 0;
+    };
+    // brighten a fine cell in place, keeping its character (used where the field meets a part)
+    F.flift = function (i, j, f, add) {
+      if (i < 0 || j < 0 || i >= F.fc || j >= F.fr) return;
+      var k = j * F.fc + i, o = k * 3; FL[o] = FL[o] * f + add; FL[o + 1] = FL[o + 1] * f + add; FL[o + 2] = FL[o + 2] * f + add; if (!FCH[k] && add > 0.2) FCH[k] = G['.'];
     };
     F.fget = function (i, j) { if (i < 0 || j < 0 || i >= F.fc || j >= F.fr) return 0; var o = (j * F.fc + i) * 3; return FL[o] + FL[o + 1] + FL[o + 2]; };
     F.get = function (i, j, out) { var o = (j * F.cols + i) * 3; out[0] = CL[o]; out[1] = CL[o + 1]; out[2] = CL[o + 2]; return out; };
@@ -458,8 +475,8 @@
       var ax = F.W * 0.1, ay = F.H * 1.05, bx = F.W * 0.95, by = -F.H * 0.1, lx = bx - ax, ly = by - ay, ll = Math.sqrt(lx * lx + ly * ly);
       for (var j = 0; j < F.rows; j++) for (var k = 0; k < F.cols; k++) {
         var x = k * F.c, y = j * F.c, d = ((x - ax) * ly - (y - ay) * lx) / ll, w = F.H * 0.16;
-        var core = Math.exp(-(d * d) / (w * w)), lane = Math.max(0, fbm(k * 0.06 * F.U, j * 0.06 * F.U, 3.3, 4));
-        band[j * F.cols + k] = core * (0.55 + 0.6 * fbm(k * 0.03 * F.U, j * 0.03 * F.U, 9.1, 4)) * (1 - smooth(0.05, 0.3, lane) * 0.85 * Math.exp(-(d * d) / (w * w * 0.15)));
+        var core = Math.exp(-(d * d) / (w * w)), lane = Math.max(0, fbm(k * 0.06 * (F.c / 12), j * 0.06 * (F.c / 12), 3.3, 4));
+        band[j * F.cols + k] = core * (0.55 + 0.6 * fbm(k * 0.03 * (F.c / 12), j * 0.03 * (F.c / 12), 9.1, 4)) * (1 - smooth(0.05, 0.3, lane) * 0.85 * Math.exp(-(d * d) / (w * w * 0.15)));
       }
       ridge = [];
       for (var i2 = 0; i2 < F.cols; i2++) {
@@ -577,6 +594,9 @@
   };
 
   // ---- Drift: fog banks carried by one wind ---------------------------------------
+  // drift's colour schemes: the shadowed fog, then its lit tops
+  var DRIFT = { dusk: [[0.34, 0.48, 0.9], [1.0, 0.88, 0.74]], ember: [[0.55, 0.16, 0.1], [1.0, 0.78, 0.42]], sea: [[0.08, 0.36, 0.5], [0.7, 1.0, 0.94]],
+    moss: [[0.18, 0.36, 0.2], [0.9, 0.96, 0.62]], rose: [[0.5, 0.2, 0.45], [1.0, 0.82, 0.8]], aurora: [[0.1, 0.5, 0.42], [0.78, 0.6, 1.0]] };
   SCENES.drift = function (F) {
     var motes = [];
     function build() { motes = []; var n = Math.round(F.W * F.H / 9000); for (var i = 0; i < n; i++) motes.push({ x: Math.random() * F.W, y: Math.random() * F.H, z: 0.3 + Math.random() * 0.7 }); }
@@ -585,9 +605,9 @@
     return {
       intro: 2400, resize: build,
       step: function (dt, t) {
-        var cols = F.cols, rows = F.rows, U = F.U, amt = F.opt.density;
+        var cols = F.cols, rows = F.rows, U = F.c / 12, amt = F.opt.density;
         var fresh = !buf || buf.length !== cols * rows; if (fresh) buf = new Float32Array(cols * rows);
-        var wind = t * 0.9, ent = F.ent, th = 0.62 - amt * 0.38;
+        var wind = t * 0.9, ent = F.ent, th = 0.62 - amt * 0.38, pal = DRIFT[F.opt.scheme] || DRIFT.dusk;
         // the fog is worked out every other frame; it moves less than a cell between them
         if (fresh || (++tick & 1)) for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++) {
           var x = i * 0.035 * U, y = j * 0.05 * U;
@@ -602,7 +622,7 @@
           var dens = smooth(th, th + 0.32, v) * e; if (dens < 0.04) continue;
           var rim = Math.max(0, (v - vu)) * 5; // lit from above: tops of the banks catch light
           var b = dens * 0.72 + rim * 0.6 * dens;
-          var col = mixc([0.34, 0.48, 0.9], [1.0, 0.88, 0.74], sat(dens * 0.7 + rim * 0.8));
+          var col = mixc(pal[0], pal[1], sat(dens * 0.7 + rim * 0.8));
           F.add(i, j, b * col[0], b * col[1], b * col[2]);
         }
         // motes ride the same wind, faster in front
@@ -696,7 +716,7 @@
     return {
       intro: 2800, n: 0,
       step: function (dt, t) {
-        var U = F.U, cols = F.cols, rows = F.rows;
+        var U = F.c / 12, cols = F.cols, rows = F.rows;
         cw = cols + 2; chh = rows + 2; var fresh = !Hc || Hc.length !== cw * chh; if (fresh) Hc = new Float32Array(cw * chh);
         var dr = t * 0.01;
         // the land changes slowly: its heights are worked out every third frame
@@ -838,7 +858,7 @@
       return { x: r() * F.W, y: r() * F.H, r: (26 + r() * 34) * clamp(Math.min(F.W, F.H) / 900, 0.6, 1.2), a: r() * 6.28, vx: 0, vy: 0, spin: (r() - 0.5) * 0.05, flower: r() < 0.35 };
     }
     function build() {
-      var n = Math.round(3 + F.opt.density * 7); fish = []; for (var i = 0; i < n; i++) fish.push(newFish(i));
+      var n = Math.min(3, Math.round(2 + F.opt.density)); fish = []; for (var i = 0; i < n; i++) fish.push(newFish(i));
       pads = []; var np = Math.round(F.W * F.H / 200000) + 3; for (i = 0; i < np; i++) pads.push(newPad(i));
     }
     build();
@@ -947,8 +967,16 @@
       if (ay < margin) ty += (margin - ay) / margin * 3; if (ay > F.H - margin) ty -= (ay - F.H + margin) / margin * 3;
       for (var k = 0; k < fish.length; k++) {
         var o = fish[k]; if (o === f) continue; var dx = f.x - o.x, dy = f.y - o.y, d = Math.sqrt(dx * dx + dy * dy) + 1e-3;
-        if (d < f.L * 0.6) { tx += dx / d * (f.L * 0.6 - d) / f.L * 3; ty += dy / d * (f.L * 0.6 - d) / f.L * 3; }
-        else if (d < f.L * 2.2) { tx += Math.cos(o.a) * 0.12; ty += Math.sin(o.a) * 0.12; }
+        // keep clear of the other fish's whole body, not just its head: look ahead and veer early,
+        // and never let the head enter the other body
+        var hx = f.x + Math.cos(f.a) * f.L * 0.5, hy = f.y + Math.sin(f.a) * f.L * 0.5;
+        for (var tk = 0; tk < o.trail.length; tk += 8) {
+          var tp = o.trail[tk], ex = hx - tp[0], ey = hy - tp[1], ed = Math.sqrt(ex * ex + ey * ey) + 1e-3, clear = (f.L + o.L) * 0.22;
+          if (ed < clear * 2) { var push = (clear * 2 - ed) / clear; tx += ex / ed * push * 4; ty += ey / ed * push * 4; }
+          var hx2 = f.x - tp[0], hy2 = f.y - tp[1], hd = Math.sqrt(hx2 * hx2 + hy2 * hy2) + 1e-3;
+          if (hd < clear) { f.x += hx2 / hd * (clear - hd); f.y += hy2 / hd * (clear - hd); f.burst = Math.max(f.burst, 0.3); }
+          if (tk * 2 > o.L * 1.2) break;
+        }
       }
       // the pointer: a hand over the water makes a koi dart away
       if (F.pon > 0.3 && F.px > 0) {
@@ -980,7 +1008,7 @@
       },
       press: function (x, y) { for (var n = 0; n < 5; n++) food.push({ x: x + (Math.random() - 0.5) * 50, y: y + (Math.random() - 0.5) * 50, t: 0 }); ripples.push({ x: x, y: y, t: 0, s: 1 }); },
       step: function (dt, t) {
-        var cols = F.cols, rows = F.rows, U = F.U, lightOn = F.seg(0.05, 0.5);
+        var cols = F.cols, rows = F.rows, U = F.c / 12, lightOn = F.seg(0.05, 0.5);
         // water: dark, with caustic light drifting across the bottom
         for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++) {
           var x = i * 0.085 * U, y = j * 0.12 * U;
@@ -1034,7 +1062,7 @@
       prep: function () { heat.fill(0); sparks = []; },
       press: function (x, y) { for (var n = 0; n < 30; n++) spark(x, y, true); },
       step: function (dt, t) {
-        var cols = F.cols, rows = F.rows, amt = F.opt.density, U = F.U;
+        var cols = F.cols, rows = F.rows, amt = F.opt.density, U = F.c / 12;
         var wind = noise(t * 0.2, 2.2) * 1.2 + noise(t * 0.9, 6.1) * 0.4;
         var ent = F.ent, catchX = 0.5, spread = ent < 1 ? smooth(0.1, 0.9, ent) * 0.6 : 1;
         // simulate at a fixed rate: fuel at the bottom, heat rises, drifts with the wind, cools
@@ -1275,7 +1303,7 @@
       intro: 3200, resize: build,
       press: function (x) { surges.push({ x: x / F.c, t: 0, dir: Math.random() < 0.5 ? -1 : 1 }); },
       step: function (dt, t) {
-        var cols = F.cols, rows = F.rows, U = F.U, amt = 1.0 + F.opt.density * 1.6, ent = F.ent;
+        var cols = F.cols, rows = F.rows, U = F.c / 12, amt = 1.0 + F.opt.density * 1.6, ent = F.ent;
         if (!buf || buf.length !== cols * rows * 3) buf = new Float32Array(cols * rows * 3);
         buf.fill(0);
         var son = F.seg(0, 0.3);
@@ -1333,8 +1361,11 @@
   // shadow and down under it, so the disk seems to wrap round the hole. The side turning toward
   // us is brighter and whiter (Doppler beaming); a thin photon ring hugs the shadow. Stars
   // behind the hole are pushed outward by the lens, and each has a faint second image.
+  // ---- Bare: nothing drawn, like a terminal; the page's own type does all the work ----------
+  SCENES.bare = function () { return { intro: 0, step: function () {} }; };
+
   SCENES.hole = function (F) {
-    var stars = [], blobs = [];
+    var stars = [], blobs = [], sparks = [];
     var HOT = [1.35, 1.2, 0.95], WARM = [1.15, 0.62, 0.22], COOL = [0.75, 0.2, 0.06];
     function build() {
       var r = rng(4242), n = Math.round(F.W * F.H / 3200 * (0.4 + F.opt.density));
@@ -1342,8 +1373,11 @@
     }
     build();
     function geo() {
-      var Rs = Math.min(F.W, F.H) * 0.1;
-      return { cx: F.W * F.focusX(), cy: F.H * 0.5, Rs: Rs, Rin: Rs * 1.22, Rout: Rs * 4.2, k: 0.15 };
+      // close and big, as if on the disk's own plane; it sits on the side away from the text and
+      // leans toward it, so the disk points at what you read
+      var al = F.opt.align, side = al === 'right' ? -1 : al === 'center' ? 0 : 1;
+      var Rs = Math.min(F.W, F.H) * (al === 'center' ? 0.17 : 0.24);
+      return { cx: F.W * (al === 'center' ? 0.5 : F.focusX() + side * 0.04), cy: F.H * (al === 'center' ? 0.3 : 0.47), Rs: Rs, Rin: Rs * 1.22, Rout: Rs * 9, k: 0.1 + 0.012 * Math.sin(F.t * 0.07), tilt: -side * 0.13 + 0.025 * Math.sin(F.t * 0.05) };
     }
     // light given off by the disk at radius r and angle phi (0 = right, PI = left, toward us)
     function emit(Gm, r, phi, t, ent) {
@@ -1360,7 +1394,7 @@
     function dirCh(dx, dy) { var an = Math.atan2(dy, dx), q = ((an / Math.PI * 4 + 8.5) | 0) % 4; return q === 0 ? G['-'] : q === 1 ? G['\\'] : q === 2 ? G['|'] : G['/']; }
     return {
       intro: 3400, resize: build,
-      prep: function () { blobs = []; },
+      prep: function () { blobs = []; sparks = []; },
       press: function (x, y) { var Gm = geo(); blobs.push({ r: Gm.Rout * 0.95, phi: Math.atan2((y - Gm.cy) / Gm.k, x - Gm.cx), life: 0 }); if (blobs.length > 6) blobs.shift(); },
       step: function (dt, t) {
         var Gm = geo(), fcell = F.c / 2, ent = F.ent, Rs = Gm.Rs, RE = Rs * 1.25;
@@ -1379,11 +1413,12 @@
           }
         }
         // the disk and its bent image, cell by cell over the region they can reach
+        var ca = Math.cos(Gm.tilt), sa = Math.sin(Gm.tilt), reachY = Rs * 2.3 + Math.abs(sa) * Gm.Rout;
         var x0 = Math.max(0, ((Gm.cx - Gm.Rout * 1.02) / fcell) | 0), x1 = Math.min(F.fc - 1, ((Gm.cx + Gm.Rout * 1.02) / fcell) | 0);
-        var y0 = Math.max(0, ((Gm.cy - Rs * 2.3) / fcell) | 0), y1 = Math.min(F.fr - 1, ((Gm.cy + Rs * 2.3) / fcell) | 0);
+        var y0 = Math.max(0, ((Gm.cy - reachY) / fcell) | 0), y1 = Math.min(F.fr - 1, ((Gm.cy + reachY) / fcell) | 0);
         var ringOn = F.seg(0.55, 0.9), lensOn = F.seg(0.35, 0.85);
         for (var j = y0; j <= y1; j++) for (var i = x0; i <= x1; i++) {
-          var x = (i + 0.5) * fcell - Gm.cx, y = (j + 0.5) * fcell - Gm.cy, rho = Math.sqrt(x * x + y * y);
+          var x0r = (i + 0.5) * fcell - Gm.cx, y0r = (j + 0.5) * fcell - Gm.cy, x = x0r * ca + y0r * sa, y = -x0r * sa + y0r * ca, rho = Math.sqrt(x * x + y * y);
           var r = 0, g = 0, bl = 0, ch = 0;
           // primary image of the disk: a thin ellipse; its far half is hidden by the shadow
           var yd = y / Gm.k, rd = Math.sqrt(x * x + yd * yd);
@@ -1395,8 +1430,8 @@
             }
           }
           // the far side's light, bent over the top and under the bottom of the shadow
-          if (rho > Rs * 1.0 && rho < Rs * 2.25 && lensOn > 0) {
-            var th = Math.atan2(y, x), vert = Math.abs(Math.sin(th)), sl = (rho - Rs * 1.05) / (Rs * (y < 0 ? 0.62 : 0.4));
+          if (rho > Rs * 1.0 && rho < Rs * 2.1 && lensOn > 0) {
+            var th = Math.atan2(y, x), vert = Math.abs(Math.sin(th)), sl = (rho - Rs * 1.04) / (Rs * (y < 0 ? 0.95 : 0.5));
             if (sl > 0 && sl < 1) {
               var rl = Gm.Rin + sl * (Gm.Rout - Gm.Rin) * 0.75, top = y < 0 ? 1 : 0.6;
               var e2 = emit(Gm, rl, th + (y < 0 ? 0 : Math.PI), t * 0.97, ent) * (0.25 + 0.75 * smooth(0.05, 0.55, vert)) * top * lensOn * (1 - sl * 0.5);
@@ -1413,13 +1448,27 @@
           if (rho < Rs && !(rd > Gm.Rin * 0.92 && rd < Gm.Rout && y > 0)) { F.fput(i, j, 0, 0, 0, 0); continue; }
           if (r + g + bl > 0.03) F.fput(i, j, r, g, bl, ch);
         }
+        // streams of hot matter: always circling, slowly sinking, streaked along their path
+        var spOn = F.seg(0.5, 1), nS = Math.round(90 + 140 * F.opt.density);
+        while (sparks.length < nS) sparks.push({ r: Gm.Rin * (1.3 + Math.random() * 6), phi: Math.random() * 6.283, b: 0.4 + Math.random() * 0.8 });
+        for (var sq = 0; sq < sparks.length; sq++) {
+          var P = sparks[sq], wv = 1.4 * Math.pow(Gm.Rin / P.r, 1.5);
+          P.phi -= dt * wv * 1.25; P.r -= dt * Rs * 0.05 * Math.pow(Gm.Rin / P.r, 1.2);
+          if (P.r < Gm.Rin) { P.r = Gm.Rin * (4 + Math.random() * 4); P.phi = Math.random() * 6.283; }
+          var cph = Math.cos(P.phi), sph = Math.sin(P.phi), Dp = 1 + 0.6 * -cph * Math.pow(Gm.Rin / P.r, 0.5);
+          var lxs = cph * P.r, lys = sph * P.r * Gm.k;
+          if (sph < 0 && Math.abs(lxs) < Rs * 1.02 && Math.abs(lys) < Rs) continue; // behind the shadow
+          var X2 = Gm.cx + lxs * ca - lys * sa, Y2 = Gm.cy + lxs * sa + lys * ca, wsp = P.b * Dp * Dp * spOn * Math.pow(Gm.Rin / P.r, 0.6) * 0.9;
+          var c3 = colour((P.r - Gm.Rin) / (Gm.Rout - Gm.Rin), Dp);
+          F.fadd((X2 / fcell) | 0, (Y2 / fcell) | 0, c3[0] * wsp, c3[1] * wsp, c3[2] * wsp, wsp > 0.9 ? G['='] : G['-']);
+        }
         // matter dropped in by a press spirals down the disk and flares at the edge
         for (var bq = blobs.length - 1; bq >= 0; bq--) {
           var B = blobs[bq]; B.life += dt; B.phi -= dt * 1.6 * Math.pow(Gm.Rin / B.r, 1.5); B.r -= dt * Rs * 0.35 * (Gm.Rin / B.r);
           if (B.r < Gm.Rin * 0.95) { blobs.splice(bq, 1); continue; }
           for (var tl = 0; tl < 14; tl++) {
-            var ph2 = B.phi + tl * 0.05, bx2 = Gm.cx + Math.cos(ph2) * B.r, by2 = Gm.cy + Math.sin(ph2) * B.r * Gm.k, w2 = (1 - tl / 14) * 1.4 * (1 + 2 * smooth(Gm.Rin * 1.4, Gm.Rin, B.r));
-            if (Math.sin(ph2) < 0 && Math.abs(bx2 - Gm.cx) < Rs) continue;
+            var ph2 = B.phi + tl * 0.05, lx = Math.cos(ph2) * B.r, ly = Math.sin(ph2) * B.r * Gm.k, bx2 = Gm.cx + lx * ca - ly * sa, by2 = Gm.cy + lx * sa + ly * ca, w2 = (1 - tl / 14) * 1.4 * (1 + 2 * smooth(Gm.Rin * 1.4, Gm.Rin, B.r));
+            if (Math.sin(ph2) < 0 && Math.abs(lx) < Rs) continue;
             F.fadd((bx2 / fcell) | 0, (by2 / fcell) | 0, w2 * 1.3, w2 * 1.15, w2, tl ? G['-'] : G['*']);
           }
         }
@@ -1512,19 +1561,51 @@
     }
     return true;
   }
+  // a text's rect trimmed to its ink, so a pane sits evenly round what is actually drawn
+  // (a "1" in a wide digit box would otherwise leave more glass on one side)
+  var inkG = document.createElement('canvas').getContext('2d'), inkCache = {};
+  function inkRect(tn, r) {
+    var el = tn.parentElement, t = tn.nodeValue; if (!el || !t || t.length > 160) return r;
+    var cs = getComputedStyle(el), font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily, key = font + '|' + t, m = inkCache[key];
+    if (!m) { inkG.font = font; var mm = inkG.measureText(t); if (mm.actualBoundingBoxRight == null) return r; m = inkCache[key] = [mm.actualBoundingBoxLeft, mm.actualBoundingBoxRight, mm.width, mm.actualBoundingBoxAscent, mm.actualBoundingBoxDescent, mm.fontBoundingBoxAscent || 0, mm.fontBoundingBoxDescent || 0]; }
+    var sx = 1; // ink is measured from where the glyph starts; letter-spacing only moves the next one
+    var top = r.top, bottom = r.bottom;
+    if (m[5]) { var base = r.top + (r.height - (m[5] + m[6])) / 2 + m[5]; top = base - m[3]; bottom = base + m[4]; }
+    var lsp = parseFloat(cs.letterSpacing) || 0, rx = r.left + m[1] * sx + lsp * (t.length - 1);
+    return { left: r.left - m[0] * sx, right: rx, top: top, bottom: bottom, width: rx - r.left + m[0] * sx, height: bottom - top };
+  }
+  // a wrapped text node: split it into its lines and trim each to its ink, so a pane is
+  // not widened by a line box's trailing space
+  function lineInks(tn, out) {
+    var t = tn.nodeValue, rg = document.createRange(), cur = null, ls = [];
+    for (var i = 0; i < t.length; i++) {
+      rg.setStart(tn, i); rg.setEnd(tn, i + 1); var r = rg.getBoundingClientRect(); if (!r.width && !r.height) continue;
+      if (!cur || Math.abs(r.top - cur.top) > r.height * 0.5) { cur = { top: r.top, a: -1, b: -1, rect: r }; ls.push(cur); }
+      if (/\S/.test(t[i])) { if (cur.a < 0) { cur.a = i; cur.ra = r; } cur.b = i; cur.rb = r; }
+    }
+    ls.forEach(function (l) {
+      if (l.a < 0) return;
+      var fa = inkRect({ parentElement: tn.parentElement, nodeValue: t.slice(l.a, l.b + 1) }, { left: l.ra.left, top: l.ra.top, bottom: l.ra.bottom, height: l.ra.height, width: l.rb.right - l.ra.left, right: l.rb.right });
+      out.push(fa);
+    });
+  }
+  // clear space round a run of text, from the height of its ink: small text gets a little,
+  // big text a little more, never more than the field's clear-space setting allows
+  function padFor(inkH, P) { return (P / 12) * Math.max(3, Math.min(12, 2 + inkH * 0.07)); }
   function scanObjects() {
     if (document.hidden) return;
     var P = M.opt.clear, next = [], i, r;
     var boxes = document.querySelectorAll('[data-object]');
     for (i = 0; i < boxes.length; i++) {
       r = boxes[i].getBoundingClientRect();
-      if (r.width && r.height && shown(boxes[i])) next.push([r.left - P, r.top - P, r.right + P, r.bottom + P, boxes[i].hasAttribute('data-own-glass') ? 1 : 0]);
+      var d0 = boxes[i].classList.contains('logo-mark') ? padFor(r.height * 0.7, P) : boxes[i].classList.contains('wg') ? 0 : P;
+      if (r.width && r.height && shown(boxes[i])) next.push([r.left - d0, r.top - d0, r.right + d0, r.bottom + d0, boxes[i].hasAttribute('data-own-glass') ? 1 : 0]);
     }
     var texts = document.querySelectorAll('[data-hug]');
     for (i = 0; i < texts.length; i++) {
       if (!shown(texts[i])) continue;
       var rs = [], lines = [], tw = document.createTreeWalker(texts[i], NodeFilter.SHOW_TEXT), tn;
-      while ((tn = tw.nextNode())) { if (!/\S/.test(tn.nodeValue) || (tn.parentElement && tn.parentElement.closest('.o-sr, .sr-only, .vh'))) continue; range.selectNodeContents(tn); var cr = range.getClientRects(); for (var z = 0; z < cr.length; z++) rs.push(cr[z]); }
+      while ((tn = tw.nextNode())) { if (!/\S/.test(tn.nodeValue) || (tn.parentElement && tn.parentElement.closest('.o-sr, .sr-only, .vh'))) continue; range.selectNodeContents(tn); var cr = range.getClientRects(); if (cr.length === 1) rs.push(inkRect(tn, cr[0])); else lineInks(tn, rs); }
       if (!rs.length) { range.selectNodeContents(texts[i]); rs = range.getClientRects(); }
       for (var q = 0; q < rs.length; q++) {
         r = rs[q]; if (r.width < 2 || r.height < 2) continue;
@@ -1533,7 +1614,7 @@
         if (hit) { hit[0] = Math.min(hit[0], r.left); hit[1] = Math.min(hit[1], r.top); hit[2] = Math.max(hit[2], r.right); hit[3] = Math.max(hit[3], r.bottom); }
         else lines.push([r.left, r.top, r.right, r.bottom]);
       }
-      lines.forEach(function (l) { next.push([l[0] - P, l[1] - P, l[2] + P, l[3] + P, 0]); });
+      lines.forEach(function (l) { var d = padFor(l[3] - l[1], P); next.push([l[0] - d, l[1] - d, l[2] + d, l[3] + d, 0]); });
     }
     var sig = next.map(function (p) { return p.map(Math.round).join(','); }).join(';');
     var moved = sig !== plateSig; plateSig = sig; plates = next;
@@ -1656,7 +1737,25 @@
     }
     marks = next;
   }
+  // plain (no glass): the field keeps clear of each part and thickens along its edge, like the
+  // design system's AsciiField, instead of a box being painted over it
+  function flowAround() {
+    if (M.opt.glass || !panes.length) return;
+    var sc = M.c / 2, ring = 2.2;
+    for (var q = 0; q < panes.length; q++) {
+      var p = panes[q], R = Math.min(10, (p[3] - p[1]) / 2, (p[2] - p[0]) / 2);
+      var i0 = Math.floor(p[0] / sc - ring - 1), i1 = Math.ceil(p[2] / sc + ring + 1), j0 = Math.floor(p[1] / sc - ring - 1), j1 = Math.ceil(p[3] / sc + ring + 1);
+      var cx = (p[0] + p[2]) / 2, cy = (p[1] + p[3]) / 2, hx = (p[2] - p[0]) / 2 - R, hy = (p[3] - p[1]) / 2 - R;
+      for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) {
+        var x = (i + 0.5) * sc, y = (j + 0.5) * sc, dx = Math.max(Math.abs(x - cx) - hx, 0), dy = Math.max(Math.abs(y - cy) - hy, 0);
+        var d = (Math.sqrt(dx * dx + dy * dy) - R) / sc; // in cells, negative inside
+        if (d < 0) M.fput(i, j, 0, 0, 0, 0);
+        else if (d < ring) { var t = 1 - d / ring; M.flift(i, j, 1 + 0.9 * t, 0.22 * t * t); }
+      }
+    }
+  }
   M.mark = function (now) {
+    flowAround();
     for (var q = 0; q < marks.length; q++) {
       var k = marks[q], m = k.m;
       for (var j = 0; j < m.fh; j++) for (var i = 0; i < m.fw; i++) {
@@ -1708,7 +1807,7 @@
   }
 
   M.glassGL = function () { var o = M.opt; return o.glass && panes.length ? { rects: panes, dpr: M.dpr, frost: o.frost, tint: o.tint == null ? 0.3 : sat(o.tint), noise: o.noise || 0 } : null; };
-  M.extra = function (ctx, now, dt) { if (!M.drewGL || !M.opt.glass) drawPanes(ctx); if (bits.length) { drawBits(ctx, now, dt); M.overlay = true; } };
+  M.extra = function (ctx, now, dt) { if (!M.gl) drawPanes(ctx); if (bits.length) { drawBits(ctx, now, dt); M.overlay = true; } };
 
   // ---- loop -------------------------------------------------------------------------
   function frameMain(now) {

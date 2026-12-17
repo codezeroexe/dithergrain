@@ -21,7 +21,10 @@
     ['x', 'X', 'https://x.com/search?q=%s'],
     ['imdb', 'IMDb', 'https://www.imdb.com/find/?q=%s'],
     ['sp', 'Spotify', 'https://open.spotify.com/search/%s'],
-    ['tr', 'Translate', 'https://translate.google.com/?text=%s']
+    ['tr', 'Translate', 'https://translate.google.com/?text=%s'],
+    ['gpt', 'ChatGPT', 'https://chatgpt.com/?q=%s'],
+    ['claude', 'Claude', 'https://claude.ai/new?q=%s'],
+    ['p', 'Perplexity', 'https://www.perplexity.ai/search?q=%s']
   ].map(function (b) { return { key: b[0], name: b[1], url: b[2] }; });
   var ENGINES = {
     Google: 'https://www.google.com/search?q=%s',
@@ -41,11 +44,12 @@
     { value: 'embers', title: 'Embers', text: 'A low fire with sparks rising and cooling as they climb. Press anywhere to throw sparks.' },
     { value: 'orbit', title: 'Orbit', text: 'A sun and five planets on tilted orbits, a ringed giant and a moon. Press the sky to send a comet.' },
     { value: 'aurora', title: 'Aurora', text: 'Curtains of northern lights over a mountain lake that mirrors them. Press the sky to send a surge along them.' },
+    { value: 'bare', title: 'Bare', text: 'Nothing behind the page: a terminal-plain black, just the type and the parts.' },
     { value: 'hole', title: 'Black hole', text: 'A spinning black hole. Its hot disk is bent over and under the dark by its own gravity, and the stars behind it are pushed aside. Press to drop matter in.' },
     { value: 'ball', title: 'Dithergrain', text: 'The system\u2019s own picture: a lit ball in square grain on a field of dots. The light turns slowly round it. Press to make it hop.' }
   ];
   var DEFAULTS = {
-    v: 2, field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
+    v: 2, searchPanel: 'cells', field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
     theme: 'dark', clock: 'sans', hours: '24 h', engine: 'Google',
     intro: 'Field', introWhen: 'First tab', motion: 1, effects: 'Full', idle: false, bloom: false, bloomAmount: 60, rotate: 'Never', greetClock: true,
     shortcuts: true, focus: false, city: null,
@@ -56,7 +60,7 @@
     btnFocus: true, btnTheme: true, btnSettings: true, ripples: false, changeAnim: true,
     color: 'color', colors: {}, amount: {}, pane: 'glass', press: false, frost: 60, tint: 30, glassGrain: 20, dateFmt: 'long', units: 'C', dayField: 'drift', nightField: 'night', dayAt: '07:00', nightAt: '19:00', battery: 'move',
     notes: false, noteText: '', timer: false, timerMin: 25, timerEnd: 0, timerLeft: 0, recent: false,
-    searchStyle: 'Brackets', advanced: false, logoFace: 'pixel', logoWord: true, userName: '', greetLines: 'two', searchSize: 'M', tile: 'S', linksPlace: 'top', linksAlign: 'auto', infoSide: 'right',
+    searchStyle: 'Brackets', pasteGo: true, findTabs: false, findHist: false, findClosed: false, findLive: false, advanced: false, logoFace: 'pixel', logoWord: true, userName: '', greetLines: 'two', searchSize: 'M', tile: 'S', linksPlace: 'top', linksAlign: 'auto', infoSide: 'right',
     links: [
       { name: 'Mail', url: 'https://mail.google.com' },
       { name: 'Calendar', url: 'https://calendar.google.com' },
@@ -66,6 +70,7 @@
       { name: 'Claude', url: 'https://claude.ai' }
     ]
   };
+  Object.keys(window.DGWidgets.DEF).forEach(function (k) { DEFAULTS[k] = window.DGWidgets.DEF[k]; });
   var WMO = { 0: 'Clear', 1: 'Mostly clear', 2: 'Partly cloudy', 3: 'Overcast', 45: 'Fog', 48: 'Rime fog', 51: 'Light drizzle', 53: 'Drizzle', 55: 'Heavy drizzle', 56: 'Freezing drizzle', 57: 'Freezing drizzle', 61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 66: 'Freezing rain', 67: 'Freezing rain', 71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 77: 'Snow grains', 80: 'Showers', 81: 'Showers', 82: 'Heavy showers', 85: 'Snow showers', 86: 'Snow showers', 95: 'Thunderstorm', 96: 'Thunderstorm, hail', 99: 'Thunderstorm, hail' };
 
   // ---- storage: chrome.storage in the extension, localStorage elsewhere -----
@@ -293,14 +298,80 @@
   }
 
   // ---- search -------------------------------------------------------------
+  // The search panel, in three looks from the mock-ups: cells (default), terminal and split.
+  function hi(name, q) { return name; }
+  function ResultPanel(p) {
+    var rows = p.rows, ans = p.ans;
+    function row(r, i, extra) { return h('li', { key: i, role: 'option', 'aria-selected': i === p.sel, className: (i === p.sel ? 'on' : '') + (extra ? ' ' + extra : ''), onMouseEnter: function () { p.pick(i); }, onMouseDown: function (e) { e.preventDefault(); p.open(r); } },
+      p.look === 'terminal' ? (i === p.sel ? '[ ' : '  ') + (i ? r.k + '  ' : '') + r.name + (i ? '' : '  \u2014 ' + r.kind.toLowerCase()) + (i === p.sel ? ' ]' : '')
+        : [h('span', { key: 'k', className: 'rk' }, r.k), h('span', { key: 'n', className: 'rn' }, r.name), h('span', { key: 'd', className: 'rd' }, r.kind.toLowerCase())]); }
+    if (p.look === 'terminal') return h('div', { className: 'rp rp-term', role: 'listbox' },
+      ans ? h('div', { className: 'rt-ans' }, '= ' + ans.value, h('button', { type: 'button', onMouseDown: function (e) { e.preventDefault(); p.copy(); } }, 'tab copy')) : null,
+      h('ul', null, rows.map(function (r, i) { return row(r, i); })),
+      h('div', { className: 'rt-ft' }, h('span', null, '\u2191\u2193 move'), h('span', null, '\u21b5 open'), h('span', null, 'shift \u21b5 cycle'), h('span', null, 'esc close')));
+    if (p.look === 'split') return h('div', { className: 'rp rp-split', role: 'listbox' },
+      h('div', { className: 'rs-l' }, h('div', { className: 'rh' }, 'suggestions'), h('ul', null, rows.map(function (r, i) { return row(r, i); }))),
+      h('div', { className: 'rs-r' }, ans ? [h('div', { key: 'h', className: 'rh' }, 'answer'), h('div', { key: 'a', className: 'rs-ans' }, h('b', null, ans.value), h('button', { type: 'button', onMouseDown: function (e) { e.preventDefault(); p.copy(); } }, 'tab to copy'))]
+        : [h('div', { key: 'h', className: 'rh' }, 'opens in'), h('div', { key: 'a', className: 'rs-ans' }, h('b', null, rows[p.sel].kind), h('span', null, domain(rows[p.sel].url)))]));
+    return h('div', { className: 'rp rp-cells', role: 'listbox' },
+      ans ? [h('div', { key: 'h', className: 'rh' }, 'answer'), h('div', { key: 'a', className: 'rc-ans' }, h('span', { className: 'rk' }, '='), h('b', null, ans.value), h('button', { type: 'button', onMouseDown: function (e) { e.preventDefault(); p.copy(); } }, 'tab to copy'))] : null,
+      h('div', { className: 'rh' }, 'search'), h('ul', null, rows.map(function (r, i) { return row(r, i); })));
+  }
+
+
+  // ---- 2.0: open tabs, history, recently closed and live suggestions in the search panel ----
+  function useFinds(qt, f) {
+    var st = useState([]), got = st[0], set = st[1];
+    useEffect(function () {
+      if (!qt || qt.length < 2 || qt[0] === '!') { set([]); return; }
+      var live = true, out = { tabs: [], hist: [], closed: [], sugg: [] }, low = qt.toLowerCase();
+      function done() { if (live) set([].concat(out.tabs.slice(0, 3), out.sugg.slice(0, 4), out.hist.slice(0, 3), out.closed.slice(0, 2))); }
+      var match = function (t, u) { return (t || '').toLowerCase().indexOf(low) >= 0 || (u || '').toLowerCase().indexOf(low) >= 0; };
+      var id = setTimeout(function () {
+        if (isExt && f.tabs && chrome.tabs && chrome.tabs.query) chrome.tabs.query({}).then(function (ts) {
+          out.tabs = ts.filter(function (t) { return t.url && t.url.indexOf('chrome://newtab') && match(t.title, t.url); }).map(function (t) { return { k: 'tab', name: t.title || t.url, kind: 'Switch to tab', url: t.url, tab: t.id, win: t.windowId }; }); done(); }).catch(function () { });
+        if (isExt && f.hist && chrome.history) chrome.history.search({ text: qt, maxResults: 6, startTime: 0 }).then(function (hs) {
+          out.hist = hs.map(function (x) { return { k: 'hist', name: x.title || x.url, kind: 'History', url: x.url }; }); done(); }).catch(function () { });
+        if (isExt && f.closed && chrome.sessions) chrome.sessions.getRecentlyClosed({ maxResults: 25 }).then(function (r) {
+          out.closed = r.filter(function (x) { return x.tab && match(x.tab.title, x.tab.url); }).map(function (x) { return { k: 'closed', name: x.tab.title || x.tab.url, kind: 'Recently closed', url: x.tab.url, sid: x.tab.sessionId }; }); done(); }).catch(function () { });
+        if (f.live) fetch('https://suggestqueries.google.com/complete/search?client=firefox&q=' + encodeURIComponent(qt)).then(function (r) { return r.json(); }).then(function (d) {
+          out.sugg = (d[1] || []).filter(function (x) { return x.toLowerCase() !== low; }).map(function (x) { return { k: '\u2315', name: x, kind: 'Suggestion', url: null, q: x }; }); done(); }).catch(function () { });
+      }, 120);
+      return function () { live = false; clearTimeout(id); };
+    }, [qt, f.tabs, f.hist, f.closed, f.live]);
+    return got;
+  }
+  function openUrl(url, bg) {
+    if (bg && isExt && chrome.tabs) { chrome.tabs.create({ url: url, active: false }); return; }
+    if (bg) { window.open(url, '_blank', 'noopener'); return; }
+    go(url);
+  }
+  function openRow(r, bg, eng) {
+    if (r.q) r = Object.assign({}, r, { url: (ENGINES[eng] || ENGINES.Google).replace('%s', encodeURIComponent(r.q)) });
+    if (r.tab != null && isExt && !bg) { chrome.tabs.update(r.tab, { active: true }); chrome.windows && chrome.windows.update(r.win, { focused: true }); return; }
+    if (r.sid && isExt && !bg) { chrome.sessions.restore(r.sid).catch(function () { go(r.url); }); return; }
+    openUrl(r.url, bg);
+  }
+
   function Search(p) {
     var q = p.q, setQ = p.setQ, inputRef = p.inputRef;
     var st = useState(0), sel = st[0], setSel = st[1];
+    // Shift+Enter cycles the chosen sites; letting go of Shift goes to the one shown
+    var cy = useState(-1), cyc = cy[0], setCyc = cy[1], cycRef = useRef(-1); cycRef.current = cyc;
+    var ring = (p.cycle && p.cycle.length ? p.cycle : ['g', 'yt', 'r', 'gpt', 'claude', 'w']).map(function (k) { return BANGS.find(function (b) { return b.key === k; }); }).filter(Boolean);
     var parsed = parse(q);
     var typingBang = /(^|\s)!(\w*)$/.exec(q);
     var list = typingBang ? BANGS.filter(function (b) { return b.key.indexOf(typingBang[2].toLowerCase()) === 0 || b.name.toLowerCase().indexOf(typingBang[2].toLowerCase()) === 0; }).slice(0, 6) : [];
     useEffect(function () { setSel(0); }, [typingBang && typingBang[2]]);
     var ans = !list.length && !parsed.bang ? answer(q) : null;
+    // the panel under the box: your engine first, then the sites you cycle, each with the text
+    var qt = parsed.text.trim(), eng = p.engine || 'Google';
+    var finds = useFinds(!parsed.bang && !typingBang ? qt : '', p.find || {});
+    var rows = qt && !parsed.bang && !list.length ? [{ k: '\u21b5', name: qt, kind: looksLikeUrl(qt) ? 'open' : eng, url: looksLikeUrl(qt) ? (/^https?:/.test(qt) ? qt : 'https://' + qt) : (ENGINES[eng] || ENGINES.Google).replace('%s', encodeURIComponent(qt)) }]
+      .concat(finds).concat(ring.slice(0, finds.length ? 2 : 5).map(function (b) { return { k: '!' + b.key, name: qt, kind: b.name, url: b.url.replace('%s', encodeURIComponent(qt)) }; })) : [];
+    var rs = useState(0), rsel = Math.min(rs[0], Math.max(0, rows.length - 1)), setRsel = rs[1];
+    useEffect(function () { setRsel(0); }, [qt]);
+    var look2 = p.panel || 'cells';
     function copy() {
       if (!ans) return;
       var done = function () { p.toast && p.toast('Copied ' + ans.value); };
@@ -308,17 +379,34 @@
     }
 
     function complete(b) { setQ(q.replace(/(^|\s)!(\w*)$/, '$1!' + b.key + ' ')); inputRef.current.focus(); }
+    var bgKey = false;
     function submit(e) {
       e && e.preventDefault();
       if (list.length && typingBang) { complete(list[sel]); return; }
       var text = parsed.text.trim();
       if (!text && !parsed.bang) return;
+      if (rows.length && rsel > 0) { try { window.dispatchEvent(new CustomEvent('dg-log', { detail: rows[rsel].k + ' ' + text })); } catch (_) {} openRow(rows[rsel], bgKey, eng); return; }
+      if (bgKey && rows.length) { openRow(rows[0], true, eng); setQ(''); return; }
+      try { window.dispatchEvent(new CustomEvent('dg-log', { detail: (parsed.bang ? '!' + parsed.bang + ' ' : '') + text })); } catch (_) {}
       if (!parsed.bang && looksLikeUrl(text)) { go(/^https?:/.test(text) ? text : 'https://' + text); return; }
       var tpl = parsed.bang ? parsed.bang.url : ENGINES[p.engine] || ENGINES.Google;
       if (!text && parsed.bang) { go(new URL(parsed.bang.url.replace('%s', '')).origin); return; }
       go(tpl.replace('%s', encodeURIComponent(text)));
     }
+    function launchCycle() {
+      var b = ring[cycRef.current], text = parsed.text.trim(); setCyc(-1);
+      if (!b || !text) return;
+      try { window.dispatchEvent(new CustomEvent('dg-log', { detail: '!' + b.key + ' ' + text })); } catch (_) {}
+      go(b.url.replace('%s', encodeURIComponent(text)));
+    }
+    function keyUp(e) { if (e.key === 'Shift' && cycRef.current >= 0) launchCycle(); }
     function key(e) {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !list.length && parsed.text.trim()) { e.preventDefault(); bgKey = true; submit(); bgKey = false; return; }
+      if (e.key === 'Enter' && e.altKey && !list.length && parsed.text.trim() && ring.length) { e.preventDefault(); ring.forEach(function (b) { openUrl(b.url.replace('%s', encodeURIComponent(parsed.text.trim())), true); }); p.toast && p.toast('Opened ' + ring.length + ' sites in the background'); return; }
+      if (e.key === 'Enter' && e.shiftKey && !list.length && parsed.text.trim() && ring.length) { e.preventDefault(); setCyc(cyc < 0 ? 0 : (cyc + 1) % ring.length); return; }
+      if (cyc >= 0 && e.key === 'Escape') { e.preventDefault(); setCyc(-1); return; }
+      if (cyc >= 0 && e.key === 'Enter') { e.preventDefault(); return; }
+      if (!list.length && rows.length > 1 && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setRsel((rsel + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length); return; }
       if (list.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); setSel((sel + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length); }
       else if (list.length && e.key === 'Tab') { e.preventDefault(); complete(list[sel]); }
       else if (ans && e.key === 'Tab') { e.preventDefault(); copy(); }
@@ -336,26 +424,26 @@
     return h('form', { className: 'search s-' + look + ' z-' + (p.size || 'M'), role: 'search', onSubmit: submit, 'data-object': '' },
       h('label', { className: 'sbox' },
         br ? h('i', { className: 'br', 'aria-hidden': true }, '[') : null,
-        h('span', { className: 'sicon', 'aria-hidden': true }, h(D.Icon, { name: 'search', size: 16 })),
+        h('span', { className: 'sicon', 'aria-hidden': true }, '\u2315'),
         parsed.bang ? h('span', { className: 'chip' }, h(D.Scramble, { text: parsed.bang.name })) : null,
         h('input', {
-          ref: inputRef, value: q, onChange: change, onKeyDown: key, autoFocus: true, spellCheck: false, autoComplete: 'off',
+          ref: inputRef, value: q, onChange: change, onPaste: function (e) { if (p.pasteGo === false || q.trim()) return; var t = (e.clipboardData && e.clipboardData.getData('text') || '').trim(); if (t && !/\s/.test(t) && looksLikeUrl(t)) { e.preventDefault(); go(/^https?:/.test(t) ? t : 'https://' + t); } }, onKeyDown: key, onKeyUp: keyUp, onBlur: function () { setCyc(-1); }, autoFocus: true, spellCheck: false, autoComplete: 'off',
           'aria-label': 'Search or type an address', placeholder: window.innerWidth < 640 ? 'Search ' + p.engine : 'Search ' + p.engine + ', or type ! for a site',
           role: 'combobox', 'aria-expanded': list.length > 0, 'aria-controls': 'bangs'
         }),
         h('span', { className: 'kbd', 'aria-hidden': true }, q ? 'Enter' : '/'),
         br ? h('i', { className: 'br', 'aria-hidden': true }, ']') : null
       ),
+      cyc >= 0 ? h('div', { className: 'cyc', role: 'status', 'aria-live': 'polite' }, ring.map(function (b, i) {
+        return h('span', { key: b.key, className: i === cyc ? 'on' : '' }, i === cyc ? '[ ' + b.name + ' ]' : b.name);
+      })) : null,
       list.length ? h('ul', { className: 'sugg', id: 'bangs', role: 'listbox' }, list.map(function (b, i) {
         return h('li', {
           key: b.key, role: 'option', 'aria-selected': i === sel, className: i === sel ? 'on' : '',
           onMouseDown: function (e) { e.preventDefault(); complete(b); }
         }, h('span', { className: 'bk' }, '!' + b.key), h('span', null, b.name), h('span', { className: 'bd' }, domain(b.url)));
       })) : null,
-      ans ? h('div', { className: 'answer', role: 'status' },
-        h('span', { className: 'eq' }, '='),
-        h('b', null, h(D.Scramble, { key: ans.value, text: ans.value })),
-        h('button', { type: 'button', className: 'cp', onMouseDown: function (e) { e.preventDefault(); copy(); } }, 'Tab to copy')) : null
+      rows.length && cyc < 0 ? h(ResultPanel, { look: look2, rows: rows, sel: rsel, ans: ans, q: qt, pick: function (i) { setRsel(i); }, open: function (r) { openRow(r, false, eng); }, copy: copy }) : null
     );
   }
 
@@ -751,9 +839,9 @@
         type: 'button', className: 'pk', 'aria-haspopup': 'listbox', 'aria-expanded': open, 'aria-label': p.label + ': ' + cur.label,
         onClick: function () { setOpen(!open); },
         onKeyDown: function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); step(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); } }
-      }, h('span', null, cur.label), h('svg', { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': true }, h('path', { d: 'M3 4.5 6 7.5 9 4.5', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }))),
+      }, h('span', { style: cur.style }, cur.label), h('svg', { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': true }, h('path', { d: 'M3 4.5 6 7.5 9 4.5', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }))),
       open ? h('ul', { className: 'pl', role: 'listbox', 'aria-label': p.label }, p.options.map(function (x) {
-        return h('li', { key: x.v, role: 'option', 'aria-selected': x.v === p.value, className: x.v === p.value ? 'on' : '', onClick: function () { p.onChange(x.v); setOpen(false); } }, x.label);
+        return h('li', { key: x.v, role: 'option', 'aria-selected': x.v === p.value, className: x.v === p.value ? 'on' : '', onClick: function () { p.onChange(x.v); setOpen(false); }, style: x.style }, x.label);
       })) : null);
   }
   function opts(list) { return list.map(function (x) { return Array.isArray(x) ? { v: x[0], label: x[1] } : { v: x, label: x }; }); }
@@ -791,7 +879,7 @@
     });
   }
   // colour is chosen per background; Dithergrain stays one ink
-  var MONO_ONLY = { ball: true };
+  var MONO_ONLY = { ball: true, bare: true };
   function colorOf(s, field) { if (MONO_ONLY[field]) return 'mono'; var c = s.colors && s.colors[field]; return c === 'mono' || c === 'color' ? c : (s.color === 'mono' ? 'mono' : 'color'); }
   function amountOf(s, field) { var a = s.amount && s.amount[field]; return typeof a === 'number' && isFinite(a) ? a : s.density; }
   function dateText(s, d) {
@@ -817,7 +905,7 @@
     function tog(key, label) { return h(Tog, { on: !!s[key], label: label, onChange: function (v) { patch(key, v); } }); }
     function pick(key, list, label) { return h(Pick, { label: label || key, options: opts(list), value: s[key], onChange: function (v) { patch(key, v); } }); }
     function meter(key, min, max, step, fmt, label) { return h(Meter, { label: label || key, value: s[key], min: min, max: max, step: step, format: fmt, onChange: function (v) { patch(key, v); } }); }
-    function face(key) { return h(Opt, { label: 'Font', value: s[key], options: Object.keys(FACE_OPTS).map(function (k) { var f = FACES[FACE_OPTS[k]]; return { v: FACE_OPTS[k], label: k, style: { fontFamily: f.font } }; }), onChange: function (v) { patch(key, v); } }); }
+    function face(key) { return h(Pick, { label: 'Font', value: s[key], options: Object.keys(FACE_OPTS).map(function (k) { var f = FACES[FACE_OPTS[k]]; return { v: FACE_OPTS[k], label: k, style: { fontFamily: f.font } }; }), onChange: function (v) { patch(key, v); } }); }
     function btn(label, on, extra) { return h('button', { type: 'button', className: 'sbtn' + (extra ? ' ' + extra : ''), onClick: on }, label); }
     function findCity() {
       if (!city.trim()) return;
@@ -844,6 +932,11 @@
         .catch(function () { p.toast('That file is not a settings file'); });
       e.target.value = '';
     }
+    function perm(key, perms, origins) { return function (on) {
+      if (!on) { patch(key, false); return; }
+      if (!isExt || !chrome.permissions) { patch(key, true); return; }
+      chrome.permissions.request({ permissions: perms, origins: origins || [] }).then(function (ok) { if (ok) patch(key, true); else p.toast('Chrome did not allow it'); }, function () { p.toast('Chrome did not allow it'); });
+    }; }
     // recently closed tabs need Chrome's "sessions" permission, asked for when you turn the list on
     function toggleRecent(on) {
       if (!on) { set({ recent: false }); return; }
@@ -868,10 +961,11 @@
             })),
             h('p', { className: 'hint' }, (FIELDS.find(function (f) { return f.value === s.field; }) || FIELDS[0]).text)),
           group('Look', [
+            s.field === 'drift' && colorOf(s, s.field) === 'color' ? row('Scheme', null, h(Opt, { label: 'Scheme', options: opts([['dusk', 'Dusk'], ['ember', 'Ember'], ['sea', 'Sea'], ['moss', 'Moss'], ['rose', 'Rose'], ['aurora', 'Aurora']]), value: s.driftScheme || 'dusk', onChange: function (v) { set({ driftScheme: v }); } })) : null,
             MONO_ONLY[s.field] ? row('Color', 'This one is monochrome only') : row('Color', colorOf(s, s.field) === 'color' ? 'This background in its own colors' : 'Shades of gray', h(Opt, { label: 'Color', options: opts([['mono', 'Monochrome'], ['color', 'Color']]), value: colorOf(s, s.field), onChange: function (v) { var c = Object.assign({}, s.colors); c[s.field] = v; set({ colors: c }); } })),
             row('Amount', AMOUNT[s.field], h(Meter, { label: 'Amount', value: amount, min: 0, max: 100, step: 5, format: function (v) { return v + '%'; }, onChange: function (v) { var a = Object.assign({}, s.amount); a[s.field] = v; set({ amount: a }); } })),
             row('Speed', null, meter('speed', 0, 10, 1)),
-            adv ? row('Cell size', 'Smaller cells, finer grain', meter('cell', 8, 22, 1, function (v) { return v + 'px'; })) : null,
+            adv ? row('Resolution', 'More characters, finer detail; the picture keeps its size', h(Meter, { label: 'Resolution', value: 30 - s.cell, min: 8, max: 22, step: 1, format: function (v) { return Math.round(1200 / (30 - v)) + '%'; }, onChange: function (v) { patch('cell', 30 - v); } })) : null,
             row('Light under the pointer', null, tog('pointer', 'Light under the pointer')),
             row('Click effects', 'Click the background for a comet, a shooting star and more', tog('press', 'Click effects')),
             adv ? row('Ripples', 'On click and typing', tog('ripples', 'Ripples')) : null
@@ -907,7 +1001,7 @@
           group('', [row('Center piece', null, opt('hero', [['clock', 'Clock'], ['greeting', 'Greeting'], ['logo', 'Logo'], ['minimal', 'Nothing']]))]),
           s.hero === 'clock' ? group('Clock', [
             row('Font', null, face('clock')),
-            row('Change', CLOCK_TEXT[s.clockStyle], opt('clockStyle', CLOCK_CHANGE, 3), true),
+            row('Change', CLOCK_TEXT[s.clockStyle], pick('clockStyle', CLOCK_CHANGE, 'Change')),
             row('24-hour', null, h(Tog, { on: s.hours === '24 h', label: '24-hour', onChange: function (v) { set({ hours: v ? '24 h' : '12 h' }); } })),
             row('Seconds', null, tog('seconds', 'Seconds')),
             row('Size', null, meter('heroSize', 40, 160, 5, function (v) { return v + '%'; }, 'Size'))
@@ -936,33 +1030,47 @@
         return [
           group('', [
             row('Date', null, tog('showDate', 'Date')),
-            s.showDate ? row('Date format', dateText(s, d), opt('dateFmt', [['long', 'Long'], ['short', 'Short'], ['num', 'Numbers'], ['iso', 'ISO']])) : null,
+            s.showDate ? row('Date format', dateText(s, d), pick('dateFmt', [['long', 'Long'], ['short', 'Short'], ['num', 'Numbers'], ['iso', 'ISO']], 'Date format')) : null,
             row('Time', 'When the center piece is not a clock', tog('infoTime', 'Time')),
             row('Weather', 'From Open-Meteo', tog('showWeather', 'Weather')),
             s.showWeather ? row('City', s.city ? s.city.name : 'Not set', h('div', { className: 'row' },
               h('input', { className: 'tin', value: city, placeholder: 'City', 'aria-label': 'City', onChange: function (e) { setCity(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') findCity(); } }),
               btn(busy ? 'Finding' : 'Set', findCity))) : null,
             s.showWeather ? row('Units', null, opt('units', [['C', '\u00b0C'], ['F', '\u00b0F']])) : null,
-            row('Place', null, opt('infoPlace', [['corner', 'Top corner'], ['center', 'Center']])),
+            row('Place', 'Off leaves the space to widgets and shortcuts', opt('infoPlace', [['corner', 'Top corner'], ['center', 'Center'], ['off', 'Off']])),
             s.infoPlace === 'corner' ? row('Corner', null, opt('infoSide', [['left', 'Left'], ['right', 'Right']])) : null,
             row('Font', null, face('infoFace'))
           ]),
-          group('Corners', [
-            row('Name, bottom left', null, tog('showName', 'Name')),
-            row('Key legend', null, tog('hints', 'Key legend')),
-            row('Focus button', null, tog('btnFocus', 'Focus button')),
-            row('Settings button', 'Hidden: point at the corner, or press ,', tog('btnSettings', 'Settings button'))
-          ])
+          group('Corners', [h('div', { key: 'cb', className: 'cyc-pick two' }, [['showName', 'Name', 'bottom left'], ['hints', 'Key legend', 'bottom'], ['btnFocus', 'Focus button', 'bottom right'], ['btnSettings', 'Settings button', 'or press ,']].map(function (c) {
+            var on = !!s[c[0]];
+            return h('label', { key: c[0], className: 'cbx' + (on ? ' on' : '') }, h('input', { type: 'checkbox', checked: on, onChange: function () { patch(c[0], !on); } }), h('i', { 'aria-hidden': true }, on ? '\u00d7' : ''), h('span', null, c[1]), h('small', null, c[2]));
+          }))])
         ];
       },
       Search: function () {
         return [
           group('', [
             row('Search box', 'When off, it appears as you start typing', tog('showSearch', 'Search box')),
-            row('Style', null, opt('searchStyle', SEARCH_STYLES, 3), true),
+            row('Style', null, pick('searchStyle', SEARCH_STYLES, 'Style')),
             row('Search engine', null, pick('engine', Object.keys(ENGINES), 'Search engine')),
+            row('Results', 'How suggestions show under the box', opt('searchPanel', [['cells', 'Cells'], ['terminal', 'Terminal'], ['split', 'Split']])),
+            row('Shift+Enter cycles', 'Hold Shift, press Enter to step through the ticked sites, let go to open'),
+            h('div', { key: 'cyc', className: 'cyc-pick' }, BANGS.map(function (b) {
+              var cur = s.cycle && s.cycle.length ? s.cycle : ['g', 'yt', 'r', 'gpt', 'claude', 'w'], on = cur.indexOf(b.key) >= 0;
+              return h('label', { key: b.key, className: 'cbx' + (on ? ' on' : '') },
+                h('input', { type: 'checkbox', checked: on, onChange: function () { var n = on ? cur.filter(function (k) { return k !== b.key; }) : cur.concat([b.key]); if (n.length) set({ cycle: n }); } }),
+                h('i', { 'aria-hidden': true }, on ? '\u00d7' : ''), h('span', null, b.name), h('small', null, '!' + b.key));
+            })),
             adv ? row('Size', null, opt('searchSize', ['S', 'M', 'L'])) : null,
             row('Font', null, face('searchFace'))
+          ]),
+          group('Find as you type', [
+            row('Open tabs', 'Jump to a tab that is already open. Chrome asks once', h(Tog, { on: !!s.findTabs, label: 'Open tabs', onChange: perm('findTabs', ['tabs']) })),
+            row('History', 'Pages you visited. Chrome asks once', h(Tog, { on: !!s.findHist, label: 'History', onChange: perm('findHist', ['history']) })),
+            row('Recently closed', 'Tabs you closed, to bring back', h(Tog, { on: !!s.findClosed, label: 'Recently closed', onChange: perm('findClosed', ['sessions']) })),
+            row('Live suggestions', 'Sends what you type to Google as you type', h(Tog, { on: !!s.findLive, label: 'Live suggestions', onChange: perm('findLive', [], ['https://suggestqueries.google.com/*']) })),
+            row('Paste and go', 'Paste an address into the empty box to open it', tog('pasteGo', 'Paste and go')),
+            row('Keys', 'Ctrl or Cmd + Enter opens in the background. Alt + Enter opens every ticked site')
           ]),
           h('p', { className: 'hint', key: 'h' }, 'Type ! for a site, a sum such as 12*7, or 5 km to mi.')
         ];
@@ -972,7 +1080,7 @@
           group('', [
             row('Show shortcuts', 'Right-click one to rename, move or remove it', tog('shortcuts', 'Show shortcuts')),
             row('Place', s.linksPlace === 'top' ? 'A bookmarks row; More holds the rest' : 'Tiles under the search', opt('linksPlace', [['top', 'Top'], ['center', 'Center']])),
-            s.linksPlace === 'top' ? row('Align', s.linksAlign === 'auto' ? (s.infoPlace === 'corner' ? 'Across from the date' : 'Centered on the page') : null, opt('linksAlign', [['auto', 'Auto'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']])) : null,
+            s.linksPlace === 'top' ? row('Align', s.linksAlign === 'auto' ? (s.infoPlace === 'corner' ? 'Across from the date' : 'Centered on the page') : null, pick('linksAlign', [['auto', 'Auto'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']], 'Align')) : null,
             row('Size', null, opt('tile', ['S', 'M', 'L'])),
             row('Font', null, face('tileFace')),
             row('Add your own', null, btn('Add', function () { p.onClose(); p.onAdd(); }))
@@ -995,8 +1103,8 @@
       Motion: function () {
         return [
           group('Intro', [
-            row('Entrance', INTRO_TEXT[s.intro], opt('intro', [['Field', 'Background'], ['Quick', 'Quick'], ['None', 'None']])),
-            adv ? row('Play on', 'Takes effect from the next tab', opt('introWhen', ['First tab', 'Every tab', 'Never'])) : null,
+            row('Entrance', INTRO_TEXT[s.intro], pick('intro', [['Field', 'Background'], ['Quick', 'Quick'], ['None', 'None']])),
+            adv ? row('Play on', 'Takes effect from the next tab', pick('introWhen', ['First tab', 'Every tab', 'Never'], 'Play on')) : null,
             adv ? row('Animation speed', null, meter('motion', 0.5, 2, 0.25, function (v) { return v + '\u00d7'; }, 'Animation speed')) : null,
             row('Play intro', 'Plays behind this panel', btn('Play', function () { p.replay(); }))
           ]),
@@ -1024,6 +1132,7 @@
       addEventListener('keydown', key); return function () { removeEventListener('keydown', key); };
     }, [p.open]);
     useEffect(function () { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [cur]);
+    tabs.Widgets = function () { return h('div', null, window.DGWidgets.SettingsTab({ s: s, set: set, row: row, group: group, tog: tog, opt: opt, pickFace: function (key) { return h(Pick, { label: 'Font', value: s[key] || 'main', options: [{ v: 'main', label: 'Main clock font' }].concat(Object.keys(FACE_OPTS).map(function (k) { var f = FACES[FACE_OPTS[k]]; return { v: FACE_OPTS[k], label: k, style: { fontFamily: f.font } }; })), onChange: function (v) { patch(key, v); } }); } })); };
     var names = Object.keys(tabs);
     return h(Gone, { k: 0.3, show: p.open, cls: 'panelg' },
       h('div', { className: 'panel', role: 'dialog', 'aria-label': 'Settings', 'data-object': '', 'data-own-glass': '' },
@@ -1138,7 +1247,7 @@
         if (t < 1) id = requestAnimationFrame(frame); else done();
       }
       function done() { cancelAnimationFrame(id); el.style.color = ''; cv.style.display = 'none'; }
-      id = requestAnimationFrame(frame);
+      frame(); // first frame now, so the digit is never blank for a frame
       return done;
     }, [p.c]);
     return h('span', { className: 'dgd' }, h('span', { ref: ref, className: 'dg' }, p.c), h('canvas', { ref: cvs, className: 'dgc', 'aria-hidden': true, style: { display: 'none' } }));
@@ -1203,6 +1312,60 @@
     var hr = now.getHours(), h24 = s.hours === '24 h';
     return (h24 ? pad(hr) : String((hr % 12) || 12)) + ':' + pad(now.getMinutes()) + (s.seconds ? ':' + pad(now.getSeconds()) : '');
   }
+  // Logos drawn crisp in the page, on their own glass pane. Helium and Chrome come from their
+  // makers' vectors (marks.js); the Dithergrain ball is a sphere shaded by an ordered dither.
+  var BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function Ball(p) {
+    var ref = useRef(null);
+    useEffect(function () {
+      var cv = ref.current; if (!cv) return;
+      var dpr = Math.min(2, window.devicePixelRatio || 1), W = p.size, px = Math.max(3, Math.round(W / 52)), n = Math.floor(W / px);
+      cv.width = Math.round(W * dpr); cv.height = Math.round(W * dpr);
+      var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, W); g.fillStyle = '#ededed';
+      var off = (W - n * px) / 2, R = n / 2, d = px * 0.78, inset = (px - d) / 2;
+      var Lx = -0.5, Ly = -0.6, Lz = 0.62;
+      for (var j = 0; j < n; j++) for (var i = 0; i < n; i++) {
+        var x = (i + 0.5 - R) / R, y = (j + 0.5 - R) / R, rr = x * x + y * y; if (rr > 1) continue;
+        var z = Math.sqrt(1 - rr), l = Math.max(0, x * Lx + y * Ly + z * Lz), v = 0.06 + 0.94 * Math.pow(l, 1.25);
+        if (v * 16 > BAYER[(j & 3) * 4 + (i & 3)] + 0.5) g.fillRect(off + i * px + inset, off + j * px + inset, d, d);
+      }
+    }, [p.size]);
+    return h('canvas', { ref: ref, style: { width: p.size, height: p.size, display: 'block' } });
+  }
+  function LogoArt(p) {
+    var V = Grain.marks.vec || {};
+    if (p.kind === 'grain') return h('div', { style: { display: 'flex', justifyContent: 'center' } }, h(Ball, { size: Math.min(p.w, p.h) }));
+    var ink = '#ededed';
+    if (p.kind === 'helium') {
+      return p.lockup
+        ? h('svg', { viewBox: '0 0 1123 256', width: p.w, height: p.h, 'aria-hidden': true }, h('path', { d: V.helium, fill: ink }), h('path', { d: V.heliumWord, fill: ink }))
+        : h('svg', { viewBox: '0 0 256 256', width: p.w, height: p.h, 'aria-hidden': true }, h('path', { d: V.helium, fill: ink }));
+    }
+    var parts = V.chrome || [], clear = parts.filter(function (q) { return q[1] === 'clear'; });
+    var mark = [h('mask', { key: 'm', id: 'dg-chm' }, h('rect', { x: 0, y: 0, width: 44, height: 44, fill: '#fff' }), clear.map(function (q, i) { return h('path', { key: i, d: q[0], fill: '#000' }); })),
+      h('g', { key: 'g', mask: 'url(#dg-chm)' }, parts.filter(function (q) { return q[1] !== 'clear' && q[1] !== '#ffffff'; }).map(function (q, i) { return h('path', { key: i, d: q[0], fill: q[1] }); })),
+      parts.filter(function (q) { return q[1] === '#ffffff'; }).map(function (q, i) { return h('path', { key: 'w' + i, d: q[0], fill: ink }); })];
+    return p.lockup
+      ? h('svg', { viewBox: '0 0 160 44', width: p.w, height: p.h, 'aria-hidden': true }, mark, (V.chromeWord || []).map(function (d, i) { return h('path', { key: 'cw' + i, d: d, fill: ink }); }))
+      : h('svg', { viewBox: '0 0 43.06 43.06', width: p.w, height: p.h, 'aria-hidden': true }, mark);
+  }
+  // Bare: a quiet terminal on the side away from the text. It keeps a short log of this
+  // session (when it opened, each new hour, what you searched) and a block cursor that blinks.
+  function Terminal(p) {
+    var st = useState(function () { try { return JSON.parse(sessionStorage.getItem('dg-term')) || []; } catch (_) { return []; } }), log = st[0], setLog = st[1];
+    function add(cmd, out) { setLog(function (l) { var n = l.concat([[cmd, out]]).slice(-14); try { sessionStorage.setItem('dg-term', JSON.stringify(n)); } catch (_) {} return n; }); }
+    var hr = p.now.getHours();
+    useEffect(function () { if (!log.length) add('open', p.now.toDateString().toLowerCase() + ', ' + pad(hr) + ':' + pad(p.now.getMinutes())); }, []);
+    var lastHr = useRef(hr);
+    useEffect(function () { if (hr !== lastHr.current) { lastHr.current = hr; add('date', pad(hr) + ':00, a new hour'); } }, [hr]);
+    useEffect(function () { function on(e) { add('search', e.detail); } window.addEventListener('dg-log', on); return function () { window.removeEventListener('dg-log', on); }; }, []);
+    var up = Math.max(0, Math.round((Date.now() - (window.__dgOpen || (window.__dgOpen = Date.now()))) / 60000));
+    return h('aside', { className: 'term side-' + (p.s.align === 'right' ? 'left' : 'right'), 'aria-hidden': true },
+      log.map(function (l, i) { return h('div', { key: i, className: 'tl' }, h('span', { className: 'tp' }, '$ ' + l[0]), h('span', { className: 'to' }, l[1])); }),
+      h('div', { className: 'tl' }, h('span', { className: 'tp' }, '$ uptime'), h('span', { className: 'to' }, up + ' min')),
+      h('div', { className: 'tl now' }, h('span', { className: 'tp' }, '$ '), h('i', { className: 'cur' })));
+  }
+
   function Hero(p) {
     var s = p.s, vp = useViewport(), now = p.now;
     // Sized against a 1440 by 900 window. A smaller window shrinks it gently (by the square root of the
@@ -1222,6 +1385,7 @@
       var ratio = lockup ? Grain.marks.ratio[s.logoKind] : 1;
       var hpx = Math.round(lockup ? base * (s.logoKind === 'chrome' ? 0.66 : 0.52) : base * 0.95);
       var wpx = Math.min(vp[0] - 48, Math.round(hpx * ratio)); hpx = Math.round(wpx / ratio);
+      if (s.logoKind !== 'image') return h('div', { className: 'hero logo-mark', 'data-object': '', role: 'img', 'aria-label': { grain: 'Dithergrain', helium: 'Helium', chrome: 'Chrome' }[s.logoKind] + ' logo', style: { width: wpx, height: hpx } }, h(LogoArt, { kind: s.logoKind, lockup: lockup, w: wpx, h: hpx }));
       return h('div', { className: 'hero logo-mark', 'data-mark': s.logoKind, 'data-arg': s.logoKind === 'image' ? s.logoImage.src : lockup ? '' : 'mark', role: 'img', 'aria-label': s.logoKind === 'image' ? 'Logo' : { grain: 'Dithergrain', helium: 'Helium', chrome: 'Chrome' }[s.logoKind] + ' logo', style: { width: wpx, height: hpx } });
     }
     var hr = now.getHours(), h24 = s.hours === '24 h';
@@ -1230,7 +1394,7 @@
       var f0 = FACES[s.greetFace] || FACES.sans;
       return h('div', { className: 'hero greet' },
         h('p', { className: 'gline' + (s.greetLines === 'one' ? ' one' : ''), 'data-hug': '', style: { fontSize: s.greetLines === 'one' ? Math.min(base * 0.3, fitLine(p.greeting, f0, vp[0] - 64, base * 0.3)) : base * 0.3, fontFamily: f0.font, fontWeight: f0.weight, letterSpacing: f0.ls + 'em' } }, h(D.Scramble, { text: p.greeting })),
-        s.greetClock ? h('p', { className: 'gtime', 'data-hug': '' }, h(D.Roll, { value: clockText(s, now) + (h24 ? '' : hr < 12 ? ' am' : ' pm') })) : null);
+        s.greetClock ? h('p', { className: 'gtime', 'data-hug': '' }, h(D.Roll, { value: clockText(s, now) }), h24 ? null : h('span', { className: 'gam' }, hr < 12 ? 'am' : 'pm')) : null);
     }
     var time = clockText(s, now), size = base * (s.seconds ? 0.72 : 1), face = FACES[s.clock] || FACES.sans;
     var style = { fontSize: size, fontFamily: face.font, fontWeight: face.weight, letterSpacing: face.ls + 'em' };
@@ -1445,7 +1609,7 @@
       de.dataset.pane = s.pane === 'glass' ? 'glass' : 'plain';
       de.style.setProperty('--bloom', s.bloom ? s.bloomAmount / 100 : 0);
       Grain.set(grainOpts(s, liveField, battery));
-    }, [s.theme, liveField, s.cell, s.speed, s.density, amountOf(s, liveField), colorOf(s, liveField), s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples, s.space, s.color, s.pane, s.press, s.frost, s.tint, s.glassGrain, s.align, battery]);
+    }, [s.theme, liveField, s.cell, s.speed, s.density, amountOf(s, liveField), colorOf(s, liveField), s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples, s.space, s.color, s.pane, s.press, s.frost, s.tint, s.glassGrain, s.align, s.driftScheme, battery]);
 
     // type anywhere to search; / to focus; , for settings; Ctrl or Cmd K for commands
     useEffect(function () {
@@ -1509,7 +1673,7 @@
         h(Gone, { k: k, show: stage >= 2 && (s.showSearch || s.focus) },
           h(Swap, { on: anim, id: s.searchStyle + s.searchSize + s.searchFace + s.align },
             h('div', { className: 'sface faced', style: faceStyle(s.searchFace) },
-              h(Search, { q: q, setQ: setQ, inputRef: inputRef, engine: s.engine, look: s.searchStyle, size: s.searchSize, toast: toast, ripple: s.ripples })))),
+              h(Search, { q: q, setQ: setQ, inputRef: inputRef, engine: s.engine, look: s.searchStyle, size: s.searchSize, toast: toast, ripple: s.ripples, cycle: s.cycle, panel: s.searchPanel, pasteGo: s.pasteGo, find: { tabs: s.findTabs, hist: s.findHist, closed: s.findClosed, live: s.findLive } })))),
         h(Gone, { k: k, show: stage >= 3 && !s.focus && s.shortcuts && s.linksPlace === 'center' }, h(Quiet, { hide: idle && !edit },
           h(Swap, { on: anim, id: s.tile + s.tileFace + s.align },
             h('div', { className: 'links faced', style: faceStyle(s.tileFace) },
@@ -1519,7 +1683,10 @@
               }),
               h('div', { className: 'under', 'data-hug': '' }, h(D.Button, { variant: 'quiet', size: 'sm', onClick: function () { setEdit(!edit); } }, edit ? 'Done editing' : 'Edit shortcuts'))))))
       ),
-      h(Gone, { k: k, show: stage >= 4 && !s.focus && !!(s.notes || s.timer || s.recent), cls: 'wdg' }, h(Quiet, { hide: idle },
+      s.field === 'bare' ? h(Terminal, { s: s, now: now }) : null,
+      h(Gone, { k: k, show: stage >= 4 && !s.focus && s.widgetsOn, cls: 'wgg' }, h(Quiet, { hide: idle },
+        h(window.DGWidgets.Grid, { s: s, set: set, now: now, faceStyle: faceStyle, done: function () { toast('Focus time is up'); } }))),
+      h(Gone, { k: k, show: false, cls: 'wdg' }, h(Quiet, { hide: idle },
         h(Widgets, { s: s, set: set, now: now, done: function () { toast('Focus time is up'); var x = innerWidth / 2, y = innerHeight / 2; [0, 350, 700].forEach(function (d) { setTimeout(function () { Grain.pulse(x, y, 1.6); }, d); }); } }))),
       h(Gone, { k: k, show: stage >= 4 && (s.showName || (s.hints && !s.focus)), cls: 'footg' }, h(Quiet, { hide: idle },
         h('footer', { className: 'foot' },
@@ -1587,7 +1754,7 @@
   }
   function grainOpts(s, field, still) {
     var glow = !!s.bloom && s.theme === 'dark';
-    return { style: field, cell: s.cell, speed: s.speed, density: amountOf(s, field) / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: still ? 0 : CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12, color: colorOf(s, field) === 'color', glass: s.pane === 'glass', frost: s.frost / 100, tint: (s.tint == null ? 50 : s.tint) / 100, noise: s.glassGrain / 100, align: s.align, press: !!s.press };
+    return { style: field, cell: s.cell, speed: s.speed, density: amountOf(s, field) / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: still ? 0 : CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12, color: colorOf(s, field) === 'color', glass: s.pane === 'glass' && field !== 'bare', frost: s.frost / 100, tint: (s.tint == null ? 50 : s.tint) / 100, noise: s.glassGrain / 100, align: s.align, press: !!s.press, scheme: s.driftScheme || 'dusk' };
   }
 
   // ---- start --------------------------------------------------------------
