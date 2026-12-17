@@ -16,7 +16,7 @@ A new tab page for Chrome, Helium and other Chromium browsers, built from the Di
 - Right-click any shortcut, the starter ones included: Open in new tab, Copy address, Rename, Move, Remove.
 - Shortcuts sit along the top as word-only bracket buttons, like a bookmarks bar. What doesn't fit, and every bookmark not in the row, is under `[ More ]`; `+ Row` there adds one. Buttons shrink before anything moves into More. A bookmark folder can be a button too (`[ Work/ ]`) that opens a menu of what's inside; folder buttons show in the top row only. Settings, Shortcuts has a checkbox list of your bookmarks and can put the row under the search box instead.
 - Settings sit in a sheet on the right, with sections down its left side: Background, Layout, Center, Date and weather, Search, Shortcuts, Widgets, Motion, Data. More options (bottom of the list) shows the finer settings.
-- Backgrounds: Drift, Night, Rain, Tide, Contour, Snow, Koi pond, Embers, Orbit, Aurora, Dithergrain (the design system's lit ball). Each has its own amount (fish, stars, snow, sparks and so on), and can be shown in Color (default) or Monochrome. Settings shows each one as a small live preview.
+- Backgrounds: Drift, Night, Rain, Tide, Contour, Snow, Koi pond, Embers, Orbit, Aurora, Black hole, Dithergrain (the design system's lit ball). Each has its own amount (fish, stars, snow, sparks and so on) and its own Color or Monochrome choice (Dithergrain is monochrome only). Settings shows each one as a small live preview.
 - Widgets (all off by default): notes, a focus timer, recently closed tabs.
 
 ## Permissions
@@ -27,6 +27,13 @@ A new tab page for Chrome, Helium and other Chromium browsers, built from the Di
 
 ## Changelog
 ### 1.5.0
+- Drawing moved to the GPU. The field and the glass are drawn by WebGL shaders straight into the page's canvas; the CPU only works out the scene and fills two small textures. Main-thread time per frame in tests: about 0.4 to 4.7 ms. Falls back to 2D drawing where WebGL is missing.
+- Koi redrawn after the way koi read in characters: slim bodies of dense characters that travel with the fish, fins and a long two-lobed tail in hatched strokes that row, trail and swing out of turns. Koi dart away from the pointer.
+- New background: Black hole. A thin hot disk seen nearly edge-on, its far side bent over and under the shadow, a photon ring, the near side brighter (Doppler), lensed stars. Press to drop matter in.
+- Colour or Monochrome is set per background (Settings, Background, Color). Matrix rain can be monochrome. Dithergrain stays monochrome.
+- Glass is frameless: no edge line; each pane fades out over its last few pixels and touching panes run together. Tint now smokes the glass at every setting.
+- Each part has its own pane, so the clock's pane hugs the clock.
+- The Dither clock change is drawn on a clear canvas, so it never paints a dark box on the glass.
 - New grain engine. Characters now take their colour from the light under them, so colour reads as colour. Two grids: where detail is needed (fins, rings, sparks) the field switches to half-size cells. Bright cells get a soft square of their own light behind the character.
 - Every background redrawn:
   - Koi pond: real koi shapes (body, pectoral and pelvic fins, split tail) in eight varieties (kohaku, showa, tancho, sanke, ogon, asagi, chagoi, platinum). The body follows the path its head took and bends like a fish. Burst-and-glide swimming, food, ripples, lily pads with veins, lotus flowers and shadows.

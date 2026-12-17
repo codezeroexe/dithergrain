@@ -462,7 +462,7 @@ canvas.grain { position: fixed; inset: 0; z-index: 0; display: block; }
    With glass on, nothing on the page paints its own ground: the field's frosted panes sit
    behind every word and button, and floating surfaces (menus, suggestions, the settings sheet)
    are glass too. One radius for panes (14px), one for controls (8px), hairline edges. */
-:root { --glass: rgba(255,255,255,.045); --glass-hi: rgba(255,255,255,.085); --glass-edge: rgba(255,255,255,.14); --glass-line: rgba(255,255,255,.08); --r-pane: 14px; --r-ctl: 8px; }
+:root { --glass-tint: rgba(12,13,15,.58); --glass: rgba(255,255,255,.045); --glass-hi: rgba(255,255,255,.085); --glass-edge: rgba(255,255,255,.14); --glass-line: rgba(255,255,255,.08); --r-pane: 14px; --r-ctl: 8px; }
 [data-pane=glass] .sbox, [data-pane=glass] .s-line .sbox, [data-pane=glass] .s-filled .sbox,
 [data-pane=glass] .tb .bl > span, [data-pane=glass] .brk .bl > span, [data-pane=glass] .sc,
 [data-pane=glass] .meta.box { background-color: transparent; }
@@ -470,8 +470,8 @@ canvas.grain { position: fixed; inset: 0; z-index: 0; display: block; }
 [data-pane=glass] .tb .d-btn-primary.bl > span, [data-pane=glass] .brk .d-btn-primary.bl > span { background: var(--gray-1000); }
 [data-pane=glass] .sugg, [data-pane=glass] .answer, [data-pane=glass] .tb-menu, [data-pane=glass] .pl, [data-pane=glass] .undo-in,
 [data-pane=glass] .pill, [data-pane=glass] .panel {
-  background: var(--glass); -webkit-backdrop-filter: blur(22px) saturate(1.25); backdrop-filter: blur(22px) saturate(1.25);
-  box-shadow: inset 0 0 0 1px var(--glass-edge), inset 0 1px 0 rgba(255,255,255,.08);
+  background: var(--glass-tint); -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3);
+  box-shadow: none; border: 0;
 }
 [data-pane=glass] .sugg, [data-pane=glass] .answer { border: 0; border-radius: var(--r-pane); overflow: hidden; }
 [data-pane=glass] .sugg li + li { border-top-color: var(--glass-line); }
@@ -529,3 +529,11 @@ canvas.grain { position: fixed; inset: 0; z-index: 0; display: block; }
 .dg.scr { font-variant-numeric: tabular-nums; }
 .flap .fl.a { animation-timing-function: cubic-bezier(.55,0,.85,.35); }
 .flap .fl.b { animation-timing-function: cubic-bezier(.2,.9,.3,1.25); }
+
+/* 1.5: frameless glass. Panes have no edge line; floating glass is smoked, not outlined. */
+[data-pane=glass] .tb-menu, [data-pane=glass] .pl, [data-pane=glass] .sugg { border: 0; }
+.dgd { position: relative; display: inline-block; }
+.dgd .dgc { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* 1.5: the field is drawn on the GPU into its own canvas; a clear canvas above it carries the clock's grains */
+canvas.grain { width: 100%; height: 100%; }
+canvas.grain.grain-top { pointer-events: none; }
