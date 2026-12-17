@@ -2,6 +2,21 @@
 
 All versions of Dithergrain Tab. Each has a release on GitHub; versions marked "Build not preserved" have notes but no download.
 
+## [0.7.0] - 2026-12-16
+
+> Build not preserved. Only these notes remain.
+
+- New background: Koi pond. Koi swim under lily pads with fins and a swinging tail, light moves on the water, drops ring out. Press the water to feed them; they follow the pointer when it is near.
+- Intros rebuilt from scratch. Each background now builds itself: stars ignite from the middle and two shooting stars cross on Night, the shower starts column by column on Rain, the sea rises on Tide, height lines draw in from the lowest on Contour, a flurry settles into a slow fall on Snow, fog condenses on Drift, a drop ripples out and the koi swim in on Koi pond. The page arrives once the field is half built. Entrance is now Background, Quick (double speed) or None; the old Warp, Bloom, Drop, Scatter and Sweep settings become Background.
+- Clear space: the field is cut away at an even distance around every line of text and every button, following their real outlines. New setting Look, Clear space (Tight 6 px, Normal 12 px, Roomy 20 px). Each top-row button gets its own clear space instead of one band across the page.
+- The date and weather lose their box and border, so they match the clock, search and buttons.
+- Fonts: the Shortcuts, Search and Info font settings now reach the top-row buttons, More, the search field and suggestions, which used to keep their own font. All three font settings show in Simple mode.
+- Shortcuts: right-click menu on every shortcut, including the starter ones, with Open in new tab, Copy address, Rename, Move left or right and Remove (Undo for six seconds).
+- Settings panel: fixed height, so it no longer jumps when you switch tabs; the segmented controls no longer draw guide lines across rows. Change field and Play on now say they take effect from the next tab.
+- Backgrounds polished: Drift has finer detail and moves sideways; Night has brighter stars that sparkle; Rain has near and far drops and splashes; Tide has a bright surface line and spray; Contour has dotted shoulders between lines; Snow has near and far flakes and a growing drift.
+
+- First listed under 0.6.0 in later changelogs, but not in the 0.6.0 build: top-row buttons shrink to fit as many as possible, with long names cut short (full name on hover), and only what still doesn't fit goes into `[ More ]`. Folder buttons: tick Folder button on a bookmark folder in the picker and it becomes `[ Name/ ]` in the row, opening a menu of what's in the folder now.
+
 ## [0.6.0] - 2026-12-16
 
 - Shortcuts are the library's bracket buttons, in a row along the top. `[ More ]` holds what doesn't fit and the rest of your bookmarks. Bookmark-picked shortcuts follow renames and disappear when the bookmark is deleted.
