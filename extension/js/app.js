@@ -60,7 +60,7 @@
     btnFocus: true, btnTheme: true, btnSettings: true, ripples: false, changeAnim: true,
     color: 'color', colors: {}, amount: {}, pane: 'glass', press: false, frost: 60, tint: 30, glassGrain: 20, dateFmt: 'long', units: 'C', dayField: 'drift', nightField: 'night', dayAt: '07:00', nightAt: '19:00', battery: 'move',
     notes: false, noteText: '', timer: false, timerMin: 25, timerEnd: 0, timerLeft: 0, recent: false,
-    searchStyle: 'Brackets', pasteGo: true, findTabs: false, findHist: false, findClosed: false, findLive: false, advanced: false, logoFace: 'pixel', logoWord: true, userName: '', greetLines: 'two', searchSize: 'M', tile: 'S', linksPlace: 'top', linksAlign: 'auto', infoSide: 'right',
+    searchStyle: 'Brackets', tileLook: 'brackets', folderLook: 'slash', folderView: 'accordion', pasteGo: true, findTabs: false, findHist: false, findClosed: false, findLive: false, advanced: false, logoFace: 'pixel', logoWord: true, userName: '', greetLines: 'two', searchSize: 'M', tile: 'S', linksPlace: 'top', linksAlign: 'auto', infoSide: 'right',
     links: [
       { name: 'Mail', url: 'https://mail.google.com' },
       { name: 'Calendar', url: 'https://calendar.google.com' },
@@ -603,7 +603,8 @@
       setMenu({ fid: l.fid, name: l.name, left: Math.max(0, Math.min(b.left - w.left, w.width - 340)) });
     }
     var items = shown.map(function (l, i) {
-      var label = l.folder ? l.name + '/' : l.name;
+      var fl = p.folderLook || 'slash', label = l.folder ? (fl === 'plus' ? '+ ' + l.name : fl === 'chevron' ? l.name + ' \u25be' : fl === 'plain' ? l.name : l.name + '/') : l.name;
+      if (p.look === 'index' && !p.edit) label = String(i + 1).padStart(2, '0') + ' ' + label;
       if (p.edit) {
         return h('div', {
           key: linkKey(l, i), className: 'bi', 'data-object': '', role: 'listitem', draggable: true,
@@ -620,13 +621,13 @@
       return h('div', { key: linkKey(l, i), role: 'listitem', className: 'bi', 'data-object': '', onContextMenu: function (e) { setMenu(null); p.onMenu && p.onMenu(i, e); } }, h(BracketLink, { href: l.url, size: size, title: l.name + ' (' + domain(l.url) + ')' }, label));
     });
     var close = function () { setMenu(null); };
-    return h('div', { className: 'tb-wrap faced', ref: wrap, style: p.face }, h('nav', { className: 'tb z-' + size + (p.edit ? ' edit' : ''), 'aria-label': 'Shortcuts' },
+    return h('div', { className: 'tb-wrap faced tl-' + (p.look || 'brackets') + ' fl-' + (p.folderLook || 'slash'), ref: wrap, style: p.face }, h('nav', { className: 'tb z-' + size + (p.edit ? ' edit' : ''), 'aria-label': 'Shortcuts' },
       h('div', { className: 'tb-row' + (widths ? '' : ' measuring'), ref: row, role: 'list', style: cap ? { '--cap': cap + 'px' } : null }, items),
       h('div', { className: 'tb-end', ref: more, 'data-object': '' },
         p.edit ? h(BracketLink, { size: size, variant: 'primary', onClick: function () { p.setEdit(false); } }, 'Done')
           : h(BracketLink, { size: size, onClick: function () { setMenu(menu === 'more' ? null : 'more'); }, expanded: menu === 'more' }, spill.length ? 'More ' + spill.length : 'More'),
         menu === 'more' ? h(MoreMenu, { spill: spill, links: p.links, setLinks: p.setLinks, toast: p.toast, onEdit: function () { close(); p.setEdit(true); }, onAdd: function () { close(); p.onAdd(); } }) : null)),
-      menu && menu.fid ? h(FolderMenu, { fid: menu.fid, name: menu.name, left: menu.left, toast: p.toast }) : null);
+      menu && menu.fid ? h(FolderMenu, { fid: menu.fid, name: menu.name, left: menu.left, toast: p.toast, view: p.folderView }) : null);
   }
   // Right-click on a shortcut: open, rename, move or remove it. Works on every shortcut,
   // the starter ones included.
@@ -679,6 +680,23 @@
       h('div', { className: 'row' }, h(D.Button, { variant: 'secondary', size: 'sm', onClick: function () { askBookmarks(p.toast, p.ok); } }, 'Use bookmarks')));
   }
   // a folder button's menu: what's in the folder right now, its subfolders as sections
+  // nested folders as an accordion: links first, then each folder, which opens in place
+  function FolderTree(p) {
+    var kids = p.node.children || [], links = [], dirs = [];
+    kids.forEach(function (n) { if (n.url) { var u = safeUrl(n.url); if (u) links.push({ id: String(n.id), name: (n.title || domain(u)).slice(0, 60), url: u }); } else if (n.children) dirs.push(n); });
+    if (!links.length && !dirs.length) return h('p', { className: 'hint' }, 'Empty');
+    return h('div', { className: 'ftree', style: { '--d': p.depth } },
+      links.length ? h('ul', null, links.map(function (b) { return menuEntry(b.id, b.name, b.url, null); })) : null,
+      dirs.map(function (d) { return h(FolderNode, { key: d.id, node: d, depth: p.depth }); }));
+  }
+  function count(n) { return (n.children || []).reduce(function (c, k) { return c + (k.url ? 1 : count(k)); }, 0); }
+  function FolderNode(p) {
+    var st = useState(false), open = st[0], setOpen = st[1];
+    return h('div', { className: 'fnode' + (open ? ' open' : '') },
+      h('button', { type: 'button', className: 'fhead', 'aria-expanded': open, onClick: function () { setOpen(!open); } },
+        h('i', null, open ? '\u2212' : '+'), h('span', null, (p.node.title || 'Folder') + '/'), h('small', null, count(p.node))),
+      open ? h(FolderTree, { node: p.node, depth: p.depth + 1 }) : null);
+  }
   function FolderMenu(p) {
     var ps = useState(hasBookmarksApi()), allowed = ps[0], setAllowed = ps[1];
     var data = useBookmarks(allowed), f = data && data.folders[p.fid];
@@ -689,10 +707,10 @@
         : !data ? h('p', { className: 'hint' }, 'Reading bookmarks...')
         : !f ? h('p', { className: 'hint' }, 'This folder is gone from your bookmarks.')
         : !got.sections.length ? h('p', { className: 'hint' }, 'Nothing in this folder yet.')
-        : got.sections.map(function (sct, k) {
+        : p.view === 'sections' ? got.sections.map(function (sct, k) {
           return h('section', { key: k }, sct.title ? h('h5', null, sct.title) : null,
             h('ul', null, sct.links.map(function (b) { return menuEntry(b.id, b.name, b.url, null); })));
-        }),
+        }) : h(FolderTree, { node: f.node, depth: 0 }),
       got && got.full ? h('p', { className: 'hint' }, 'Showing the first 300.') : null);
   }
   function MoreMenu(p) {
@@ -891,6 +909,31 @@
   function hasSessionsApi() { return isExt && chrome.permissions; }
 
   // ---- settings panel: a sheet down the right side, sections in a rail ----------
+  // every permission the extension can hold, what it is for, and whether Chrome has granted it
+  var PERMS = [
+    { p: 'storage', why: 'Saves your settings on this computer', always: true },
+    { o: 'https://api.open-meteo.com/*', why: 'Weather, from Open-Meteo', always: true },
+    { p: 'bookmarks', why: 'Import shortcuts from your bookmarks' },
+    { p: 'tabs', why: 'Find open tabs from the search box' },
+    { p: 'history', why: 'Find pages you visited from the search box' },
+    { p: 'sessions', why: 'Recently closed tabs' },
+    { o: 'https://suggestqueries.google.com/*', why: 'Live search suggestions' },
+    { o: 'https://calendar.google.com/*', why: 'Google Calendar events for the calendar widget' }
+  ];
+  function PermList(p) {
+    var st = useState({}), got = st[0], set = st[1], api = isExt && chrome.permissions;
+    function load() { if (!api) return; chrome.permissions.getAll().then(function (a) { var g = {}; (a.permissions || []).forEach(function (x) { g[x] = 1; }); (a.origins || []).forEach(function (x) { g[x] = 1; }); set(g); }); }
+    useEffect(load, []);
+    return p.group('Permissions', PERMS.map(function (x) {
+      var k = x.p || x.o, on = x.always || got[k];
+      return p.row(x.p ? x.p : x.o.replace('https://', '').replace('/*', ''), x.why, x.always ? h('span', { className: 'ptag' }, 'Always') :
+        h('button', { type: 'button', className: 'sbtn', disabled: !api, onClick: function () {
+          var q = x.p ? { permissions: [x.p] } : { origins: [x.o] };
+          (on ? chrome.permissions.remove(q) : chrome.permissions.request(q)).then(function () { load(); p.toast(on ? 'Removed' : 'Allowed'); }, function () { p.toast('Chrome did not allow it'); });
+        } }, !api ? 'Extension only' : on ? 'Remove' : 'Allow'));
+    }));
+  }
+
   function Settings(p) {
     var s = p.s, set = p.set;
     var tab = useState('Background'), cur = tab[0], setCur = tab[1];
@@ -1003,7 +1046,7 @@
           s.hero === 'clock' ? group('Clock', [
             row('Font', null, face('clock')),
             row('Change', CLOCK_TEXT[s.clockStyle], pick('clockStyle', CLOCK_CHANGE, 'Change')),
-            row('24-hour', null, h(Tog, { on: s.hours === '24 h', label: '24-hour', onChange: function (v) { set({ hours: v ? '24 h' : '12 h' }); } })),
+            row('Hours', null, opt('hours', [['12 h', '12 h'], ['24 h', '24 h']])),
             row('Seconds', null, tog('seconds', 'Seconds')),
             row('Size', null, meter('heroSize', 40, 160, 5, function (v) { return v + '%'; }, 'Size'))
           ]) : null,
@@ -1012,6 +1055,7 @@
             row('Lines', s.greetLines === 'one' ? 'Stays on one line, and gets smaller only if it would run off the page' : 'Wraps onto as many lines as it needs', opt('greetLines', [['one', 'Fit one line'], ['two', 'Wrap']])),
             row('Font', null, face('greetFace')),
             row('Time under it', null, tog('greetClock', 'Time under it')),
+            s.greetClock ? row('Hours', null, opt('hours', [['12 h', '12 h'], ['24 h', '24 h']])) : null,
             row('Size', null, meter('heroSize', 40, 160, 5, function (v) { return v + '%'; }, 'Size'))
           ]) : null,
           s.hero === 'logo' ? group('Logo', [
@@ -1083,6 +1127,9 @@
             row('Place', s.linksPlace === 'top' ? 'A bookmarks row; More holds the rest' : 'Tiles under the search', opt('linksPlace', [['top', 'Top'], ['center', 'Center']])),
             s.linksPlace === 'top' ? row('Align', s.linksAlign === 'auto' ? (s.infoPlace === 'corner' ? 'Across from the date' : 'Centered on the page') : null, pick('linksAlign', [['auto', 'Auto'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']], 'Align')) : null,
             row('Size', null, opt('tile', ['S', 'M', 'L'])),
+            row('Style', null, pick('tileLook', [['brackets', 'Brackets'], ['cells', 'Cells'], ['plain', 'Plain'], ['underline', 'Underline'], ['terminal', 'Terminal'], ['index', 'Numbered']], 'Style')),
+            row('Folder label', null, pick('folderLook', [['slash', 'Name/'], ['plus', '+ Name'], ['chevron', 'Name \u25be'], ['plain', 'Name']], 'Folder label')),
+            row('Folder opens as', s.folderView === 'sections' ? 'Every subfolder listed as a section' : 'Subfolders open and close in place, as deep as they go', opt('folderView', [['accordion', 'Accordion'], ['sections', 'Sections']])),
             row('Font', null, face('tileFace')),
             row('Add your own', null, btn('Add', function () { p.onClose(); p.onAdd(); }))
           ]),
@@ -1119,6 +1166,7 @@
       },
       Data: function () {
         return [
+          h(PermList, { key: 'perm', group: group, row: row, toast: p.toast }),
           group('', [
             row('Export', 'A file with all your settings', btn('Export', exportAll)),
             row('Import', null, h(React.Fragment, null, btn('Import', function () { fileRef.current.click(); }), h('input', { ref: fileRef, type: 'file', accept: 'application/json', hidden: true, onChange: importAll }))),
@@ -1663,7 +1711,7 @@
       h('header', { className: 'top' + (topLinks ? ' has-bar' : '') + ' info-' + infoSide + ' bar-' + barAlign + (infoTop ? ' has-info' : '') },
         h(Gone, { k: k, show: stage >= 3 && topLinks, cls: 'barg' }, h(Quiet, { hide: idle && !edit },
           h(TopBar, {
-            links: s.links, tile: s.tile, edit: edit, setEdit: setEdit, onAdd: function () { setAdd(true); }, toast: toast, onMenu: openMenu(true), face: faceStyle(s.tileFace),
+            links: s.links, tile: s.tile, look: s.tileLook, folderLook: s.folderLook, folderView: s.folderView, edit: edit, setEdit: setEdit, onAdd: function () { setAdd(true); }, toast: toast, onMenu: openMenu(true), face: faceStyle(s.tileFace),
             setLinks: function (l) { set({ links: l }); }, remove: removeLink, move: moveLink
           }))),
         h(Gone, { k: k, show: stage >= 4 && !s.focus && s.infoPlace === 'corner' }, h(Quiet, { hide: idle }, info))),
@@ -1677,7 +1725,7 @@
               h(Search, { q: q, setQ: setQ, inputRef: inputRef, engine: s.engine, look: s.searchStyle, size: s.searchSize, toast: toast, ripple: s.ripples, cycle: s.cycle, panel: s.searchPanel, pasteGo: s.pasteGo, find: { tabs: s.findTabs, hist: s.findHist, closed: s.findClosed, live: s.findLive } })))),
         h(Gone, { k: k, show: stage >= 3 && !s.focus && s.shortcuts && s.linksPlace === 'center' }, h(Quiet, { hide: idle && !edit },
           h(Swap, { on: anim, id: s.tile + s.tileFace + s.align },
-            h('div', { className: 'links faced', style: faceStyle(s.tileFace) },
+            h('div', { className: 'links faced tl-' + (s.tileLook || 'brackets'), style: faceStyle(s.tileFace) },
               h(Shortcuts, {
                 links: s.links, edit: edit, tile: s.tile, onAdd: function () { setAdd(true); },
                 remove: removeLink, move: moveLink, onMenu: openMenu(false)

@@ -26,6 +26,16 @@ A new tab page for Chrome, Helium and other Chromium browsers, built from the Di
 - open-meteo.com: weather and city lookup, only if you turn weather on. Nothing else goes over the network.
 
 ## Changelog
+### 2.2.0
+- Every widget checked at S, M and L: terminal to-do no longer spills out, year dots fit, month grid beside its event list fits at M, world clock and digits fill their large size, timer shows progress.
+- Layout editor rebuilt on pointer events (mouse, pen, touch): drag onto a free square or swap with another widget; the grid scales to fit beside the clock and above the panel.
+- Each widget's editor bar is fixed: design, S, M, L and remove always sit in the same place.
+- Several Google Calendars at once.
+- Hours (12 h / 24 h) shows for the greeting's time too.
+- Data lists every permission, with Allow and Remove.
+- Shortcut styles: Brackets, Cells, Plain, Underline, Terminal, Numbered. Folder labels: Name/, + Name, Name ▾, Name. Folders open as a nested accordion or as sections.
+- Simple / Advanced fits its wider rail.
+
 ### 2.1.0
 - Widgets settings trimmed to: show, edit layout, big type, hours (follow, 12 h, 24 h), week starts, Google Calendar.
 - Layout editor: dashed grid of free cells, drag widgets around, drag or click new ones in from a panel of live previews, cycle design and size, save or cancel.

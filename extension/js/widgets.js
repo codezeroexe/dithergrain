@@ -16,7 +16,7 @@
     cal: { n: 'Calendar', d: [['A', 'Next'], ['B', 'Agenda'], ['C', 'Month']] }
   };
   var DEF = {
-    widgetsOn: true, widgetFace: 'main', weekStart: 'mon', widgetHours: 'follow', icsUrl: '',
+    widgetsOn: true, widgetFace: 'main', weekStart: 'mon', widgetHours: 'follow', icsUrl: '', icsUrls: [],
     widgets: [{ id: 'w1', k: 'weather', d: 'A', z: 'M' }, { id: 'w2', k: 'clock', d: 'C', z: 'S' }, { id: 'w3', k: 'todo', d: 'A', z: 'S' }, { id: 'w4', k: 'cal', d: 'C', z: 'M' }],
     todos: [{ t: 'Reply to Asha', d: false }, { t: 'Ship 2.0', d: false }, { t: 'Water plants', d: true }],
     cities: 'London, Europe/London\nNew York, America/New_York\nTokyo, Asia/Tokyo',
@@ -67,13 +67,14 @@
     });
     return out;
   }
-  function useICS(url) {
-    var st = useState(null), ev = st[0], set = st[1];
+  function icsList(s) { var l = (s.icsUrls || []).slice(); if (s.icsUrl && l.indexOf(s.icsUrl) < 0) l.push(s.icsUrl); return l; }
+  function useICS(urls) {
+    var st = useState(null), ev = st[0], set = st[1], key = (urls || []).join('|');
     useEffect(function () {
-      if (!url) { set(null); return; }
-      var load = function () { fetch(url).then(function (r) { return r.text(); }).then(function (t) { set(parseICS(t)); }).catch(function () { set([]); }); };
+      if (!urls || !urls.length) { set(null); return; }
+      var load = function () { Promise.all(urls.map(function (u) { return fetch(u).then(function (r) { return r.text(); }).then(parseICS).catch(function () { return []; }); })).then(function (all) { set([].concat.apply([], all)); }); };
       load(); var id = setInterval(load, 15 * 60000); return function () { clearInterval(id); };
-    }, [url]);
+    }, [key]);
     return ev;
   }
   var ALIAS = { kochi: 'Asia/Kolkata', cochin: 'Asia/Kolkata', mumbai: 'Asia/Kolkata', delhi: 'Asia/Kolkata', bangalore: 'Asia/Kolkata', bengaluru: 'Asia/Kolkata', chennai: 'Asia/Kolkata', 'new york': 'America/New_York', nyc: 'America/New_York', 'san francisco': 'America/Los_Angeles', sf: 'America/Los_Angeles', seattle: 'America/Los_Angeles', boston: 'America/New_York', washington: 'America/New_York', miami: 'America/New_York', austin: 'America/Chicago', dallas: 'America/Chicago', beijing: 'Asia/Shanghai', 'hong kong': 'Asia/Hong_Kong', seoul: 'Asia/Seoul', dubai: 'Asia/Dubai', munich: 'Europe/Berlin', amsterdam: 'Europe/Amsterdam', barcelona: 'Europe/Madrid', milan: 'Europe/Rome', zurich: 'Europe/Zurich', toronto: 'America/Toronto', vancouver: 'America/Vancouver', sydney: 'Australia/Sydney', melbourne: 'Australia/Melbourne', auckland: 'Pacific/Auckland', 'sao paulo': 'America/Sao_Paulo' };
@@ -118,7 +119,7 @@
   R.todo = function (s, z, c) {
     var N = { S: 3, M: 3, L: 7 }[z], list = (s.todos || []).slice(0, N), left = (s.todos || []).filter(function (t) { return !t.d; }).length;
     var add = '<input class="tadd" data-act="todo-add" placeholder="' + (c.d === 'B' ? '$ add' : '+ add') + '" maxlength="80">';
-    if (c.d === 'B') return '<div class="hd"><span>todo</span><span>' + left + ' left</span></div><div class="term">' + list.map(function (t, i) { return '<div data-act="todo:' + i + '">' + (t.d ? '[x]' : '[ ]') + ' <b>' + esc(t.t) + '</b></div>'; }).join('') + '<div style="margin-top:auto">' + add + '</div></div>';
+    if (c.d === 'B') return '<div class="hd"><span>todo</span><span>' + left + ' left</span></div><div class="wterm">' + list.map(function (t, i) { return '<div data-act="todo:' + i + '">' + (t.d ? '[x]' : '[ ]') + ' <b>' + esc(t.t) + '</b></div>'; }).join('') + '<div style="margin-top:auto">' + add + '</div></div>';
     return '<div class="hd"><span>to-do</span><span>' + left + ' left</span></div><ul class="td">' + list.map(function (t, i) { return '<li data-act="todo:' + i + '" class="' + (t.d ? 'd' : '') + '"><i>' + (t.d ? '×' : '') + '</i><span>' + esc(t.t) + '</span><em data-act="todo-del:' + i + '">−</em></li>'; }).join('') + '<li class="add">' + add + '</li></ul>';
   };
   function timerLeft(t, now) { return t.end ? Math.max(0, t.end - now) : (t.left || t.min * 60000); }
@@ -127,12 +128,12 @@
     var t = s.wtimer || DEF.wtimer, left = timerLeft(t, +c.now), run = !!t.end, state = run ? 'running' : t.left ? 'paused' : 'ready';
     var tb = '<div class="tb"><span data-act="t:go" class="on">' + (run ? 'Pause' : 'Start') + '</span><span data-act="t:25"' + (t.min === 25 ? ' class="sel"' : '') + '>25</span><span data-act="t:50"' + (t.min === 50 ? ' class="sel"' : '') + '>50</span>' + (z !== 'S' ? '<span data-act="t:reset">Reset</span>' : '') + '</div>';
     if (c.d === 'B') {
-      var n = t.min === 50 ? 50 : 25, cols = z === 'S' ? 5 : z === 'M' ? (n === 50 ? 25 : 13) : (n === 50 ? 10 : 5), rows = Math.ceil(n / cols), full = Math.ceil(left / (t.min * 60000) * n);
+      var n = t.min === 50 ? 50 : 25, cols = z === 'S' ? (n === 50 ? 10 : 5) : z === 'M' ? 25 : (n === 50 ? 10 : 5), rows = Math.ceil(n / cols), full = Math.ceil(left / (t.min * 60000) * n);
       var cells = ''; for (var i = 0; i < rows * cols; i++) cells += '<i class="' + (i < full ? 'f' : '') + (run && i === full - 1 ? ' n' : '') + '"' + (i >= n ? ' style="visibility:hidden"' : '') + '></i>';
       return '<div class="hd"><span>' + (z === 'S' ? 'focus' : 'focus · ' + t.min + ' min') + '</span><span class="mi">' + mmss(left) + '</span></div><div class="fill" style="justify-content:stretch;gap:8px"><div class="dots sand" data-act="t:go" style="flex:1;grid-template-columns:repeat(' + cols + ',1fr);grid-template-rows:repeat(' + rows + ',1fr);gap:' + (z === 'L' ? 6 : 3) + 'px">' + cells + '</div>' + (z !== 'S' ? tb : '') + '</div>';
     }
     var ends = run ? 'ends ' + hm(s, new Date(t.end)) : t.min + ' min';
-    return '<div class="hd"><span>focus</span><span>' + state + '</span></div><div class="big wf" style="font-size:' + (z === 'L' ? 110 : z === 'M' ? 64 : 42) + 'px">' + mmss(left) + '</div><div class="fill">' + (z === 'L' ? '<div class="m" style="margin-bottom:8px">' + ends + '</div>' : '') + tb + '</div>';
+    return '<div class="hd"><span>focus</span><span>' + state + '</span></div><div class="big wf" style="font-size:' + (z === 'L' ? 110 : z === 'M' ? 64 : 42) + 'px">' + mmss(left) + '</div><div class="fill">' + (z === 'L' ? '<div class="m" style="margin-bottom:6px;display:flex;justify-content:space-between"><span>' + ends + '</span><span>' + Math.round(100 - left / (t.min * 600)) + '%</span></div><div class="bar" style="flex:none;margin-bottom:12px"><i style="left:0;width:' + (100 - left / (t.min * 600)) + '%"></i></div>' : '') + tb + '</div>';
   };
   R.day = function (s, z, c) {
     var now = c.now, hr = now.getHours(), mins = hr * 60 + now.getMinutes(), pct = Math.floor(mins / 14.4), leftM = 1440 - mins;
@@ -145,7 +146,7 @@
     if (z === 'S') { var md = new Date(y, now.getMonth() + 1, 0).getDate(), dd = ''; for (var j = 0; j < md; j++) dd += '<i class="' + (j < now.getDate() - 1 ? 'f' : j === now.getDate() - 1 ? 'n' : '') + '"></i>'; return '<div class="hd"><span>' + MN[now.getMonth()] + '</span><span>' + now.getDate() + '/' + md + '</span></div><div class="fill"><div class="dots" style="grid-template-columns:repeat(7,1fr);gap:3px">' + dd + '</div></div>'; }
     if (z === 'M') { var bars = ''; for (var m = 0; m < 12; m++) { var f = m < now.getMonth() ? 100 : m > now.getMonth() ? 0 : Math.round(now.getDate() / new Date(y, m + 1, 0).getDate() * 100); bars += '<div style="height:100%;background:#ffffff1a;position:relative"><i style="position:absolute;left:0;right:0;bottom:0;height:' + f + '%;background:var(--ink)"></i></div>'; } return '<div class="hd"><span>' + y + '</span><span>day ' + doy + ' · ' + ypct + '%</span></div><div class="fill"><div style="display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:70px">' + bars + '</div><div class="m" style="display:flex;justify-content:space-between;margin-top:4px">' + 'JFMAMJJASOND'.split('').map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div></div>'; }
     var yd = ''; for (var k = 0; k < len; k++) yd += '<i class="' + (k < doy - 1 ? 'f' : k === doy - 1 ? 'n' : '') + '"></i>';
-    return '<div class="hd"><span>' + y + '</span><span>day ' + doy + ' of ' + len + '</span></div><div class="fill"><div class="big wf" style="margin-bottom:4px">' + ypct + '%</div><div class="m" style="margin-bottom:8px">' + (len - doy) + ' days left · each dot a day</div><div class="dots" style="grid-template-columns:repeat(28,1fr);gap:2px">' + yd + '</div></div>';
+    return '<div class="hd"><span>' + y + '</span><span>day ' + doy + ' of ' + len + '</span></div><div class="fill"><div class="big wf" style="margin-bottom:4px;font-size:56px">' + ypct + '%</div><div class="m" style="margin-bottom:8px">' + (len - doy) + ' days left · each dot a day</div><div class="dots" style="grid-template-columns:repeat(37,1fr);gap:2px">' + yd + '</div></div>';
   };
   function offset(tz, now) { var d = tzDate(tz, now); if (!d) return '?'; var m = Math.round((d - now) / 60000), sg = m < 0 ? '−' : '+'; m = Math.abs(m); return sg + Math.floor(m / 60) + ':' + pad(m % 60); }
   function cityRows(s, now, n) {
@@ -170,11 +171,11 @@
     return { on: on, txt: txt.join(' ') };
   }
   function ringSVG(W, f) {
-    var pad2 = 2, k = 15, st = (W - 2 * pad2) / k, pos = [], o;
+    var pad2 = 2, k = 15, st = (W - 2 * pad2) / k, g = W > 200 ? 4 : 1, pos = [], o;
     for (o = 0; o < k; o++) pos.push([pad2 + o * st, pad2]); for (o = 0; o < k; o++) pos.push([W - pad2 - st, pad2 + o * st]);
     for (o = 0; o < k; o++) pos.push([W - pad2 - st - o * st, W - pad2 - st]); for (o = 0; o < k; o++) pos.push([pad2, W - pad2 - st - o * st]);
     pos = pos.slice(7).concat(pos.slice(0, 7));
-    return '<svg viewBox="0 0 ' + W + ' ' + W + '">' + pos.map(function (p, i) { return '<rect x="' + (p[0] + 1) + '" y="' + (p[1] + 1) + '" width="' + (st - 2) + '" height="' + (st - 2) + '" fill="' + (i < f ? 'var(--ink)' : 'var(--l2)') + '"/>'; }).join('') + '</svg>';
+    return '<svg viewBox="0 0 ' + W + ' ' + W + '">' + pos.map(function (p, i) { return '<rect x="' + (p[0] + g) + '" y="' + (p[1] + g) + '" width="' + (st - 2 * g) + '" height="' + (st - 2 * g) + '" fill="' + (i < f ? 'var(--ink)' : 'var(--l2)') + '"/>'; }).join('') + '</svg>';
   }
   R.clock = function (s, z, c) {
     var now = c.now, here = s.city ? esc(s.city.name.split(',')[0].toLowerCase()) : 'local', date = DN[now.getDay()] + ' ' + now.getDate() + ' ' + MN[now.getMonth()].slice(0, 3);
@@ -184,7 +185,7 @@
     }
     if (c.d === 'C') {
       if (z === 'M') return '<div style="display:flex;gap:14px;flex:1"><div style="display:flex;flex-direction:column;justify-content:space-between"><div class="hd"><span>' + here + '</span></div><div class="big wf" style="font-size:48px">' + hm(s, now) + '</div><div class="m">' + date + '</div></div><div style="flex:1;display:flex;flex-direction:column;justify-content:center">' + cityRows(s, now, 3) + '</div></div>';
-      return '<div class="hd"><span>' + (z === 'S' ? here + ' ' + hm(s, now) : 'world') + '</span><span>' + (z === 'L' ? date : '') + '</span></div>' + (z === 'L' ? '<div class="big wf" style="font-size:56px">' + hm(s, now) + ap(s, now) + '</div>' : '') + '<div class="fill">' + cityRows(s, now, z === 'S' ? 2 : 5) + '</div>';
+      return '<div class="hd"><span>' + (z === 'S' ? here + ' ' + hm(s, now) : 'world') + '</span><span>' + (z === 'L' ? date : '') + '</span></div>' + (z === 'L' ? '<div class="big wf" style="font-size:56px">' + hm(s, now) + ap(s, now) + '</div>' : '') + '<div class="fill" style="justify-content:' + (z === 'L' ? 'flex-start;margin-top:14px' : 'flex-end') + '">' + cityRows(s, now, z === 'S' ? 2 : 5) + '</div>';
     }
     if (c.d === 'D') {
       var wd = words(now), lit = function (i) { return wd.on.some(function (r) { return i >= r[0] && i < r[1]; }); };
@@ -193,16 +194,16 @@
       return grid + (z === 'L' ? '<div class="m" style="margin-top:6px;display:flex;justify-content:space-between"><span>' + wd.txt + '</span><span>' + hm(s, now) + '</span></div>' : '');
     }
     var sec = now.getSeconds();
-    return '<div class="hd"><span>' + here + '</span><span>' + date + '</span></div><div class="big wf tab" style="font-size:' + (z === 'L' ? 104 : z === 'M' ? 60 : 42) + 'px">' + hm(s, now) + ap(s, now) + '</div><div class="fill">' +
-      (z === 'L' ? '<div class="cells" style="margin-bottom:12px"><div><b>' + Math.ceil(((now - new Date(now.getFullYear(), 0, 1)) / 864e5 + new Date(now.getFullYear(), 0, 1).getDay() + 1) / 7) + '</b>week</div><div><b>' + (Math.floor((now - new Date(now.getFullYear(), 0, 1)) / 864e5) + 1) + '</b>day</div><div><b>' + now.getDate() + '</b>' + MN[now.getMonth()].slice(0, 3) + '</div></div>' : '') +
+    return '<div class="hd"><span>' + here + '</span><span>' + date + '</span></div><div class="big wf tab" style="font-size:' + (z === 'L' ? 104 : z === 'M' ? 60 : 42) + 'px">' + hm(s, now) + ap(s, now) + '</div><div class="fill"' + (z === 'L' ? ' style="justify-content:space-between;margin-top:18px"' : '') + '>' +
+      (z === 'L' ? '<div class="cells"><div><b>' + Math.ceil(((now - new Date(now.getFullYear(), 0, 1)) / 864e5 + new Date(now.getFullYear(), 0, 1).getDay() + 1) / 7) + '</b>week</div><div><b>' + (Math.floor((now - new Date(now.getFullYear(), 0, 1)) / 864e5) + 1) + '</b>day</div><div><b>' + now.getDate() + '</b>' + MN[now.getMonth()].slice(0, 3) + '</div></div>' : '') +
       '<div class="bar" style="flex:none"><i style="left:0;width:' + (sec / 60 * 100) + '%"></i></div><div class="m" style="margin-top:4px;display:flex;justify-content:space-between"><span>:' + pad(sec) + '</span><span>' + (z === 'S' ? '' : 'seconds') + '</span></div></div>';
   };
   function evRow(s, e, now, showDay, tight) {
-    var day = e.at.toDateString() === now.toDateString() ? 'today' : DN[e.at.getDay()];
+    var day = DN[e.at.getDay()];
     return '<div class="ev" style="gap:' + (tight ? 6 : 10) + 'px">' + (showDay !== false ? '<span class="m" style="width:' + (tight ? 30 : 38) + 'px">' + (showDay === '' ? '' : day) + '</span>' : '') + '<span class="m" style="width:' + (tight ? 34 : 42) + 'px">' + hm(s, e.at) + '</span><span class="et">' + esc(e.t) + '</span></div>';
   }
   R.cal = function (s, z, c) {
-    var now = c.now, ev = events(s, now, c.ics), empty = '<div class="fill"><div class="m">' + (s.icsUrl ? 'no events ahead' : 'Connect Google Calendar in Settings, Widgets.') + '</div></div>';
+    var now = c.now, ev = events(s, now, c.ics), empty = '<div class="fill"><div class="m">' + (icsList(s).length ? 'no events ahead' : 'Connect Google Calendar in Settings, Widgets.') + '</div></div>';
     if (c.d === 'A') {
       var nx = ev[0]; if (!nx) return '<div class="hd"><span>next</span></div>' + empty;
       var mins = Math.round((nx.at - now) / 60000), inn = mins <= 0 ? 'now' : mins < 60 ? 'in ' + mins + ' min' : mins < 1440 ? 'in ' + Math.round(mins / 60) + ' h' : DN[nx.at.getDay()];
@@ -219,7 +220,7 @@
     for (i = 1; i <= md; i++) cells += '<span class="' + (i === now.getDate() ? 't' : has[i] ? 'e' : '') + '">' + i + '</span>';
     for (i = 1; i <= rows * 7 - lead - md; i++) cells += '<span class="o">' + i + '</span>';
     var g = '<div class="cal" style="grid-template-rows:' + (z === 'S' ? '12px' : '16px') + ' repeat(' + rows + ',1fr)">' + hd + cells + '</div>';
-    if (z === 'M') return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1"><div style="display:flex;flex-direction:column;gap:6px"><div class="hd"><span>' + MN[mo] + '</span></div>' + g + '</div><div style="display:flex;flex-direction:column"><div class="hd"><span>next</span></div>' + (ev.length ? ev.slice(0, 3).map(function (e) { return evRow(s, e, now, true, true); }).join('') : '<div class="m" style="margin-top:6px">no events</div>') + '</div></div>';
+    if (z === 'M') return '<div class="mcal" style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;flex:1;min-width:0"><div style="display:flex;flex-direction:column;gap:6px"><div class="hd"><span>' + MN[mo] + '</span></div>' + g + '</div><div style="display:flex;flex-direction:column"><div class="hd"><span>next</span></div>' + (ev.length ? ev.slice(0, 3).map(function (e) { return evRow(s, e, now, true, true); }).join('') : '<div class="m" style="margin-top:6px">no events</div>') + '</div></div>';
     return '<div class="hd"><span>' + MN[mo] + ' ' + y + '</span><span>' + (z === 'L' && ev.length ? ev.length + ' events' : '') + '</span></div>' + g + (z === 'L' && ev[0] ? evRow(s, ev[0], now, true) : '');
   };
 
@@ -229,17 +230,15 @@
     try { return R[w.k](withHours(s), w.z, { d: w.d, now: now, fc: fc, ics: ics }); } catch (e) { return '<div class="m">' + esc(KINDS[w.k] ? KINDS[w.k].n : w.k) + ' could not draw</div>'; }
   }
   function Widget(p) {
-    var w = p.w;
-    return h('div', { className: 'wg ' + w.z + ' k-' + w.k + (p.edit ? ' editing' : '') + (p.over ? ' over' : ''), 'data-object': '', 'data-id': w.id, draggable: !!p.edit,
-      onDragStart: p.edit ? function (e) { e.dataTransfer.setData('text/plain', 'move:' + p.i); e.dataTransfer.effectAllowed = 'move'; } : null,
-      onDragOver: p.edit ? function (e) { e.preventDefault(); p.hover(p.i); } : null,
-      onDrop: p.edit ? function (e) { e.preventDefault(); p.drop(e.dataTransfer.getData('text/plain'), p.i); } : null },
+    var w = p.w, des = KINDS[w.k].d;
+    return h('div', { className: 'wg ' + w.z + ' k-' + w.k + (p.edit ? ' editing' : '') + (p.over ? ' over' : '') + (p.lift ? ' lifted' : ''), 'data-object': '', 'data-id': w.id, 'data-idx': p.i,
+      onPointerDown: p.edit ? function (e) { if (e.button || e.target.closest('.wedit')) return; p.grab(e, 'move:' + p.i); } : null },
       h('div', { className: 'wgi', dangerouslySetInnerHTML: { __html: widgetHTML(w, p.s, p.now, p.fc, p.ics) } }),
       p.adding ? h(CitySearch, { close: p.closeAdd, pick: p.pickCity }) : null,
       p.edit ? h('div', { className: 'wedit' },
-        h('button', { type: 'button', title: 'Design', onClick: p.cycleD }, KINDS[w.k].d.find(function (d) { return d[0] === w.d; })[1]),
-        h('button', { type: 'button', title: 'Size', onClick: p.cycleZ }, w.z),
-        h('button', { type: 'button', title: 'Remove', onClick: p.remove }, '\u00d7')) : null);
+        h('button', { type: 'button', className: 'wd-des', title: 'Next design', onClick: p.cycleD }, h('span', null, des.find(function (d) { return d[0] === w.d; })[1]), h('i', null, des.length > 1 ? '\u203a' : '')),
+        ['S', 'M', 'L'].map(function (z) { return h('button', { key: z, type: 'button', className: 'wd-z' + (w.z === z ? ' on' : ''), title: 'Size ' + z, onClick: function () { p.setZ(z); } }, z); }),
+        h('button', { type: 'button', className: 'wd-x', title: 'Remove', onClick: p.remove }, '\u00d7')) : null);
   }
 
   // the panel of every widget, to drag onto the page while editing
@@ -247,10 +246,10 @@
     var items = [];
     Object.keys(KINDS).forEach(function (k) { KINDS[k].d.forEach(function (d) { items.push({ k: k, d: d[0], n: KINDS[k].n + ' \u00b7 ' + d[1] }); }); });
     return h('div', { className: 'wtray', 'data-object': '', 'data-own-glass': '' },
-      h('div', { className: 'wtray-hd' }, h('b', null, 'Widgets'), h('span', null, 'Drag onto the page, or click to add. Click a widget\'s size to change it.'),
+      h('div', { className: 'wtray-hd' }, h('b', null, 'Widgets'), h('span', null, 'Drag a widget onto a free square or onto another widget. Click to add at the end.'),
         h('div', { className: 'wtray-act' }, h('button', { type: 'button', className: 'sbtn', onClick: p.cancel }, 'Cancel'), h('button', { type: 'button', className: 'sbtn on', onClick: p.save }, 'Save layout'))),
       h('div', { className: 'wtray-list' }, items.map(function (it) {
-        return h('div', { key: it.k + it.d, className: 'wtile', draggable: true, onDragStart: function (e) { e.dataTransfer.setData('text/plain', 'new:' + it.k + ':' + it.d); }, onClick: function () { p.add(it.k, it.d); } },
+        return h('div', { key: it.k + it.d, className: 'wtile', onPointerDown: function (e) { if (e.button) return; p.grab(e, 'new:' + it.k + ':' + it.d, function () { p.add(it.k, it.d); }); } },
           h('div', { className: 'wprev' }, h('div', { className: 'wg S', dangerouslySetInnerHTML: { __html: widgetHTML({ k: it.k, d: it.d, z: 'S' }, p.s, p.now, p.fc, p.ics) } })),
           h('small', null, it.n));
       })));
@@ -267,9 +266,9 @@
     var es = useState(null), draft = es[0], setDraft = es[1], editing = !!draft;
     var list = draft || s.widgets || [];
     var fc = useForecast(list.some(function (w) { return w.k === 'weather'; }) ? s.city : null);
-    var ics = useICS(list.some(function (w) { return w.k === 'cal'; }) ? s.icsUrl : null);
+    var ics = useICS(list.some(function (w) { return w.k === 'cal'; }) ? icsList(s) : null);
     var ad = useState(null), adding = ad[0], setAdding = ad[1];
-    var hv = useState(-1), over = hv[0], setOver = hv[1];
+    var hv = useState(-2), over = hv[0], setOver = hv[1];
     var tick = useState(0), bump = tick[1];
     useEffect(function () { function on() { setDraft((s.widgets || []).slice()); } addEventListener('dg-wedit', on); return function () { removeEventListener('dg-wedit', on); }; }, [s.widgets]);
     useEffect(function () {
@@ -277,14 +276,44 @@
       var ms = t.end - Date.now(); if (ms <= 0) { set({ wtimer: Object.assign({}, t, { end: 0, left: 0 }) }); p.done && p.done(); return; }
       var id = setTimeout(function () { bump(Date.now()); }, Math.min(ms, 1000)); return function () { clearTimeout(id); };
     });
-    if (!editing && (!s.widgetsOn || !list.length)) return null;
     function put(l) { setDraft(l); }
     function drop(data, at) {
-      setOver(-1); var l = list.slice();
-      if (data.indexOf('move:') === 0) { var i = +data.slice(5); if (i === at) return; var x = l.splice(i, 1)[0]; l.splice(at < 0 ? l.length : at, 0, x); }
-      else if (data.indexOf('new:') === 0) { var q = data.split(':'); l.splice(at < 0 ? l.length : at, 0, { id: 'w' + Date.now(), k: q[1], d: q[2], z: 'S' }); }
+      setOver(-2); var l = list.slice();
+      if (data.indexOf('move:') === 0) { var i = +data.slice(5); if (i === at) return; var x = l[i]; if (at >= 0) { l[i] = l[at]; l[at] = x; } else { l.splice(i, 1); l.push(x); } }
+      else if (data.indexOf('new:') === 0) { var q = data.split(':'), nw = { id: 'w' + Date.now(), k: q[1], d: q[2], z: 'S' }; if (at >= 0) l.splice(at, 0, nw); else l.push(nw); }
       put(l);
     }
+    // pointer drag: works with mouse, pen and touch, and never fights the buttons
+    var dragRef = React.useRef(null);
+    function targetAt(x, y) {
+      var els = document.elementsFromPoint(x, y);
+      for (var i = 0; i < els.length; i++) { var t = els[i]; if (t.classList && t.classList.contains('wghost')) continue; var c = t.closest && t.closest('[data-idx],[data-slot]'); if (c && c.closest('.wgrid')) return c.hasAttribute('data-idx') ? +c.getAttribute('data-idx') : -1; }
+      return -2;
+    }
+    function grab(e, data, click) {
+      var sx = e.clientX, sy = e.clientY, src = e.currentTarget, ghost = null, moved = false;
+      function mv(ev) {
+        if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+        if (!moved) { moved = true; var r = src.getBoundingClientRect(); ghost = src.cloneNode(true); ghost.classList.add('wghost'); ghost.style.width = r.width + 'px'; ghost.style.height = r.height + 'px'; ghost._dx = sx - r.left; ghost._dy = sy - r.top; document.body.appendChild(ghost); if (data.indexOf('move:') === 0) setLift(+data.slice(5)); }
+        ghost.style.transform = 'translate(' + (ev.clientX - ghost._dx) + 'px,' + (ev.clientY - ghost._dy) + 'px)';
+        setOver(targetAt(ev.clientX, ev.clientY)); dragRef.current = targetAt(ev.clientX, ev.clientY);
+      }
+      function up(ev) {
+        removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+        if (ghost) ghost.remove(); setLift(-1);
+        if (!moved) { setOver(-2); click && click(); return; }
+        var t = targetAt(ev.clientX, ev.clientY); if (t === -2) { setOver(-2); return; }
+        drop(data, t);
+      }
+      addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    }
+    var lf = useState(-1), lift = lf[0], setLift = lf[1];
+    // fit: the grid scales down so every square shows, beside the clock block and above the panel
+    var vw = innerWidth, vh = innerHeight, aa = area(s), trayH = editing ? 250 : 0, wide = aa === 'below' || aa === 'above';
+    var gc = wide ? 6 : aa === 'sides' ? 2 : (vw >= 1400 ? 4 : 2), gr = wide ? 2 : 4;
+    var needW = gc * 150 + (gc - 1) * 18, needH = gr * 150 + (gr - 1) * 18;
+    var roomW = wide ? vw - 64 : aa === 'sides' ? vw * 0.25 - 40 : vw * 0.5 - 64, roomH = wide ? vh * 0.42 - trayH * 0.5 : vh - 150 - trayH;
+    var fit = Math.max(0.45, Math.min(1, roomW / needW, roomH / needH));
     function act(e) {
       if (editing) return;
       var el = e.target.closest('[data-act]'); if (!el) return; var a = el.getAttribute('data-act');
@@ -303,44 +332,44 @@
         if (e.key === 'Enter' && e.target.value.trim()) { set({ todos: (s.todos || []).concat([{ t: e.target.value.trim(), d: false }]) }); e.target.value = ''; }
       }
     }
-    var a = area(s), face = s.widgetFace === 'main' || !s.widgetFace ? s.clock : s.widgetFace;
+    if (!editing && (!s.widgetsOn || !list.length)) return null;
+    var a = aa, face = s.widgetFace === 'main' || !s.widgetFace ? s.clock : s.widgetFace;
     var ZS = ['S', 'M', 'L'];
     function item(w, i) {
-      return h(Widget, { key: w.id, w: w, i: i, s: s, now: now, fc: fc, ics: ics, edit: editing, over: over === i,
-        hover: setOver, drop: drop,
+      return h(Widget, { key: w.id, w: w, i: i, s: s, now: now, fc: fc, ics: ics, edit: editing, over: over === i, lift: lift === i, grab: grab,
         adding: adding === w.id, closeAdd: function () { setAdding(null); },
         pickCity: function (z) { set({ cities: (String(s.cities || '').trim() ? String(s.cities).trim() + '\n' : '') + z.n + ', ' + z.tz }); setAdding(null); },
         cycleD: function () { var ds = KINDS[w.k].d.map(function (d) { return d[0]; }), l = list.slice(); l[i] = Object.assign({}, w, { d: ds[(ds.indexOf(w.d) + 1) % ds.length] }); put(l); },
-        cycleZ: function () { var l = list.slice(); l[i] = Object.assign({}, w, { z: ZS[(ZS.indexOf(w.z) + 1) % 3] }); put(l); },
+        setZ: function (z) { var l = list.slice(); l[i] = Object.assign({}, w, { z: z }); put(l); },
         remove: function () { put(list.filter(function (_, j) { return j !== i; })); } });
     }
-    var cols = function (sub) { return h('div', { className: 'wcol', onDragOver: editing ? function (e) { e.preventDefault(); } : null, onDrop: editing ? function (e) { if (e.target.closest('.wg')) return; e.preventDefault(); drop(e.dataTransfer.getData('text/plain'), -1); } : null },
-      sub.map(function (x) { return item(x[0], x[1]); }), editing ? slots(sub) : null); };
+    var cols = function (sub) { return h('div', { className: 'wcol', style: { '--cols': gc } }, sub.map(function (x) { return item(x[0], x[1]); }), editing ? slots(sub) : null); };
     function slots(sub) {
-      var wide = a === 'below' || a === 'above', c = wide ? 6 : a === 'sides' || innerWidth <= 1400 ? 2 : 4, r = wide ? 2 : 4;
       var used = sub.reduce(function (n, x) { return n + ({ S: 1, M: 2, L: 4 }[x[0].z] || 1); }, 0), out = [];
-      for (var k = used; k < c * r; k++) out.push(h('div', { key: 'slot' + k, className: 'wslot', onDragOver: function (e) { e.preventDefault(); e.currentTarget.classList.add('over'); }, onDragLeave: function (e) { e.currentTarget.classList.remove('over'); }, onDrop: function (e) { e.preventDefault(); e.stopPropagation(); drop(e.dataTransfer.getData('text/plain'), -1); } }));
+      for (var k = used; k < gc * gr; k++) out.push(h('div', { key: 'slot' + k, 'data-slot': '', className: 'wslot' + (over === -1 ? ' over' : '') }));
       return out;
     }
     var idx = list.map(function (w, i) { return [w, i]; });
     var body = a === 'sides' ? [cols(idx.filter(function (x) { return x[1] % 2 === 0; })), cols(idx.filter(function (x) { return x[1] % 2 === 1; }))] : [cols(idx)];
     return h(React.Fragment, null,
-      h('div', { className: 'wgrid at-' + a + (editing ? ' is-edit' : ''), style: p.faceStyle ? p.faceStyle(face) : null, onClick: act, onKeyDown: key }, body.map(function (b, i) { return h(React.Fragment, { key: i }, b); })),
-      editing ? h('div', { className: 'wgrid-tray', style: p.faceStyle ? p.faceStyle(face) : null }, h(Tray, { s: s, now: now, fc: fc, ics: ics,
+      h('div', { className: 'wgrid at-' + a + (editing ? ' is-edit' : ''), style: Object.assign({ zoom: fit }, editing ? (wide ? (a === 'below' ? { bottom: 270 / fit + 'px' } : { top: 84 / fit + 'px' }) : { top: ((vh - trayH) / 2 + 30) / fit + 'px' }) : null, p.faceStyle ? p.faceStyle(face) : null), onClick: act, onKeyDown: key }, body.map(function (b, i) { return h(React.Fragment, { key: i }, b); })),
+      editing ? h('div', { className: 'wgrid-tray', style: p.faceStyle ? p.faceStyle(face) : null }, h(Tray, { s: s, now: now, fc: fc, ics: ics, grab: grab,
         add: function (k, d) { put(list.concat([{ id: 'w' + Date.now(), k: k, d: d, z: 'S' }])); },
         cancel: function () { setDraft(null); }, save: function () { set({ widgets: list, widgetsOn: true }); setDraft(null); p.toast && p.toast('Layout saved'); } })) : null);
   }
 
   // ---- settings tab ------------------------------------------------------------------
   function SettingsTab(p) {
-    var s = p.s, set = p.set, row = p.row, group = p.group;
-    var u = useState(s.icsUrl || ''), url = u[0], setUrl = u[1];
+    var s = p.s, set = p.set, row = p.row, group = p.group, cals = icsList(s);
+    var u = useState(''), url = u[0], setUrl = u[1];
     function connect() {
-      var v = url.trim(); if (!v) { set({ icsUrl: '' }); return; }
+      var v = url.trim(); if (!v) return;
       if (!/^https:\/\/calendar\.google\.com\/calendar\/ical\//.test(v)) { p.toast('Paste the secret address in iCal format from Google Calendar'); return; }
-      var ok = function () { set({ icsUrl: v }); p.toast('Google Calendar connected'); };
+      if (cals.indexOf(v) >= 0) { p.toast('That calendar is already added'); return; }
+      var ok = function () { set({ icsUrls: cals.concat([v]), icsUrl: '' }); setUrl(''); p.toast('Calendar added'); };
       if (typeof chrome !== 'undefined' && chrome.permissions) chrome.permissions.request({ origins: ['https://calendar.google.com/*'] }).then(function (g) { g ? ok() : p.toast('Chrome did not allow it'); }, function () { p.toast('Chrome did not allow it'); }); else ok();
     }
+    function calName(v) { var m = /ical\/([^/]+)\//.exec(v); return m ? decodeURIComponent(m[1]) : v; }
     return [
       group('Widgets', [
         row('Show widgets', 'They fill the space the clock and search leave free', p.tog('widgetsOn', 'Widgets')),
@@ -349,13 +378,13 @@
         row('Hours', null, p.opt('widgetHours', [['follow', 'Follow'], ['12', '12 h'], ['24', '24 h']])),
         row('Week starts', 'Calendar month grid', p.opt('weekStart', [['mon', 'Mon'], ['sun', 'Sun'], ['sat', 'Sat']]))
       ]),
-      group('Google Calendar', [
-        row('Calendar address', s.icsUrl ? 'Connected. Events refresh every 15 minutes' : 'In Google Calendar: Settings, your calendar, Integrate calendar, Secret address in iCal format. Paste it here', h('div', { className: 'row' },
+      group('Google Calendars', cals.map(function (v, i) {
+        return row(calName(v), 'Events refresh every 15 minutes', h('button', { type: 'button', className: 'sbtn', onClick: function () { set({ icsUrls: cals.filter(function (_, j) { return j !== i; }), icsUrl: '' }); } }, 'Remove'));
+      }).concat([row(cals.length ? 'Add another calendar' : 'Add a calendar', 'In Google Calendar: Settings, the calendar, Integrate calendar, Secret address in iCal format', h('div', { className: 'row' },
           h('input', { className: 'tin', value: url, placeholder: 'https://calendar.google.com/calendar/ical/...', onChange: function (e) { setUrl(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') connect(); } }),
-          h('button', { type: 'button', className: 'sbtn', onClick: connect }, s.icsUrl && url === s.icsUrl ? 'Connected' : 'Connect')), true)
-      ])
+          h('button', { type: 'button', className: 'sbtn', onClick: connect }, 'Add')), true)]))
     ];
   }
 
-  window.DGWidgets = { DEF: DEF, Grid: Grid, SettingsTab: SettingsTab, KINDS: KINDS };
+  window.DGWidgets = { widgetHTML: widgetHTML, DEF: DEF, Grid: Grid, SettingsTab: SettingsTab, KINDS: KINDS };
 })();
