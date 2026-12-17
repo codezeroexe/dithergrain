@@ -2,6 +2,30 @@
 
 All versions of Dithergrain Tab. Each has a release on GitHub; versions marked "Build not preserved" have notes but no download.
 
+## [1.2.0] - 2026-12-16
+
+- Frosted glass: every word and button sits on a sharp, borderless pane of frosted glass. The background melts into soft light behind it. Settings: Behind text (Frosted glass or Plain), Frost, Tint (how dark the glass is), Grain.
+- Orbit is larger and sits across from the text: right of left-aligned text, left of right-aligned, centered behind centered text.
+- Greeting: Fit one line (gets smaller only if it would run off the page) or Wrap, with its own size.
+- Settings: a Simple / Advanced switch, two equal halves that fit the sidebar; the panel opens faster.
+- Top row: the date can sit in the left or right corner; the bookmarks row can be Auto, Left, Center or Right. Centered means centered on the screen.
+- Greetings: about 80 new lines. Every new tab gets a fresh line for the time of day, and a line is not repeated until the others have had their turn.
+- Rain is now green Matrix rain.
+- Dark only: the light theme is removed. Glow is removed.
+- Click effects (comets, shooting stars and the like) are off by default; turn them on under Background.
+- Every background's motion reworked, with attention to how things really move:
+  - Koi: steer by wander, edges, neighbours, food and the pointer; swim in tail-beat bursts and glide; leave a wake; nudge the lily pads, which drift and slow.
+  - Embers: one gusting wind leans the flames and carries the smoke; each spark is lifted by its own heat, dragged by the air, cools from white to gold, orange and red, then sinks; logs pop now and then.
+  - Orbit: elliptical orbits by Kepler's laws (faster near the sun); nearer planets draw larger; planets lit as spheres; the ring and the moon pass in front of and behind their planet; a comet swings past the sun now and then, its tail pointing away from it.
+  - Aurora: two curtains with a sharp lower hem that fades upward; folds travel along them, rays drift and flicker, green low, violet high, pink on the hem when strongest.
+  - Drift: one wind carries all the fog, near banks faster than far ones, warped so they billow.
+  - Night: gentler twinkling; meteors flare and burn out partway across; the dust band is stippled.
+  - Matrix rain: brighter heads and smoother fading tails.
+  - Tide: several wave trains, each at the speed its length gives in deep water, with sharp crests, foam and falling spray.
+  - Contour: lines stay one thickness on steep and gentle ground; the map drifts slowly.
+  - Snow: flakes at different depths flutter as they fall and are carried by gusting wind.
+
+
 ## [1.0.0] - 2026-12-16
 
 - Three new backgrounds, each with its own intro. Embers: a fire along the bottom, coals and rising sparks that cool from gold to red; it catches from one falling spark and spreads outward. Orbit: a sun, five planets on tilted orbits, a ringed giant, a moon and a belt of rocks; the sun ignites and the orbits are drawn from the inside out. Aurora: curtains of light over a ridge of hills that unfurl from left to right after the stars come out. Press the field for sparks, a comet or a surge of light.
