@@ -2,6 +2,10 @@
 
 A new tab page for Chrome, Helium and other Chromium browsers, built from the Dithergrain design system.
 
+## 2.5.0
+- Results panel, ! site list and Shift+Enter cycle strip come in the seven search styles. Each follows the box style by default (Match) or can be set on its own in Settings > Search.
+- Bang chip is square, no pill.
+
 ## 2.4.0
 - Search styles redone: Brackets (refined), Cells, Ruler, Prompt, Crop marks, Tab, Bare. Outline, Filled, Line and Pill removed (old picks fall back to Brackets).
 - Search placeholder follows the chosen search font.

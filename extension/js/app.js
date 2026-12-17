@@ -49,7 +49,7 @@
     { value: 'ball', title: 'Dithergrain', text: 'The system\u2019s own picture: a lit ball in square grain on a field of dots. The light turns slowly round it. Press to make it hop.' }
   ];
   var DEFAULTS = {
-    v: 2, searchPanel: 'cells', field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
+    v: 2, searchPanel: 'Match', searchSites: 'Match', field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
     theme: 'dark', clock: 'sans', hours: '24 h', engine: 'Google',
     intro: 'Field', introWhen: 'First tab', motion: 1, effects: 'Full', idle: false, bloom: false, bloomAmount: 60, rotate: 'Never', greetClock: true,
     shortcuts: true, focus: false, city: null,
@@ -300,24 +300,30 @@
   // ---- search -------------------------------------------------------------
   // The search panel, in three looks from the mock-ups: cells (default), terminal and split.
   function hi(name, q) { return name; }
+  // 2.5: one panel renderer, styled to match the search box styles (or picked on its own)
+  var PANEL_STYLES = ['Brackets', 'Cells', 'Ruler', 'Prompt', 'Crop marks', 'Tab', 'Bare'];
+  function slug(x) { return String(x || 'brackets').toLowerCase().replace(/\s+/g, '-'); }
   function ResultPanel(p) {
-    var rows = p.rows, ans = p.ans;
-    function row(r, i, extra) { return h('li', { key: i, role: 'option', 'aria-selected': i === p.sel, className: (i === p.sel ? 'on' : '') + (extra ? ' ' + extra : ''), onMouseEnter: function () { p.pick(i); }, onMouseDown: function (e) { e.preventDefault(); p.open(r); } },
-      p.look === 'terminal' ? (i === p.sel ? '[ ' : '  ') + (i ? r.k + '  ' : '') + r.name + (i ? '' : '  \u2014 ' + r.kind.toLowerCase()) + (i === p.sel ? ' ]' : '')
-        : [h('span', { key: 'k', className: 'rk' }, r.k), h('span', { key: 'n', className: 'rn' }, r.name), h('span', { key: 'd', className: 'rd' }, r.kind.toLowerCase())]); }
-    if (p.look === 'terminal') return h('div', { className: 'rp rp-term', role: 'listbox' },
-      ans ? h('div', { className: 'rt-ans' }, '= ' + ans.value, h('button', { type: 'button', onMouseDown: function (e) { e.preventDefault(); p.copy(); } }, 'tab copy')) : null,
-      h('ul', null, rows.map(function (r, i) { return row(r, i); })),
-      h('div', { className: 'rt-ft' }, h('span', null, '\u2191\u2193 move'), h('span', null, '\u21b5 open'), h('span', null, 'shift \u21b5 cycle'), h('span', null, 'esc close')));
-    if (p.look === 'split') return h('div', { className: 'rp rp-split', role: 'listbox' },
-      h('div', { className: 'rs-l' }, h('div', { className: 'rh' }, 'suggestions'), h('ul', null, rows.map(function (r, i) { return row(r, i); }))),
-      h('div', { className: 'rs-r' }, ans ? [h('div', { key: 'h', className: 'rh' }, 'answer'), h('div', { key: 'a', className: 'rs-ans' }, h('b', null, ans.value), h('button', { type: 'button', onMouseDown: function (e) { e.preventDefault(); p.copy(); } }, 'tab to copy'))]
-        : [h('div', { key: 'h', className: 'rh' }, 'opens in'), h('div', { key: 'a', className: 'rs-ans' }, h('b', null, rows[p.sel].kind), h('span', null, domain(rows[p.sel].url)))]));
-    return h('div', { className: 'rp rp-cells', role: 'listbox' },
-      ans ? [h('div', { key: 'h', className: 'rh' }, 'answer'), h('div', { key: 'a', className: 'rc-ans' }, h('span', { className: 'rk' }, '='), h('b', null, ans.value), h('button', { type: 'button', onMouseDown: function (e) { e.preventDefault(); p.copy(); } }, 'tab to copy'))] : null,
-      h('div', { className: 'rh' }, 'search'), h('ul', null, rows.map(function (r, i) { return row(r, i); })));
+    var rows = p.rows, ans = p.ans, st = slug(p.look);
+    function row(r, i) {
+      return h('li', { key: i, role: 'option', 'aria-selected': i === p.sel, className: i === p.sel ? 'on' : '', onMouseEnter: function () { p.pick(i); }, onMouseDown: function (e) { e.preventDefault(); p.open(r); } },
+        st === 'ruler' ? h('span', { className: 'rx' }, String(i + 1).padStart(2, '0')) : null,
+        st === 'prompt' ? h('span', { className: 'rx' }, i === p.sel ? '\u25b8' : '\u00b7') : null,
+        h('span', { className: 'rk' }, r.kind.toLowerCase()),
+        h('span', { className: 'rn' }, r.name),
+        h('span', { className: 'rd' }, r.url ? domain(r.url) : ''),
+        st === 'cells' ? h('span', { className: 'rg' }, '\u2192') : null);
+    }
+    var ansEl = ans ? h('div', { className: 'rans' }, h('span', { className: 'rk' }, '='), h('b', null, ans.value), h('button', { type: 'button', onMouseDown: function (e) { e.preventDefault(); p.copy(); } }, 'tab copy')) : null;
+    var body;
+    if (st === 'tab') {
+      var groups = [], at = {};
+      rows.forEach(function (r, i) { var k = r.kind; if (!(k in at)) { at[k] = groups.length; groups.push({ k: k, items: [] }); } groups[at[k]].items.push([r, i]); });
+      body = groups.map(function (g) { return h('div', { key: g.k, className: 'rgrp' + (g.items.some(function (x) { return x[1] === p.sel; }) ? ' has' : '') }, h('span', { className: 'rlbl' }, g.k.toLowerCase()), h('ul', null, g.items.map(function (x) { return row(x[0], x[1]); }))); });
+    } else body = h('ul', null, rows.map(row));
+    return h('div', { className: 'rp pp p-' + st, role: 'listbox' }, ansEl, body,
+      st === 'prompt' ? h('div', { className: 'rft' }, rows.length + ' results \u00b7 \u2191\u2193 move \u00b7 \u21b5 open \u00b7 esc close') : null);
   }
-
 
   // ---- 2.0: open tabs, history, recently closed and live suggestions in the search panel ----
   function useFinds(qt, f) {
@@ -371,7 +377,7 @@
       .concat(finds).concat(ring.slice(0, finds.length ? 2 : 5).map(function (b) { return { k: '!' + b.key, name: qt, kind: b.name, url: b.url.replace('%s', encodeURIComponent(qt)) }; })) : [];
     var rs = useState(0), rsel = Math.min(rs[0], Math.max(0, rows.length - 1)), setRsel = rs[1];
     useEffect(function () { setRsel(0); }, [qt]);
-    var look2 = p.panel || 'cells';
+    var look2 = !p.panel || p.panel === 'Match' || PANEL_STYLES.indexOf(p.panel) < 0 ? p.look : p.panel, look3 = !p.sites || p.sites === 'Match' ? p.look : p.sites, s3 = slug(look3);
     function copy() {
       if (!ans) return;
       var done = function () { p.toast && p.toast('Copied ' + ans.value); };
@@ -431,7 +437,7 @@
         look === 'ruler' ? h('span', { className: 'rfill', 'aria-hidden': true, style: { width: Math.min(100, q.length * 1.6) + '%' } }) : null,
         br || look === 'cells' ? h('span', { className: 'etag', 'aria-hidden': true }, tag) : null,
         look === 'prompt' ? h('span', { className: 'ptag', 'aria-hidden': true }, eng1.toLowerCase(), h('em', null, ' ~ '), '$') : null,
-        look === 'bare' || look === 'prompt' || look === 'ruler' || br || look === 'cells' ? null : h('span', { className: 'sicon', 'aria-hidden': true }, '\u2315'),
+        true ? null : h('span', { className: 'sicon', 'aria-hidden': true }, '\u2315'),
         parsed.bang ? h('span', { className: 'chip' }, h(D.Scramble, { text: parsed.bang.name })) : null,
         h('input', {
           ref: inputRef, value: q, onChange: change, onPaste: function (e) { if (p.pasteGo === false || q.trim()) return; var t = (e.clipboardData && e.clipboardData.getData('text') || '').trim(); if (t && !/\s/.test(t) && looksLikeUrl(t)) { e.preventDefault(); go(/^https?:/.test(t) ? t : 'https://' + t); } }, onKeyDown: key, onKeyUp: keyUp, onBlur: function () { setCyc(-1); }, autoFocus: true, spellCheck: false, autoComplete: 'off',
@@ -444,15 +450,16 @@
         look === 'cells' ? h('span', { className: 'go', 'aria-hidden': true }, '\u2192') : null,
         br ? h('i', { className: 'br', 'aria-hidden': true }, ']') : null
       ),
-      cyc >= 0 ? h('div', { className: 'cyc', role: 'status', 'aria-live': 'polite' }, ring.map(function (b, i) {
-        return h('span', { key: b.key, className: i === cyc ? 'on' : '' }, i === cyc ? '[ ' + b.name + ' ]' : b.name);
-      })) : null,
-      list.length ? h('ul', { className: 'sugg', id: 'bangs', role: 'listbox' }, list.map(function (b, i) {
+      cyc >= 0 ? h('div', { className: 'cyc y-' + s3, role: 'status', 'aria-live': 'polite' }, ring.map(function (b, i) {
+        return h('span', { key: b.key, className: i === cyc ? 'on' : '' }, b.name);
+      }), h('small', null, 'let go of Shift to open')) : null,
+      list.length ? h('div', { className: 'rp pp p-' + s3 + (s3 === 'tab' ? '' : '') }, s3 === 'tab' ? h('span', { className: 'rlbl' }, 'sites') : null, h('ul', { className: 'bangs', id: 'bangs', role: 'listbox' }, list.map(function (b, i) {
         return h('li', {
           key: b.key, role: 'option', 'aria-selected': i === sel, className: i === sel ? 'on' : '',
           onMouseDown: function (e) { e.preventDefault(); complete(b); }
-        }, h('span', { className: 'bk' }, '!' + b.key), h('span', null, b.name), h('span', { className: 'bd' }, domain(b.url)));
-      })) : null,
+        }, s3 === 'ruler' ? h('span', { className: 'rx' }, String(i + 1).padStart(2, '0')) : s3 === 'prompt' ? h('span', { className: 'rx' }, i === sel ? '\u25b8' : '\u00b7') : null,
+          h('span', { className: 'rk' }, '!' + b.key), h('span', { className: 'rn' }, b.name), h('span', { className: 'rd' }, domain(b.url)), s3 === 'cells' ? h('span', { className: 'rg' }, '\u2192') : null);
+      }))) : null,
       rows.length && cyc < 0 ? h(ResultPanel, { look: look2, rows: rows, sel: rsel, ans: ans, q: qt, pick: function (i) { setRsel(i); }, open: function (r) { openRow(r, false, eng); }, copy: copy }) : null
     );
   }
@@ -1108,7 +1115,8 @@
             row('Search box', 'When off, it appears as you start typing', tog('showSearch', 'Search box')),
             row('Style', null, pick('searchStyle', SEARCH_STYLES, 'Style')),
             row('Search engine', null, pick('engine', Object.keys(ENGINES), 'Search engine')),
-            row('Results', 'How suggestions show under the box', opt('searchPanel', [['cells', 'Cells'], ['terminal', 'Terminal'], ['split', 'Split']])),
+            row('Results', 'Match follows the box style', pick('searchPanel', ['Match'].concat(PANEL_STYLES), 'Results')),
+            row('Sites and cycle', '! site list and the Shift+Enter strip', pick('searchSites', ['Match'].concat(PANEL_STYLES), 'Sites and cycle')),
             row('Shift+Enter cycles', 'Hold Shift, press Enter to step through the ticked sites, let go to open'),
             h('div', { key: 'cyc', className: 'cyc-pick' }, BANGS.map(function (b) {
               var cur = s.cycle && s.cycle.length ? s.cycle : ['g', 'yt', 'r', 'gpt', 'claude', 'w'], on = cur.indexOf(b.key) >= 0;
@@ -1732,7 +1740,7 @@
         h(Gone, { k: k, show: stage >= 2 && (s.showSearch || s.focus) },
           h(Swap, { on: anim, id: s.searchStyle + s.searchSize + s.searchFace + s.align },
             h('div', { className: 'sface faced', style: faceStyle(s.searchFace) },
-              h(Search, { q: q, setQ: setQ, inputRef: inputRef, engine: s.engine, look: s.searchStyle, size: s.searchSize, toast: toast, ripple: s.ripples, cycle: s.cycle, panel: s.searchPanel, pasteGo: s.pasteGo, find: { tabs: s.findTabs, hist: s.findHist, closed: s.findClosed, live: s.findLive } })))),
+              h(Search, { q: q, setQ: setQ, inputRef: inputRef, engine: s.engine, look: s.searchStyle, size: s.searchSize, toast: toast, ripple: s.ripples, cycle: s.cycle, panel: s.searchPanel, sites: s.searchSites, pasteGo: s.pasteGo, find: { tabs: s.findTabs, hist: s.findHist, closed: s.findClosed, live: s.findLive } })))),
         h(Gone, { k: k, show: stage >= 3 && !s.focus && s.shortcuts && s.linksPlace === 'center' }, h(Quiet, { hide: idle && !edit },
           h(Swap, { on: anim, id: s.tile + s.tileFace + s.align },
             h('div', { className: 'links faced tl-' + (s.tileLook || 'brackets'), style: faceStyle(s.tileFace) },
@@ -1771,6 +1779,8 @@
     if (s.clockStyle === 'grain') s.clockStyle = 'dither';
     if (s.clockStyle === 'type') s.clockStyle = 'roll';
     if (SEARCH_STYLES.indexOf(s.searchStyle) < 0) s.searchStyle = 'Brackets';
+    if (s.searchPanel !== 'Match' && PANEL_STYLES.indexOf(s.searchPanel) < 0) s.searchPanel = 'Match';
+    if (s.searchSites !== 'Match' && PANEL_STYLES.indexOf(s.searchSites) < 0) s.searchSites = 'Match';
     if (['grain', 'helium', 'chrome', 'word', 'image'].indexOf(s.logoKind) < 0) s.logoKind = 'grain';
     if (FIELDS.every(function (f) { return f.value !== s.field; })) s.field = DEFAULTS.field;
     // 0.7: one entrance per background replaces the separate intro styles
