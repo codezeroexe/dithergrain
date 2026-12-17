@@ -32,6 +32,15 @@
   //   scatter: cells at random      bloom: noisy blobs from a point (the last press)
   //   drop:    columns fall in bands, from the middle outwards
   //   warp:    streaks fly out of the centre and brake, the field fills in behind them
+  // Matched entrances belong to one background each:
+  //   stars (night):   the stars light first and a few shoot across, then the dust fills in
+  //   pour (rain):     columns pour in from the top, each starting at its own moment
+  //   flood (tide):    the sea rises from the bottom behind a wavy front
+  //   settle (snow):   flakes settle in from the top, loosely
+  //   survey (contour): the map draws itself in, lowest ground first
+  //   fog (drift):     fog rolls in from the left in noisy banks
+  var MATCH = { night: 'stars', rain: 'pour', tide: 'flood', snow: 'settle', contour: 'survey', drift: 'fog' };
+  var DUR = { warp: 900, drop: 1000, bloom: 1100, stars: 1500, pour: 1150, flood: 1300, settle: 1500, survey: 1400, fog: 1400 };
   var EDGE = 0.07;
   var intro = { kind: 'scatter', S: null, t0: 0, dur: 800, x: 0, y: 0, streaks: [], warpDur: 0, w0: 0 };
   var pressX = -1, pressY = -1;
@@ -44,17 +53,25 @@
       if (kind === 'bloom') S[k] = 0.5 * noise3(i * 0.09, j * 0.09, seed) + 0.5 * d;
       else if (kind === 'drop') S[k] = Math.abs(Math.floor(i / band) - mid) / maxd * 0.42 + (j / rows) * 0.5 + hash(i, j) * 0.08;
       else if (kind === 'warp') S[k] = d * 0.88 + hash(i, j) * 0.12;
+      else if (kind === 'stars') { var hh = hash(i, j); S[k] = hh > 0.97 ? (1 - hh) * 8 : 0.3 + d * 0.45 + hash(j, i) * 0.25; }
+      else if (kind === 'pour') S[k] = (j / rows) * 0.72 + hash(i, 7) * 0.26 + hash(i, j) * 0.02;
+      else if (kind === 'flood') S[k] = Math.max(0, Math.min(1, (1 - j / rows) * 0.86 + 0.06 * Math.sin(i * 0.11 + seed) + 0.04 * Math.sin(i * 0.031) + hash(i, j) * 0.04));
+      else if (kind === 'settle') S[k] = (j / rows) * 0.55 + hash(i, j) * 0.45;
+      else if (kind === 'survey') S[k] = Math.max(0, Math.min(1, (noise3(i * 0.028, j * 0.04, seed) - 0.25) * 1.25)) * 0.7 + d * 0.3;
+      else if (kind === 'fog') S[k] = Math.max(0, Math.min(1, noise3(i * 0.05, j * 0.07, seed) * 0.6 + (i / cols) * 0.4));
       else S[k] = hash(i, j);
     }
     return S;
   }
   function startIntro(kind, x, y) {
+    if (kind === 'match') kind = MATCH[opt.style] || 'bloom';
     if (x == null) { x = W / 2; y = H / 2; }
     var k = opt.motion || 1, now = performance.now();
     intro.kind = kind; intro.x = x; intro.y = y; intro.t0 = now;
     intro.S = cols ? buildStarts(kind, x, y) : null;
-    intro.dur = (kind === 'warp' ? 900 : kind === 'drop' ? 1000 : kind === 'bloom' ? 1100 : 800) * k;
+    intro.dur = (DUR[kind] || 800) * k;
     intro.streaks = []; intro.warpDur = 0;
+    if (kind === 'stars') { shooters = []; for (var sh = 0; sh < 4; sh++) spawnShooter(); nextShot = now + 700; }
     if (kind === 'warp') {
       intro.warpDur = 620 * k; intro.w0 = now;
       intro.t0 = now + 0.3 * intro.warpDur; // the field fills in once the streaks start to brake
@@ -114,19 +131,20 @@
     var cs = getComputedStyle(document.documentElement);
     ground = cs.getPropertyValue('--background-200').trim() || '#000';
     darkGround = document.documentElement.dataset.theme !== 'light';
-    inks = ['--gray-500', '--gray-700', '--gray-900', '--gray-1000'].map(function (n) { return cs.getPropertyValue(n).trim() || '#888'; });
+    inks = [['--ink-0', '--gray-500'], ['--ink-1', '--gray-700'], ['--ink-2', '--gray-900'], ['--ink-3', '--gray-1000']].map(function (n) {
+      return cs.getPropertyValue(n[0]).trim() || cs.getPropertyValue(n[1]).trim() || '#888';
+    });
     buildAtlas();
   }
-  // Glyph atlases. With bloom on a dark ground each character is drawn with its own phosphor
-  // glow baked in, like a CRT terminal: the glow belongs to the letter, not to the screen.
-  // Tiles carry a margin for that glow, so a glyph is drawn a little larger than its cell.
+  // Glyph atlases: one crisp tile per character and ink level. Glow is a separate pass over the
+  // finished frame (see glowPass), so halos add light around the letters and never cover them.
   var pad = 0, tile = 0, atlasS = null, padS = 0, tileS = 0;
   function makeAtlas(c, glow) {
     var pd = glow ? Math.ceil(c * 0.6) : 0, T = c + pd * 2;
     var cv = document.createElement('canvas'); cv.width = T * RAMP.length; cv.height = T * LEVELS;
     var g = cv.getContext('2d');
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = '400 ' + Math.round(c * 0.92) + 'px "Geist Mono", ui-monospace, monospace';
+    g.font = (darkGround ? '400 ' : '500 ') + Math.round(c * 0.92) + 'px "Geist Mono", ui-monospace, monospace';
     for (var l = 0; l < LEVELS; l++) {
       g.fillStyle = inks[l];
       for (var k = 1; k < RAMP.length; k++) {
@@ -143,9 +161,8 @@
     return [cv, pd, T];
   }
   function buildAtlas() {
-    var glow = opt.bloom > 0 && darkGround ? Math.min(1, opt.bloom) : 0;
-    var a = makeAtlas(opt.cell * dpr, glow); atlas = a[0]; pad = a[1]; tile = a[2];
-    var b = makeAtlas(opt.cell * dpr / 2, glow); atlasS = b[0]; padS = b[1]; tileS = b[2];
+    var a = makeAtlas(opt.cell * dpr, 0); atlas = a[0]; pad = a[1]; tile = a[2];
+    var b = makeAtlas(opt.cell * dpr / 2, 0); atlasS = b[0]; padS = b[1]; tileS = b[2];
   }
   function glyph(ch, lvl, x, y) { ctx.drawImage(atlas, ch * tile, lvl * tile, tile, tile, x - pad, y - pad, tile, tile); }
   function glyphS(ch, lvl, x, y) { ctx.drawImage(atlasS, ch * tileS, lvl * tileS, tileS, tileS, x - padS, y - padS, tileS, tileS); }
@@ -161,26 +178,37 @@
 
   // ---- objects the grain keeps clear of ---------------------------------
   function scanObjects() {
+    if (document.hidden) return;
     var list = document.querySelectorAll('[data-object]');
     objects = [];
     for (var i = 0; i < list.length; i++) {
       var r = list[i].getBoundingClientRect();
-      if (r.width && r.height && getComputedStyle(list[i]).visibility !== 'hidden') objects.push([r.left - 2, r.top - 2, r.right + 2, r.bottom + 2]);
+      if (r.width && r.height && getComputedStyle(list[i]).visibility !== 'hidden') objects.push([r.left - 6, r.top - 6, r.right + 6, r.bottom + 6]); // a little room so cells never touch the box
     }
-    scanHug(); scanMarks();
+    var sig = objects.join(';'), moved = sig !== objSig; objSig = sig;
+    if (scanHug()) moved = true;
+    scanMarks();
+    // a still field (reduced motion, or effects off) is drawn once, so draw again when the page moves
+    if (moved && !running && cols) frame(performance.now());
   }
+  var objSig = '';
 
   // ---- type the grain flows around ---------------------------------------
   // [data-hug] text is drawn into a half-cell mask, glyph by glyph where the page put it, so
   // the field clears only the cells the letters cover and keeps a one-cell lit edge around them.
   var hug = new Uint8Array(0), hugCv = document.createElement('canvas'), hugCtx = hugCv.getContext('2d', { willReadFrequently: true });
-  var range = document.createRange();
+  var range = document.createRange(), hugSig = '';
   function scanHug() {
     var c = opt.cell, mw = cols * 2, mh = rows * 2;
     if (!mw || !mh) return;
     if (hugCv.width !== mw || hugCv.height !== mh) { hugCv.width = mw; hugCv.height = mh; }
     hugCtx.clearRect(0, 0, mw, mh); hugCtx.fillStyle = '#fff'; hugCtx.textAlign = 'center'; hugCtx.textBaseline = 'middle';
     var els = document.querySelectorAll('[data-hug]'), k = 2 / c, any = false;
+    // most scans find the page unchanged, so compare a cheap signature before redrawing the mask
+    var sig = cols + 'x' + rows + (darkGround ? 'd' : 'l');
+    for (var e0 = 0; e0 < els.length; e0++) { var r0 = els[e0].getBoundingClientRect(), c0 = getComputedStyle(els[e0]); sig += '|' + c0.visibility + c0.opacity + r0.left + ',' + r0.top + ',' + r0.width + ',' + r0.height + ':' + els[e0].textContent; }
+    if (sig === hugSig) return false;
+    hugSig = sig;
     for (var e = 0; e < els.length; e++) {
       var walker = document.createTreeWalker(els[e], NodeFilter.SHOW_TEXT), node;
       while ((node = walker.nextNode())) {
@@ -200,20 +228,21 @@
       }
     }
     if (hug.length !== cols * rows) hug = new Uint8Array(cols * rows); else hug.fill(0);
-    if (!any) return;
+    if (!any) return true;
     var px = hugCtx.getImageData(0, 0, mw, mh).data;
     for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++) {
       var a = 0;
       for (var dy = 0; dy < 2; dy++) for (var dx = 0; dx < 2; dx++) a += px[((j * 2 + dy) * mw + i * 2 + dx) * 4 + 3];
       if (a > 120) hug[j * cols + i] = 1;
     }
-    for (j = 0; j < rows; j++) for (i = 0; i < cols; i++) {
-      var o = j * cols + i; if (hug[o] === 1) continue;
+    // ring 2: one clear cell of breathing room around the letters; ring 3: a quiet lit edge past it
+    for (var ring = 2; ring <= 3; ring++) for (j = 0; j < rows; j++) for (i = 0; i < cols; i++) {
+      var o = j * cols + i; if (hug[o]) continue;
       for (var n = 0; n < 8; n++) {
         var ii = i + [-1, 0, 1, -1, 1, -1, 0, 1][n], jj = j + [-1, -1, -1, 0, 0, 1, 1, 1][n];
-        if (ii >= 0 && jj >= 0 && ii < cols && jj < rows && hug[jj * cols + ii] === 1) { hug[o] = 2; break; }
+        if (ii >= 0 && jj >= 0 && ii < cols && jj < rows && hug[jj * cols + ii] === ring - 1) { hug[o] = ring; break; }
       }
-    }
+    }    return true;
   }
 
   // ---- marks drawn by the field itself ------------------------------------
@@ -426,16 +455,16 @@
         var edge = false;
         if (reveal < 1) {
           var s0 = intro.S && intro.S.length === cols * rows ? intro.S[k] : hash(i, j);
-          if (s0 > reveal) continue;
+          if (s0 > reveal && !(intro.kind === 'stars' && L[k] >= 2)) continue;
           edge = reveal - s0 < EDGE;
         }
         var od = objects.length ? objectDist(x, y) : 1e9;
         if (od < 0) continue;
         var hg = hug.length === cols * rows ? hug[k] : 0;
-        if (hg === 1) continue;
+        if (hg === 1 || hg === 2) continue;
         var v = V[k], lvl = L[k];
         if (od < c * 0.5) v = Math.max(v, 0.16); // one quiet cell of edge, so objects sit in the field
-        if (hg === 2) { v = Math.max(v, 0.22); lvl = Math.max(lvl, 1); } // a lit edge around the letters
+        if (hg === 3) { v = Math.max(v, 0.2); } // a quiet edge, one cell away from the letters
         if (marks.length && markCovers(i, j)) continue; // the mark draws its own, finer characters here
         if (opt.pointer && pointerOn > 0.01) {
           var dx = x - sx, dy = y - sy, d2 = dx * dx + dy * dy;
@@ -457,6 +486,25 @@
     }
     if (intro.streaks.length) { drawStreaks(now); if (now - intro.w0 > intro.warpDur) intro.streaks = []; }
     if (marks.length) drawMarks(now, t);
+    glowPass();
+  }
+
+  // Bloom: shrink the frame, blur it a little, and add it back on top with 'lighter', twice
+  // (a tight halo and a wide one). Cores stay crisp because light is only ever added.
+  var g1 = document.createElement('canvas'), g1x = g1.getContext('2d'), g2 = document.createElement('canvas'), g2x = g2.getContext('2d');
+  var g3 = document.createElement('canvas'), g3x = g3.getContext('2d');
+  function glowPass() {
+    var amt = darkGround ? Math.min(1, opt.bloom || 0) : 0;
+    if (amt <= 0) return;
+    var w = Math.ceil(canvas.width / 4), hh = Math.ceil(canvas.height / 4);
+    if (g1.width !== w || g1.height !== hh) { g1.width = g2.width = w; g1.height = g2.height = hh; g3.width = Math.ceil(w / 2); g3.height = Math.ceil(hh / 2); }
+    g1x.drawImage(canvas, 0, 0, w, hh);
+    g2x.clearRect(0, 0, w, hh); g2x.filter = 'blur(' + (1.5 * dpr) + 'px)'; g2x.drawImage(g1, 0, 0); g2x.filter = 'none';
+    g3x.clearRect(0, 0, g3.width, g3.height); g3x.filter = 'blur(' + (2.5 * dpr) + 'px)'; g3x.drawImage(g1, 0, 0, g3.width, g3.height); g3x.filter = 'none';
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = 0.7 * amt; ctx.drawImage(g2, 0, 0, canvas.width, canvas.height);
+    ctx.globalAlpha = 0.5 * amt; ctx.drawImage(g3, 0, 0, canvas.width, canvas.height);
+    ctx.restore();
   }
 
 
@@ -517,10 +565,10 @@
       var capped = o.cap != null && o.cap !== opt.cap;
       for (var k in o) if (o[k] != null) opt[k] = o[k];
       if (rebuild) resize();
-      // a new style blooms in from where you last pressed
-      if (restyle) { shooters = []; flakes = []; drops = []; startIntro('bloom', pressX < 0 ? W / 2 : pressX, pressX < 0 ? H / 2 : pressY); }
+      // a new style arrives with its own entrance
+      if (restyle) { shooters = []; flakes = []; drops = []; if (!reduced.matches && opt.cap !== 0) startIntro('match'); }
       if (capped) { pause(); play(); }
-      if (reglow) buildAtlas();
+      if (reglow && !running) frame(performance.now());
       if (!running) frame(performance.now());
     },
     pulse: pulse,

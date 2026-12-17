@@ -15,6 +15,7 @@ Every version is a release with its own changelog. The full history is in [CHANG
 
 | Version | Highlights | Build |
 |---|---|---|
+| [0.6.0](../../releases/tag/v0.6.0) | Bracket-button shortcuts from bookmarks, entrances that match each field, security audit | [zip](../../releases/tag/v0.6.0) |
 | [0.5.0](../../releases/tag/v0.5.0) | Per-character CRT glow, logo wordmarks, personal greeting, display-rate frame mode | [zip](../../releases/tag/v0.5.0) |
 | [0.4.0](../../releases/tag/v0.4.0) | Compact popover settings, field flows around text, Helium and Chrome logos | notes only |
 | [0.3.0](../../releases/tag/v0.3.0) | Digits change through ASCII dither, logo center piece, floating pill with sectioned settings | notes only |

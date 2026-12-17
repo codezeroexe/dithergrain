@@ -2,6 +2,20 @@
 
 All versions of Dithergrain Tab. Each has a release on GitHub; versions marked "Build not preserved" have notes but no download.
 
+## [0.6.0] - 2026-12-16
+
+- Shortcuts are the library's bracket buttons, in a row along the top. `[ More ]` holds what doesn't fit and the rest of your bookmarks. Bookmark-picked shortcuts follow renames and disappear when the bookmark is deleted.
+- Bookmark picker with checkboxes in Settings, Shortcuts (optional `bookmarks` permission).
+- Settings: one switch size, missing card and row borders restored, wider panel so all seven tabs fit, Widgets renamed Info.
+- Date and weather sit in a box again (Settings, Info, Box behind it) so the field can't run through them.
+- Glow redone: a separate light pass over the field, so halos no longer cover the letters; clean type glows with a text shadow.
+- Light mode: the field has its own darker inks and heavier glyphs, so Night, Snow and Drift show up.
+- Entrance "Match field" (new default): stars and shooting stars on Night, pouring columns on Rain, a rising sea on Tide, settling flakes on Snow, a map drawn by height on Contour, rolling fog on Drift. Switching fields plays the new field's entrance.
+- Many more greetings, by time of day, weekday and a few dates.
+- Readability: text, borders and spacing checked in both themes; outer edges of boxes and menus at 3:1 or better; one clear cell kept around text and a small gap around boxes.
+- Security and quality: tighter content security policy; shortcut, bookmark and imported addresses limited to http and https; imported settings checked key by key; weather requests sent without cookies or referrer; the field stops scanning the page while the tab is hidden and skips work when nothing moved.
+
+
 ## [0.5.0] - 2026-12-16
 
 - Settings: Center piece is a dropdown so nothing is cut off; Play intro keeps the panel open.

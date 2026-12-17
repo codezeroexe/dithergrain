@@ -1,4 +1,7 @@
 /* Dithergrain Tab: page layout. Colours, type and curves come from tokens.css. */
+/* tokens.css has no alpha-300 step; cards, row lines and tabs use it */
+:root, [data-theme=dark] { --gray-alpha-300: #ffffff1f; }
+[data-theme=light] { --gray-alpha-300: #0000001a; }
 html, body { height: 100%; overflow: hidden; background: var(--background-200); }
 canvas.grain { position: fixed; inset: 0; z-index: 0; display: block; }
 #root { position: relative; z-index: 1; height: 100%; }
@@ -174,7 +177,7 @@ canvas.grain { position: fixed; inset: 0; z-index: 0; display: block; }
 .pb:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* ---- settings popover ---- */
-.gone.panelg { position: fixed; right: 16px; bottom: 58px; z-index: 40; width: min(372px, calc(100vw - 32px)); }
+.gone.panelg { position: fixed; right: 16px; bottom: 58px; z-index: 40; width: min(428px, calc(100vw - 32px)); }
 .panel { display: flex; flex-direction: column; max-height: min(560px, calc(100vh - 90px)); background: var(--background-200); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--gray-alpha-400); text-align: left; overflow: hidden; }
 .ptop { display: flex; justify-content: space-between; align-items: center; padding: 12px 12px 8px 16px; }
 .ptop h3 { margin: 0; font: 600 15px/20px var(--font-sans); letter-spacing: -.01em; color: var(--gray-1000); }
@@ -222,8 +225,8 @@ canvas.grain { position: fixed; inset: 0; z-index: 0; display: block; }
 .ptabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 /* ---- optional bloom: one filter over each big piece, so clean type and its dither change glow alike ---- */
-[data-bloom] .hero { filter: drop-shadow(0 0 calc(10px * var(--bloom)) color-mix(in srgb, var(--gray-1000) calc(45% * var(--bloom)), transparent)); }
-.panel .d-sw { --s: 20px !important; }
+/* glow on clean type only: the field's own glow is drawn by grain.js, so no filter sits over the canvas cells */
+[data-bloom] .hero { text-shadow: 0 0 calc(14px * var(--bloom)) color-mix(in srgb, var(--gray-1000) calc(40% * var(--bloom)), transparent); }
 .ptabs button { padding: 0 4px; font-size: 11.5px; }
 .rc .row { flex-wrap: nowrap; }
 .rc .tin { width: 104px; }
@@ -231,3 +234,95 @@ canvas.grain { position: fixed; inset: 0; z-index: 0; display: block; }
 .gline.one { white-space: nowrap; max-width: none; text-wrap: nowrap; }
 .r .off { font: 400 12px/16px var(--font-mono); color: var(--gray-900); }
 @media (max-width: 860px) { .keys { display: none; } }
+
+/* ---- 0.6: shortcuts as bracket buttons ---- */
+.brk { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; max-width: min(760px, calc(100vw - 64px)); color: var(--gray-1000); }
+.main.a-center .brk { justify-content: center; } .main.a-right .brk { justify-content: flex-end; }
+.brk .bi { display: flex; align-items: center; gap: 2px; }
+.bl { cursor: pointer; }
+.bl > span { max-width: 22ch; text-overflow: ellipsis; display: inline-block; white-space: nowrap; overflow: hidden; }
+.brk .bl > span { background: var(--background-200); }
+.bl:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.brk.edit .bi { cursor: grab; padding: 0 4px 0 0; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--gray-alpha-400); background: var(--background-200); }
+.brk.edit .bi:active { cursor: grabbing; }
+.bl.still { cursor: inherit; }
+.bl.still > i { transform: none; }
+
+/* ---- 0.6: bookmark picker ---- */
+.card.pad { padding: 10px; }
+.bmk { display: grid; gap: 8px; }
+.bmk .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.bmk-top { display: flex; align-items: center; gap: 8px; }
+.bmk-top small { flex: none; font: 400 11.5px/15px var(--font-mono); color: var(--gray-900); }
+.tin.wide { flex: 1; width: auto; min-width: 0; }
+.bmk-g { display: grid; gap: 4px; }
+.bmk-g h5 { margin: 4px 0 0; padding: 0 2px; font: 500 11.5px/15px var(--font-sans); color: var(--gray-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel .d-row { min-height: 36px; padding: 0 10px 0 6px; gap: 6px; background: var(--background-200); }
+.panel .d-row + .d-row { margin-top: 0; }
+.bmk-n { display: grid; min-width: 0; }
+.bmk-n b { font: 500 12.5px/16px var(--font-sans); color: var(--gray-1000); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bmk-n small { font: 400 11px/14px var(--font-mono); color: var(--gray-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- 0.6: settings fit ---- */
+.ptabs button { padding: 0 6px; font-size: 12px; }
+.panel .d-sw-t { flex: none; }
+
+/* ---- 0.6: plain box behind the date and weather, so the field can't eat the text ---- */
+.meta.box { padding: 6px 12px; background: var(--background-200); border-radius: 8px; box-shadow: inset 0 0 0 1px var(--gray-alpha-400); color: var(--gray-1000); width: max-content; max-width: 100%; box-sizing: border-box; flex-wrap: wrap; }
+.meta.box.at-center { margin-top: 0; padding: 6px 12px; }
+.meta.box .sep { color: var(--gray-900); }
+.ptabs button { flex: 1 1 auto; padding: 0 8px; }
+.d-row.is-on .bmk-n b, .d-row.is-on .bmk-n small { color: inherit; }
+/* the closed bracket sits n characters in from the button's edge; pull the row out so it lines up with the search box */
+.brk.z-sm { --pull: calc(2 * 8.4px + 2px); } .brk.z-md { --pull: calc(3 * 9.6px + 2px); } .brk.z-lg { --pull: calc(4 * 12px + 2px); }
+.main:not(.a-center):not(.a-right) .brk { margin-left: calc(-1 * var(--pull) + 4px); }
+.main.a-right .brk { margin-right: calc(-1 * var(--pull) + 4px); }
+.brk.edit { margin-left: 0 !important; margin-right: 0 !important; }
+
+/* ---- 0.6: field inks. Light mode needs darker ink than the UI greys, or the field all but vanishes ---- */
+:root, [data-theme=dark] { --ink-0: #454545; --ink-1: #8f8f8f; --ink-2: #a1a1a1; --ink-3: #ededed; }
+[data-theme=light] { --ink-0: #939393; --ink-1: #616161; --ink-2: #3f3f3f; --ink-3: #0f0f0f; }
+
+/* ---- 0.6: shortcuts as a bookmarks row along the top ---- */
+.top.has-bar { align-items: flex-start; }
+.top.has-bar > .gone:not(.barg) { flex: none; }
+.gone.barg { flex: 1; min-width: 0; }
+.tb { display: flex; align-items: center; min-width: 0; width: max-content; max-width: 100%; color: var(--gray-1000); margin-left: calc(-1 * var(--pull) + 4px); }
+.tb.z-sm { --pull: calc(2 * 8.4px + 2px); } .tb.z-md { --pull: calc(3 * 9.6px + 2px); } .tb.z-lg { --pull: calc(4 * 12px + 2px); }
+.tb-row { display: flex; flex-wrap: nowrap; gap: 0 2px; min-width: 0; overflow: hidden; }
+.tb-row.measuring { visibility: hidden; }
+.tb.edit { margin-left: 0; width: auto; flex-wrap: wrap; gap: 6px; }
+.tb.edit .tb-row { flex-wrap: wrap; gap: 6px; overflow: visible; }
+.tb.edit .bi { padding: 0 4px 0 0; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--gray-alpha-500); background: var(--background-200); cursor: grab; }
+.tb .bl > span { background: var(--background-200); }
+.tb-end { position: relative; flex: none; }
+.tb-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 35; width: 340px; max-height: min(480px, calc(100vh - 140px)); overflow: auto; overscroll-behavior: contain; display: grid; gap: 10px; padding: 12px; box-sizing: border-box; background: var(--background-200); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--gray-alpha-500), 0 8px 24px #0000003d; text-align: left; }
+.tb-menu section { display: grid; gap: 6px; }
+.tb-menu h5 { margin: 4px 0 0; padding: 0 4px; font: 500 11.5px/15px var(--font-sans); color: var(--gray-900); }
+.tb-menu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tb-menu li { display: flex; align-items: center; gap: 6px; border-radius: 7px; }
+.tb-menu li:hover, .tb-menu li:focus-within { background: var(--gray-alpha-200); }
+.tb-menu li a { flex: 1; min-width: 0; display: grid; padding: 6px 8px; color: var(--gray-1000); text-decoration: none; border-radius: 7px; }
+.tb-menu li a:focus-visible, .tb-menu .pin:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.tb-menu li b { font: 500 13px/17px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-menu li small { font: 400 11px/14px var(--font-mono); color: var(--gray-900); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-menu .pin { flex: none; height: 26px; margin-right: 4px; padding: 0 8px; border: 0; border-radius: 6px; background: none; box-shadow: inset 0 0 0 1px var(--gray-alpha-500); color: var(--gray-1000); font: 500 11.5px/16px var(--font-mono); cursor: pointer; }
+.tb-menu .pin:hover { background: var(--gray-1000); color: var(--background-100); box-shadow: none; }
+.tb-menu .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.tb-menu .row.mfoot { border-top: 1px solid var(--gray-alpha-300); padding-top: 6px; }
+.gone.barg > *, .tb-wrap { width: 100%; min-width: 0; }
+.tb-wrap { padding-right: 24px; box-sizing: border-box; }
+.tb-menu .row.mfoot { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.tb-menu .d-btn, .bmk .d-btn { font-size: 12px; line-height: 30px; }
+.tb-menu .d-btn > span { overflow: visible; }
+
+/* ---- 0.6: contrast. Outer edges of floating surfaces get at least 3:1 against the page;
+   lines inside a surface stay quieter but visible ---- */
+:root, [data-theme=dark] { --rim: #5c5c5c; --gray-alpha-300: #ffffff26; }
+[data-theme=light] { --rim: #8f8f8f; --gray-alpha-300: #00000021; }
+.meta.box, .tb-menu, .panel, .pill { box-shadow: inset 0 0 0 1px var(--rim); }
+.tb-menu { box-shadow: inset 0 0 0 1px var(--rim), 0 8px 24px #0000003d; }
+.card { box-shadow: inset 0 0 0 1px var(--gray-alpha-500); }
+.tb.edit .bi, .brk.edit .bi { box-shadow: inset 0 0 0 1px var(--rim); }
+.tb-menu .pin { box-shadow: inset 0 0 0 1px var(--rim); }
+.tb .d-btn-primary.bl > span, .brk .d-btn-primary.bl > span { background: var(--gray-1000); color: var(--background-100); }
