@@ -26,6 +26,9 @@ A new tab page for Chrome, Helium and other Chromium browsers, built from the Di
 - open-meteo.com: weather and city lookup, only if you turn weather on. Nothing else goes over the network.
 
 ## Changelog
+### 2.3.0
+- Plain mode: the field no longer draws over text. Both character layers clear around every part with a margin, and the edge only lightly brightens, like the design system's ASCII field.
+
 ### 2.2.0
 - Every widget checked at S, M and L: terminal to-do no longer spills out, year dots fit, month grid beside its event list fits at M, world clock and digits fill their large size, timer shows progress.
 - Layout editor rebuilt on pointer events (mouse, pen, touch): drag onto a free square or swap with another widget; the grid scales to fit beside the clock and above the panel.

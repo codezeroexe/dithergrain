@@ -1741,7 +1741,7 @@
   // design system's AsciiField, instead of a box being painted over it
   function flowAround() {
     if (M.opt.glass || !panes.length) return;
-    var sc = M.c / 2, ring = 2.2;
+    var sc = M.c / 2, ring = 2.2, gap = 1.5;
     for (var q = 0; q < panes.length; q++) {
       var p = panes[q], R = Math.min(10, (p[3] - p[1]) / 2, (p[2] - p[0]) / 2);
       var i0 = Math.floor(p[0] / sc - ring - 1), i1 = Math.ceil(p[2] / sc + ring + 1), j0 = Math.floor(p[1] / sc - ring - 1), j1 = Math.ceil(p[3] / sc + ring + 1);
@@ -1749,8 +1749,15 @@
       for (var j = j0; j <= j1; j++) for (var i = i0; i <= i1; i++) {
         var x = (i + 0.5) * sc, y = (j + 0.5) * sc, dx = Math.max(Math.abs(x - cx) - hx, 0), dy = Math.max(Math.abs(y - cy) - hy, 0);
         var d = (Math.sqrt(dx * dx + dy * dy) - R) / sc; // in cells, negative inside
-        if (d < 0) M.fput(i, j, 0, 0, 0, 0);
-        else if (d < ring) { var t = 1 - d / ring; M.flift(i, j, 1 + 0.9 * t, 0.22 * t * t); }
+        if (d < gap) M.fput(i, j, 0, 0, 0, 0);
+        else if (d < gap + ring) { var t = 1 - (d - gap) / ring; M.flift(i, j, 1 + 0.6 * t, 0.12 * t * t); }
+      }
+      // the coarse layer too: nothing of the field may sit on top of the text, with a clear margin round it
+      var C = M.c, ci0 = Math.floor(p[0] / C) - 2, ci1 = Math.ceil(p[2] / C) + 2, cj0 = Math.floor(p[1] / C) - 2, cj1 = Math.ceil(p[3] / C) + 2;
+      for (var cj = cj0; cj <= cj1; cj++) for (var ci = ci0; ci <= ci1; ci++) {
+        var x2 = (ci + 0.5) * C, y2 = (cj + 0.5) * C, ex = Math.max(Math.abs(x2 - cx) - hx, 0), ey = Math.max(Math.abs(y2 - cy) - hy, 0);
+        var d2 = (Math.sqrt(ex * ex + ey * ey) - R) / C;
+        if (d2 < 0.5 + gap * sc / C) M.put(ci, cj, 0, 0, 0, 0);
       }
     }
   }
