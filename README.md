@@ -15,6 +15,7 @@ Every version is a release with its own changelog. The full history is in [CHANG
 
 | Version | Highlights | Build |
 |---|---|---|
+| [0.2.0](../../releases/tag/v0.2.0) | Intros, greeting, quick sums, undo, idle quiet, optional CRT bloom | notes only |
 | [0.1.0](../../releases/tag/v0.1.0) | First build: grain field in six styles, clock, search with bangs, shortcuts, focus mode | notes only |
 
 ## Repository

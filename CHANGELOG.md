@@ -2,6 +2,20 @@
 
 All versions of Dithergrain Tab. Each has a release on GitHub; versions marked "Build not preserved" have notes but no download.
 
+## [0.2.0] - 2026-12-16
+
+> Build not preserved. Only these notes remain.
+
+- Intros: Warp, Bloom, Drop, Scatter or Sweep. After the field comes in, the page arrives piece by piece. Choose when it plays and its speed (0.5x to 2x); Play intro button.
+- Changing the field: a new style blooms in from the spot you last pressed. The field can also change on its own each tab, hourly or daily.
+- Greeting center piece: a line for the time of day that stays for an hour.
+- Quick answers in search: sums and unit conversions (`12*(3+4)^2`, `100 f to c`). Tab copies the answer.
+- Undo after removing a shortcut or resetting.
+- Quiet when idle: after 8 seconds without input, everything except the center piece and search dithers away.
+- Effects: 60 fps, 30 fps or still. If frames stay slow for 3 seconds it steps down to 30 fps.
+- Optional CRT-style bloom (no scanlines), off by default.
+- Fixed a clock crash and a squeezed search box and shortcut grid on narrow windows.
+
 ## [0.1.0] - 2026-12-16
 
 > Build not preserved. Only these notes remain.
