@@ -56,7 +56,7 @@
     hero: 'clock', clockStyle: 'dither', seconds: false, heroSize: 100,
     logoKind: 'grain', logoText: 'Dithergrain', logoImage: null, logoGrain: 'coarse',
     align: 'left', valign: 'middle', gap: 'Tight', showDate: true, showSearch: true, hints: true, showName: true,
-    infoPlace: 'corner', space: 'Normal', infoTime: true, showWeather: true, infoFace: 'mono', greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
+    infoPlace: 'corner', space: 'Normal', infoTime: true, showWeather: true, infoFace: 'mono', infoStyle: 'plain', clockWeight: 0, greetWeight: 0, logoWeight: 0, widgetWeight: 0, greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
     btnFocus: true, btnTheme: true, btnSettings: true, ripples: false, changeAnim: true,
     color: 'color', colors: {}, amount: {}, pane: 'glass', press: false, frost: 60, tint: 30, glassGrain: 20, dateFmt: 'long', units: 'C', dayField: 'drift', nightField: 'night', dayAt: '07:00', nightAt: '19:00', battery: 'move',
     notes: false, noteText: '', timer: false, timerMin: 25, timerEnd: 0, timerLeft: 0, recent: false,
@@ -1062,6 +1062,7 @@
           group('', [row('Center piece', null, opt('hero', [['clock', 'Clock'], ['greeting', 'Greeting'], ['logo', 'Logo'], ['minimal', 'Nothing']]))]),
           s.hero === 'clock' ? group('Clock', [
             row('Font', null, face('clock')),
+            row('Weight', 'Auto uses the font\'s own weight', meter('clockWeight', 0, 900, 50, function (v) { return v ? String(v) : 'Auto'; }, 'Weight')),
             row('Change', CLOCK_TEXT[s.clockStyle], pick('clockStyle', CLOCK_CHANGE, 'Change')),
             row('Hours', null, opt('hours', [['12 h', '12 h'], ['24 h', '24 h']])),
             row('Seconds', null, tog('seconds', 'Seconds')),
@@ -1071,6 +1072,7 @@
             row('Your name', 'Some lines greet you by it', h('input', { className: 'tin', value: s.userName, maxLength: 24, placeholder: 'Name', 'aria-label': 'Your name', onChange: function (e) { set({ userName: e.target.value }); } })),
             row('Lines', s.greetLines === 'one' ? 'Stays on one line, and gets smaller only if it would run off the page' : 'Wraps onto as many lines as it needs', opt('greetLines', [['one', 'Fit one line'], ['two', 'Wrap']])),
             row('Font', null, face('greetFace')),
+            row('Weight', 'Auto uses the font\'s own weight', meter('greetWeight', 0, 900, 50, function (v) { return v ? String(v) : 'Auto'; }, 'Weight')),
             row('Time under it', null, tog('greetClock', 'Time under it')),
             s.greetClock ? row('Hours', null, opt('hours', [['12 h', '12 h'], ['24 h', '24 h']])) : null,
             row('Size', null, meter('heroSize', 40, 160, 5, function (v) { return v + '%'; }, 'Size'))
@@ -1079,6 +1081,7 @@
             row('Logo', s.logoKind === 'word' ? 'Your word, in your chosen font' : 'Drawn by the background, in its characters', pick('logoKind', LOGOS, 'Logo')),
             s.logoKind === 'word' ? row('Word', null, h('input', { className: 'tin', value: s.logoText, maxLength: 18, 'aria-label': 'Word', onChange: function (e) { set({ logoText: e.target.value }); } })) : null,
             s.logoKind === 'word' ? row('Font', null, face('logoFace')) : null,
+            s.logoKind === 'word' ? row('Weight', 'Auto uses the font\'s own weight', meter('logoWeight', 0, 900, 50, function (v) { return v ? String(v) : 'Auto'; }, 'Weight')) : null,
             s.logoKind === 'helium' || s.logoKind === 'chrome' ? row('Wordmark', 'The name beside the mark', tog('logoWord', 'Wordmark')) : null,
             s.logoKind === 'image' ? row('Picture', s.logoImage ? 'Set' : 'None yet', h('div', { className: 'row' },
               h(D.FileDrop, { accept: 'image/*', onFile: function (f) { shrinkImage(f).then(function (r) { set({ logoImage: r }); p.toast('Logo set'); }, function () { p.toast('That file is not an image'); }); } }, s.logoImage ? 'Replace' : 'Pick'),
@@ -1101,7 +1104,8 @@
             s.showWeather ? row('Units', null, opt('units', [['C', '\u00b0C'], ['F', '\u00b0F']])) : null,
             row('Place', 'Off leaves the space to widgets and shortcuts', opt('infoPlace', [['corner', 'Top corner'], ['center', 'Center'], ['off', 'Off']])),
             s.infoPlace === 'corner' ? row('Corner', null, opt('infoSide', [['left', 'Left'], ['right', 'Right']])) : null,
-            row('Font', null, face('infoFace'))
+            row('Font', null, face('infoFace')),
+            row('Style', null, pick('infoStyle', [['plain', 'Plain'], ['brackets', 'Brackets'], ['cells', 'Cells'], ['ledger', 'Ledger'], ['prompt', 'Prompt'], ['meters', 'Meters'], ['tab', 'Tab']], 'Style'))
           ]),
           group('Corners', [h('div', { key: 'cb', className: 'cyc-pick two' }, [['showName', 'Name', 'bottom left'], ['hints', 'Key legend', 'bottom'], ['btnFocus', 'Focus button', 'bottom right'], ['btnSettings', 'Settings button', 'or press ,']].map(function (c) {
             var on = !!s[c[0]];
@@ -1199,7 +1203,7 @@
       addEventListener('keydown', key); return function () { removeEventListener('keydown', key); };
     }, [p.open]);
     useEffect(function () { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [cur]);
-    tabs.Widgets = function () { return h('div', null, h(window.DGWidgets.SettingsTab, { s: s, set: set, row: row, group: group, tog: tog, opt: opt, close: p.onClose, toast: p.toast, pickFace: function (key) { return h(Pick, { label: 'Font', value: s[key] || 'main', options: [{ v: 'main', label: 'Main clock font' }].concat(Object.keys(FACE_OPTS).map(function (k) { var f = FACES[FACE_OPTS[k]]; return { v: FACE_OPTS[k], label: k, style: { fontFamily: f.font } }; })), onChange: function (v) { patch(key, v); } }); } })); };
+    tabs.Widgets = function () { return h('div', null, h(window.DGWidgets.SettingsTab, { meter: meter, s: s, set: set, row: row, group: group, tog: tog, opt: opt, close: p.onClose, toast: p.toast, pickFace: function (key) { return h(Pick, { label: 'Font', value: s[key] || 'main', options: [{ v: 'main', label: 'Main clock font' }].concat(Object.keys(FACE_OPTS).map(function (k) { var f = FACES[FACE_OPTS[k]]; return { v: FACE_OPTS[k], label: k, style: { fontFamily: f.font } }; })), onChange: function (v) { patch(key, v); } }); } })); };
     var names = Object.keys(tabs);
     return h(Gone, { k: 0.3, show: p.open, cls: 'panelg' },
       h('div', { className: 'panel', role: 'dialog', 'aria-label': 'Settings', 'data-object': '', 'data-own-glass': '' },
@@ -1444,7 +1448,7 @@
     if (s.hero === 'minimal') return null;
     if (s.hero === 'logo') {
       if (s.logoKind === 'word') {
-        var word = (s.logoText || '').trim() || 'Dithergrain', f1 = FACES[s.logoFace] || FACES.pixel;
+        var word = (s.logoText || '').trim() || 'Dithergrain', f1 = FACES[s.logoFace] || FACES.pixel; if (s.logoWeight) f1 = Object.assign({}, f1, { weight: s.logoWeight });
         return h('div', { className: 'hero logo-word', 'data-hug': '', style: { fontSize: base * 0.42, fontFamily: f1.font, fontWeight: f1.weight, letterSpacing: f1.ls + 'em' } }, word);
       }
       if (s.logoKind === 'image' && !s.logoImage) return h('div', { className: 'hero', 'data-hug': '' }, h('p', { className: 'muted' }, 'Pick a picture in Settings, Center.'));
@@ -1458,12 +1462,13 @@
     var hr = now.getHours(), h24 = s.hours === '24 h';
     var ampm = !h24 ? h('span', { className: 'ampm' }, hr < 12 ? 'am' : 'pm') : null;
     if (s.hero === 'greeting') {
-      var f0 = FACES[s.greetFace] || FACES.sans;
+      var f0 = FACES[s.greetFace] || FACES.sans; if (s.greetWeight) f0 = Object.assign({}, f0, { weight: s.greetWeight });
       return h('div', { className: 'hero greet' },
         h('p', { className: 'gline' + (s.greetLines === 'one' ? ' one' : ''), 'data-hug': '', style: { fontSize: s.greetLines === 'one' ? Math.min(base * 0.3, fitLine(p.greeting, f0, vp[0] - 64, base * 0.3)) : base * 0.3, fontFamily: f0.font, fontWeight: f0.weight, letterSpacing: f0.ls + 'em' } }, h(D.Scramble, { text: p.greeting })),
         s.greetClock ? h('p', { className: 'gtime', 'data-hug': '' }, h(D.Roll, { value: clockText(s, now) }), h24 ? null : h('span', { className: 'gam' }, hr < 12 ? 'am' : 'pm')) : null);
     }
     var time = clockText(s, now), size = base * (s.seconds ? 0.72 : 1), face = FACES[s.clock] || FACES.sans;
+    if (s.clockWeight) face = Object.assign({}, face, { weight: s.clockWeight });
     var style = { fontSize: size, fontFamily: face.font, fontWeight: face.weight, letterSpacing: face.ls + 'em' };
     var digits = s.clockStyle === 'roll' ? h(D.Roll, { value: time }) : h(DitherDigits, { text: time, fast: s.seconds, face: face, mode: s.clockStyle });
     return h('div', { className: 'hero clock', 'data-hug': '', style: style },
@@ -1471,18 +1476,35 @@
   }
 
   // date, time and weather, in the corner or under the center piece
+  function wxMark(word) {
+    var w = (word || '').toLowerCase(), P;
+    if (/thunder/.test(w)) P = '0111011111001100110001000';
+    else if (/snow/.test(w)) P = '1010100100111110010010101';
+    else if (/rain|drizzle|shower/.test(w)) P = '0111011111000001010101010';
+    else if (/fog|mist/.test(w)) P = '0000011111000001111100000';
+    else if (/cloud|overcast/.test(w)) P = '0000001110111111111100000';
+    else P = '0010010101011101010100100';
+    return h('span', { className: 'wxm', 'aria-hidden': true }, P.split('').map(function (c, i) { return h('i', { key: i, className: c === '1' ? 'f' : '' }); }));
+  }
   function Info(p) {
-    var s = p.s, w = p.weather, parts = [];
-    if (s.showDate) parts.push(h('span', { key: 'd' }, dateText(s, p.now)));
-    if (s.infoTime && s.hero !== 'clock') parts.push(h('span', { key: 't' }, h(D.Roll, { value: clockText(s, p.now) })));
+    var s = p.s, w = p.weather, parts = [], st = s.infoStyle || 'plain';
+    if (s.showDate) parts.push({ k: 'date', key: 'd', v: dateText(s, p.now) });
+    if (s.infoTime && s.hero !== 'clock') parts.push({ k: 'time', key: 't', v: h(D.Roll, { value: clockText(s, p.now) }) });
     if (s.showWeather && s.city) {
-      parts.push(!w ? h('span', { key: 'w' }, s.city.name) : w.error ? h('span', { key: 'w' }, s.city.name + ', weather unavailable')
-        : h('span', { key: 'w' }, h('b', null, h(D.Roll, { value: s.units === 'F' ? Math.round(w.temp * 9 / 5 + 32) : Math.round(w.temp) })), s.units === 'F' ? '\u00b0F ' : '\u00b0C ', w.word, ', ', s.city.name));
+      parts.push({ k: 'weather', key: 'w', v: !w ? s.city.name : w.error ? s.city.name + ', weather unavailable'
+        : [st === 'meters' ? wxMark(w.word) : null, h('b', { key: 'b' }, h(D.Roll, { value: s.units === 'F' ? Math.round(w.temp * 9 / 5 + 32) : Math.round(w.temp) })), s.units === 'F' ? '\u00b0F ' : '\u00b0C ', w.word, ', ', s.city.name] });
     }
     if (!parts.length) return null;
-    var out = []; parts.forEach(function (x, i) { if (i) out.push(h('span', { key: 's' + i, className: 'sep' }, '/')); out.push(x); });
+    var out = [];
+    parts.forEach(function (x, i) {
+      if (st === 'plain' && i) out.push(h('span', { key: 's' + i, className: 'sep' }, '/'));
+      if (st === 'ledger') out.push(h('div', { key: x.key, className: 'it' }, h('span', { className: 'lb' }, x.k), h('span', { className: 'vl' }, x.v)));
+      else if (st === 'cells') out.push(h('span', { key: x.key, className: 'it' }, h('span', { className: 'lb' }, x.k === 'weather' ? 'wx' : x.k), x.v));
+      else if (st === 'prompt') out.push(h('span', { key: x.key, className: 'it' }, h('em', null, (x.k === 'weather' ? 'wx' : x.k) + '='), x.v));
+      else out.push(h('span', { key: x.key, className: 'it' }, x.v));
+    });
     // no box: like the clock and the buttons, the field keeps an even clear space around the text
-    return h('div', { className: 'meta faced at-' + p.place, style: faceStyle(s.infoFace), 'data-hug': '' }, out);
+    return h('div', { className: 'meta faced at-' + p.place + ' is-' + st, style: faceStyle(s.infoFace), 'data-hug': '' }, out);
   }
 
   // Unloads through the dither, then leaves the page so the field can fill the space.
@@ -1597,7 +1619,7 @@
   }
   function Widgets(p) {
     var s = p.s;
-    return h('aside', { className: 'widgets faced side-' + (s.align === 'right' ? 'left' : 'right'), style: faceStyle(s.infoFace), 'aria-label': 'Widgets' },
+    return h('aside', { className: 'widgets faced side-' + (s.align === 'right' ? 'left' : 'right'), style: Object.assign(faceStyle(s.infoFace), s.widgetWeight ? { '--wbw': s.widgetWeight } : {}), 'aria-label': 'Widgets' },
       s.timer ? h(Timer, { s: s, set: p.set, now: p.now, done: p.done }) : null,
       s.notes ? h(Notes, { text: s.noteText, save: function (v) { p.set({ noteText: v }); } }) : null,
       s.recent ? h(Recent, null) : null);
@@ -1617,6 +1639,7 @@
     var now = useNow(), weather = useWeather(s.showWeather ? s.city : null);
     var liveField = s.rotate === 'By time' ? timeField(s, now) : s.field;
     var battery = useOnBattery(s.battery === 'still');
+    useEffect(function () { if (s.widgetWeight) document.documentElement.style.setProperty('--wbw', s.widgetWeight); else document.documentElement.style.removeProperty('--wbw'); }, [s.widgetWeight]);
     var k = 1 / (s.motion || 1);
     var greeting = useMemo(function () { return sayGreeting(heldGreeting(!!(s.userName || '').trim()), s.userName); }, [!!(s.userName || '').trim(), s.userName]);
     var un = useState(null), undo = un[0], setUndo = un[1];
@@ -1795,6 +1818,8 @@
     if (['long', 'short', 'num', 'iso'].indexOf(s.dateFmt) < 0) s.dateFmt = 'long';
     if (['C', 'F'].indexOf(s.units) < 0) s.units = 'C';
     if (['move', 'still'].indexOf(s.battery) < 0) s.battery = 'move';
+    if (['plain', 'brackets', 'cells', 'ledger', 'prompt', 'meters', 'tab'].indexOf(s.infoStyle) < 0) s.infoStyle = 'plain';
+    ['clockWeight', 'greetWeight', 'logoWeight', 'widgetWeight'].forEach(function (k) { if (typeof s[k] !== 'number') s[k] = 0; });
     if ([15, 25, 50].indexOf(s.timerMin) < 0) s.timerMin = 25;
     if (['Never', 'Each tab', 'Hourly', 'Daily', 'By time'].indexOf(s.rotate) < 0) s.rotate = 'Never';
     var known = FIELDS.map(function (f) { return f.value; });

@@ -2,6 +2,10 @@
 
 A new tab page for Chrome, Helium and other Chromium browsers, built from the Dithergrain design system.
 
+## 2.6.0
+- Info line styles: Plain, Brackets, Cells, Ledger, Prompt, Meters (pixel weather mark), Tab. Settings > Info > Style.
+- Weight sliders (Auto or 50 to 900): clock, greeting, logo word, widget big type.
+
 ## 2.5.0
 - Results panel, ! site list and Shift+Enter cycle strip come in the seven search styles. Each follows the box style by default (Match) or can be set on its own in Settings > Search.
 - Bang chip is square, no pill.
