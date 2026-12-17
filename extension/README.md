@@ -2,6 +2,10 @@
 
 A new tab page for Chrome, Helium and other Chromium browsers, built from the Dithergrain design system.
 
+## 2.4.0
+- Search styles redone: Brackets (refined), Cells, Ruler, Prompt, Crop marks, Tab, Bare. Outline, Filled, Line and Pill removed (old picks fall back to Brackets).
+- Search placeholder follows the chosen search font.
+
 ## Install (unpacked)
 1. Unzip this folder.
 2. Open chrome://extensions and turn on Developer mode.

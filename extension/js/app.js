@@ -420,18 +420,28 @@
       var x = Math.min(r.right, r.left + g.measureText(e.target.value.slice(0, e.target.selectionStart || 0)).width);
       if (p.ripple) window.Grain && Grain.pulse(x, r.top + r.height / 2, 0.3);
     }
-    var look = (p.look || 'Outline').toLowerCase(), br = look === 'brackets';
+    var look = (p.look || 'Brackets').toLowerCase().replace(/\s+/g, '-'), br = look === 'brackets';
+    var eng1 = String(p.engine || 'Search'), tag = eng1.charAt(0).toUpperCase();
+    var kbdTxt = q ? '\u21b5' : '!';
     return h('form', { className: 'search s-' + look + ' z-' + (p.size || 'M'), role: 'search', onSubmit: submit, 'data-object': '' },
       h('label', { className: 'sbox' },
         br ? h('i', { className: 'br', 'aria-hidden': true }, '[') : null,
-        h('span', { className: 'sicon', 'aria-hidden': true }, '\u2315'),
+        look === 'crop-marks' ? h('span', { className: 'cm', 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i')) : null,
+        look === 'tab' ? h('span', { className: 'tlbl', 'aria-hidden': true }, 'search \u00b7 ' + eng1.toLowerCase()) : null,
+        look === 'ruler' ? h('span', { className: 'rfill', 'aria-hidden': true, style: { width: Math.min(100, q.length * 1.6) + '%' } }) : null,
+        br || look === 'cells' ? h('span', { className: 'etag', 'aria-hidden': true }, tag) : null,
+        look === 'prompt' ? h('span', { className: 'ptag', 'aria-hidden': true }, eng1.toLowerCase(), h('em', null, ' ~ '), '$') : null,
+        look === 'bare' || look === 'prompt' || look === 'ruler' || br || look === 'cells' ? null : h('span', { className: 'sicon', 'aria-hidden': true }, '\u2315'),
         parsed.bang ? h('span', { className: 'chip' }, h(D.Scramble, { text: parsed.bang.name })) : null,
         h('input', {
           ref: inputRef, value: q, onChange: change, onPaste: function (e) { if (p.pasteGo === false || q.trim()) return; var t = (e.clipboardData && e.clipboardData.getData('text') || '').trim(); if (t && !/\s/.test(t) && looksLikeUrl(t)) { e.preventDefault(); go(/^https?:/.test(t) ? t : 'https://' + t); } }, onKeyDown: key, onKeyUp: keyUp, onBlur: function () { setCyc(-1); }, autoFocus: true, spellCheck: false, autoComplete: 'off',
           'aria-label': 'Search or type an address', placeholder: window.innerWidth < 640 ? 'Search ' + p.engine : 'Search ' + p.engine + ', or type ! for a site',
           role: 'combobox', 'aria-expanded': list.length > 0, 'aria-controls': 'bangs'
         }),
-        h('span', { className: 'kbd', 'aria-hidden': true }, q ? 'Enter' : '/'),
+        look === 'bare' ? null : look === 'ruler' ? h('span', { className: 'rn', 'aria-hidden': true }, q ? q.length + ' ch' : tag) :
+          look === 'prompt' ? h('span', { className: 'rn', 'aria-hidden': true }, q ? '\u21b5 search' : '! site') :
+          h('span', { className: 'kbd', 'aria-hidden': true }, kbdTxt),
+        look === 'cells' ? h('span', { className: 'go', 'aria-hidden': true }, '\u2192') : null,
         br ? h('i', { className: 'br', 'aria-hidden': true }, ']') : null
       ),
       cyc >= 0 ? h('div', { className: 'cyc', role: 'status', 'aria-live': 'polite' }, ring.map(function (b, i) {
@@ -865,7 +875,7 @@
   function opts(list) { return list.map(function (x) { return Array.isArray(x) ? { v: x[0], label: x[1] } : { v: x, label: x }; }); }
 
   // ---- settings data --------------------------------------------------------
-  var SEARCH_STYLES = ['Brackets', 'Outline', 'Filled', 'Line', 'Pill', 'Bare'];
+  var SEARCH_STYLES = ['Brackets', 'Cells', 'Ruler', 'Prompt', 'Crop marks', 'Tab', 'Bare'];
   var INTROS = ['Field', 'Quick', 'None'];
   var INTRO_TEXT = {
     Field: 'Each background builds itself first: stars ignite, the rain starts, the fire catches, the planets are set on their orbits. Then the page arrives.',
