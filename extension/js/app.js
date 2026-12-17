@@ -33,7 +33,7 @@
   var FIELDS = [
     { value: 'drift', title: 'Drift', text: 'Grain that moves like slow weather.' },
     { value: 'night', title: 'Night', text: 'Stars that flicker, and shooting stars. Press the sky to send one.' },
-    { value: 'rain', title: 'Rain', text: 'Columns of characters falling.' },
+    { value: 'rain', title: 'Matrix rain', text: 'Green code falling in columns.' },
     { value: 'tide', title: 'Tide', text: 'A sea line that rises and breaks.' },
     { value: 'contour', title: 'Contour', text: 'Height lines that shift like a map of moving ground.' },
     { value: 'snow', title: 'Snow', text: 'Slow flakes, settling at the bottom.' },
@@ -52,9 +52,9 @@
     align: 'left', valign: 'middle', gap: 'Tight', showDate: true, showSearch: true, hints: true, showName: true,
     infoPlace: 'corner', space: 'Normal', infoTime: true, showWeather: true, infoFace: 'mono', greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
     btnFocus: true, btnTheme: true, btnSettings: true, ripples: false, changeAnim: true,
-    color: 'mono', amount: {}, dateFmt: 'long', units: 'C', dayField: 'drift', nightField: 'night', dayAt: '07:00', nightAt: '19:00', battery: 'move',
+    color: 'mono', amount: {}, pane: 'glass', press: false, frost: 60, tint: 50, glassGrain: 25, dateFmt: 'long', units: 'C', dayField: 'drift', nightField: 'night', dayAt: '07:00', nightAt: '19:00', battery: 'move',
     notes: false, noteText: '', timer: false, timerMin: 25, timerEnd: 0, timerLeft: 0, recent: false,
-    searchStyle: 'Brackets', advanced: false, logoFace: 'pixel', logoWord: true, userName: '', greetLines: 'two', searchSize: 'M', tile: 'S', linksPlace: 'top',
+    searchStyle: 'Brackets', advanced: false, logoFace: 'pixel', logoWord: true, userName: '', greetLines: 'two', searchSize: 'M', tile: 'S', linksPlace: 'top', linksAlign: 'auto', infoSide: 'right',
     links: [
       { name: 'Mail', url: 'https://mail.google.com' },
       { name: 'Calendar', url: 'https://calendar.google.com' },
@@ -124,6 +124,7 @@
           && /^\d{1,4} \/ \d{1,4}$/.test(v.ratio) ? { src: v.src, ratio: v.ratio } : null;
       } else if (typeof v === typeof d && (typeof v !== 'number' || isFinite(v))) s[k] = typeof v === 'string' ? v.slice(0, 200) : v;
     });
+    s.theme = 'dark'; s.bloom = false; // 1.2: dark only, no glow
     return s;
   }
   function go(url) {
@@ -143,20 +144,20 @@
   var GREET = {
     night: ['Still up{n}?', 'The grain keeps you company.', 'Quiet hours{n}.', 'Nobody else is awake. Probably.', 'Night shift{n}.',
       'The world is on mute.', 'Just you and the stars{n}.', 'Late thoughts, early ideas.', 'Sleep is also a feature{n}.', 'The night is long. Tabs are short.',
-      'Owl mode{n}.', 'Everything is quieter now.', 'Low light, clear head.', 'Burning the midnight oil{n}?'],
+      'Owl mode{n}.', 'Everything is quieter now.', 'Low light, clear head.', 'Burning the midnight oil{n}?', 'The stars are on overtime.', 'Midnight club{n}.', 'Dark outside, bright idea inside?', 'The clock says sleep. You say tab.', 'Witching hour{n}.', 'Even the fish are asleep.', 'Moonlight mode{n}.', 'Nothing but static and you.', 'Small hours, big thoughts.', 'The city sleeps. You scroll.', 'One more thing, then bed{n}?', 'Night owl spotted{n}.'],
     early: ['Early start{n}.', 'Before the noise.', 'First light, first tab.', 'Up before the field is.', 'Rise and grind{n}. Gently.',
-      'The day is still blank.', 'Early bird{n}.', 'Quiet before the rush.', 'Sunrise mode.', 'A head start{n}.', 'Morning is loading.'],
+      'The day is still blank.', 'Early bird{n}.', 'Quiet before the rush.', 'Sunrise mode.', 'A head start{n}.', 'Morning is loading.', 'Dawn patrol{n}.', 'The kettle is the only sound.', 'Up with the birds{n}.', 'Grey sky, clear plan.', 'You beat the sun{n}.', 'Morning, before morning.', 'The inbox is still asleep.', 'A slow start is still a start.'],
     morning: ['Good morning{n}.', 'Morning{n}. One thing at a time.', 'Fresh field.', 'Coffee, then tabs.', 'Morning{n}. What is first?',
       'A clean slate.', 'Hello again{n}.', 'Start small{n}.', 'The day is yours.', 'Make it a good one{n}.', 'Fresh start, fresh tab.',
-      'Big things, small steps.', 'Rise and shine{n}.', 'Plenty of day left.'],
+      'Big things, small steps.', 'Rise and shine{n}.', 'Plenty of day left.', 'Morning{n}. Pick one thing.', 'New day, new grain.', 'Good to see you{n}.', 'Sun is up. So are you.', 'Today has potential.', 'Morning{n}. Breathe first.', 'Small wins add up.', 'Let us begin{n}.', 'The page is blank. Good.'],
     afternoon: ['Good afternoon{n}.', 'Halfway there.', 'Afternoon{n}. Keep it simple.', 'Steady.', 'Second wind{n}.',
       'Post-lunch focus.', 'Still going{n}.', 'The long middle of the day.', 'Keep the momentum.', 'One more push{n}.',
-      'Water, then work.', 'Afternoon light.', 'Halfway through{n}.'],
+      'Water, then work.', 'Afternoon light.', 'Halfway through{n}.', 'Afternoon{n}. Still on it?', 'The sun is high. Focus is too.', 'Snack break approved.', 'Keep calm and close tabs.', 'Halfway home{n}.', 'The afternoon slump is optional.', 'Stretch, then continue{n}.', 'Deep work hours.', 'Still plenty of daylight.'],
     evening: ['Good evening{n}.', 'Winding down.', 'Evening{n}. Close a few tabs.', 'Nearly done.', 'Golden hour{n}.',
       'Time to slow down.', 'The day is almost wrapped.', 'Evening mode.', 'Done is better than perfect{n}.', 'Dim the lights.',
-      'Good work today{n}.', 'The field is settling.'],
+      'Good work today{n}.', 'The field is settling.', 'Evening{n}. Easy now.', 'The sky is changing colour.', 'Lights down, shoulders down.', 'Evening{n}. You did enough.', 'Time for the slow tabs.', 'The day exhales.', 'Sunset shift{n}.', 'Put the hard stuff away.', 'A quiet evening ahead.'],
     late: ['Late again{n}.', 'One more tab, then sleep.', 'The day is done. Mostly.', 'Wrap it up{n}.', 'Tomorrow can wait.',
-      'Bedtime soon{n}?', 'Last call.', 'Let the day go.', 'Night is setting in{n}.', 'Save it for tomorrow.'],
+      'Bedtime soon{n}?', 'Last call.', 'Let the day go.', 'Night is setting in{n}.', 'Save it for tomorrow.', 'Late hours{n}.', 'The day has left the building.', 'Tomorrow-you will thank you for sleeping.', 'Almost midnight{n}.', 'Final tab of the night?', 'Lights out soon.', 'Late, but still here{n}.', 'The night shift begins.', 'Rest is productive too{n}.'],
     monday: ['Monday. Again.', 'New week, same grain.', 'Monday{n}. Fresh week.', 'A new week begins.'],
     tuesday: ['Tuesday{n}. Find the rhythm.', 'Tuesday. Getting going.'],
     wednesday: ['Midweek{n}.', 'Wednesday. Over the hill soon.'],
@@ -188,17 +189,20 @@
     if (named && Math.random() < 0.6) { var withName = pool.filter(function (l) { return l.indexOf('{n}') >= 0; }); if (withName.length) pool = withName; }
     return pool[Math.floor(Math.random() * pool.length)];
   }
-  // kept for an hour, so a run of new tabs doesn't reroll it, but never past a change of
-  // day or of time of day ("Good morning" is not kept into the afternoon)
   function greetSlot(d) { var hr = d.getHours(); return d.toDateString() + (hr < 5 ? 0 : hr < 8 ? 1 : hr < 12 ? 2 : hr < 18 ? 3 : hr < 22 ? 4 : 5); }
+  // a new line on every new tab, from the pool for the moment; a line is not shown again
+  // until every other line in reach has had its turn
   function heldGreeting(named) {
+    var d = new Date(), text = greetingFor(d, named);
     try {
-      var o = JSON.parse(localStorage.getItem('dt-greet') || 'null'), d = new Date();
-      if (o && typeof o.text === 'string' && o.until > Date.now() && !!o.named === !!named && o.slot === greetSlot(d)) return o.text;
-      var text = greetingFor(d, named);
-      localStorage.setItem('dt-greet', JSON.stringify({ text: text, until: Date.now() + 3600000, named: !!named, slot: greetSlot(d) }));
-      return text;
-    } catch (e) { return greetingFor(new Date(), named); }
+      var seen = JSON.parse(localStorage.getItem('dt-greet-seen') || '[]');
+      if (!Array.isArray(seen)) seen = [];
+      for (var tries = 0; tries < 40 && seen.indexOf(text) >= 0; tries++) text = greetingFor(d, named);
+      if (seen.indexOf(text) >= 0) seen = [seen[seen.length - 1]]; // all used: start over, but not with the last one
+      seen.push(text); if (seen.length > 120) seen = seen.slice(-120);
+      localStorage.setItem('dt-greet-seen', JSON.stringify(seen));
+    } catch (e) {}
+    return text;
   }
   function sayGreeting(t, name) { name = (name || '').trim(); return t.replace('{n}', name ? ', ' + name : ''); }
 
@@ -864,7 +868,14 @@
             row('Speed', null, meter('speed', 0, 10, 1)),
             adv ? row('Cell size', 'Smaller cells, finer grain', meter('cell', 8, 22, 1, function (v) { return v + 'px'; })) : null,
             row('Light under the pointer', null, tog('pointer', 'Light under the pointer')),
+            row('Click effects', 'Click the background for a comet, a shooting star and more', tog('press', 'Click effects')),
             adv ? row('Ripples', 'On click and typing', tog('ripples', 'Ripples')) : null
+          ]),
+          group('Glass', [
+            row('Behind text', s.pane === 'glass' ? 'A frosted pane under every word and button' : 'Plain ground under every word and button', opt('pane', [['glass', 'Frosted glass'], ['plain', 'Plain']])),
+            s.pane === 'glass' ? row('Frost', 'More frost, easier reading', meter('frost', 0, 100, 5, function (v) { return v + '%'; })) : null,
+            s.pane === 'glass' ? row('Tint', 'How dark the glass is', meter('tint', 0, 100, 5, function (v) { return v + '%'; })) : null,
+            s.pane === 'glass' ? row('Grain', 'Noise on the glass', meter('glassGrain', 0, 100, 5, function (v) { return v + '%'; })) : null
           ]),
           group('Change by itself', [
             row('Change', s.rotate === 'By time' ? 'One background by day, another by night' : s.rotate === 'Never' ? null : 'Takes effect from the next tab', pick('rotate', [['Never', 'Never'], ['Each tab', 'Each tab'], ['Hourly', 'Every hour'], ['Daily', 'Every day'], ['By time', 'By time of day']], 'Change')),
@@ -878,7 +889,6 @@
       Layout: function () {
         return [
           group('', [
-            row('Theme', null, opt('theme', [['dark', 'Dark'], ['light', 'Light']])),
             row('Position', 'Where the center piece, search and shortcuts sit', opt('align', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']])),
             adv ? row('Height', null, opt('valign', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']])) : null,
             adv ? row('Spacing', 'Between the clock, search and shortcuts', opt('gap', ['Tight', 'Normal', 'Roomy'])) : null,
@@ -899,10 +909,10 @@
           ]) : null,
           s.hero === 'greeting' ? group('Greeting', [
             row('Your name', 'Some lines greet you by it', h('input', { className: 'tin', value: s.userName, maxLength: 24, placeholder: 'Name', 'aria-label': 'Your name', onChange: function (e) { set({ userName: e.target.value }); } })),
-            row('Lines', s.greetLines === 'one' ? 'One line, as wide as the page allows' : 'Wraps onto two lines', opt('greetLines', [['one', 'One'], ['two', 'Two']])),
+            row('Lines', s.greetLines === 'one' ? 'Stays on one line, and gets smaller only if it would run off the page' : 'Wraps onto as many lines as it needs', opt('greetLines', [['one', 'Fit one line'], ['two', 'Wrap']])),
             row('Font', null, face('greetFace')),
             row('Time under it', null, tog('greetClock', 'Time under it')),
-            row('Size', 'A line for the time of day, kept for an hour', meter('heroSize', 40, 160, 5, function (v) { return v + '%'; }, 'Size'))
+            row('Size', null, meter('heroSize', 40, 160, 5, function (v) { return v + '%'; }, 'Size'))
           ]) : null,
           s.hero === 'logo' ? group('Logo', [
             row('Logo', s.logoKind === 'word' ? 'Your word, in your chosen font' : 'Drawn by the background, in its characters', pick('logoKind', LOGOS, 'Logo')),
@@ -928,14 +938,14 @@
               h('input', { className: 'tin', value: city, placeholder: 'City', 'aria-label': 'City', onChange: function (e) { setCity(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') findCity(); } }),
               btn(busy ? 'Finding' : 'Set', findCity))) : null,
             s.showWeather ? row('Units', null, opt('units', [['C', '\u00b0C'], ['F', '\u00b0F']])) : null,
-            row('Place', null, opt('infoPlace', [['corner', 'Corner'], ['center', 'Center']])),
+            row('Place', null, opt('infoPlace', [['corner', 'Top corner'], ['center', 'Center']])),
+            s.infoPlace === 'corner' ? row('Corner', null, opt('infoSide', [['left', 'Left'], ['right', 'Right']])) : null,
             row('Font', null, face('infoFace'))
           ]),
           group('Corners', [
             row('Name, bottom left', null, tog('showName', 'Name')),
             row('Key legend', null, tog('hints', 'Key legend')),
             row('Focus button', null, tog('btnFocus', 'Focus button')),
-            row('Theme button', null, tog('btnTheme', 'Theme button')),
             row('Settings button', 'Hidden: point at the corner, or press ,', tog('btnSettings', 'Settings button'))
           ])
         ];
@@ -957,6 +967,7 @@
           group('', [
             row('Show shortcuts', 'Right-click one to rename, move or remove it', tog('shortcuts', 'Show shortcuts')),
             row('Place', s.linksPlace === 'top' ? 'A bookmarks row; More holds the rest' : 'Tiles under the search', opt('linksPlace', [['top', 'Top'], ['center', 'Center']])),
+            s.linksPlace === 'top' ? row('Align', s.linksAlign === 'auto' ? (s.infoPlace === 'corner' ? 'Across from the date' : 'Centered on the page') : null, opt('linksAlign', [['auto', 'Auto'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']])) : null,
             row('Size', null, opt('tile', ['S', 'M', 'L'])),
             row('Font', null, face('tileFace')),
             row('Add your own', null, btn('Add', function () { p.onClose(); p.onAdd(); }))
@@ -988,8 +999,6 @@
             row('Frame rate', s.effects === 'Full' ? 'As fast as your display refreshes' : s.effects === 'Light' ? '30 fps, for slower machines' : 'The background stands still', opt('effects', [['Full', 'Display'], ['Light', '30 fps'], ['Still', 'Still']])),
             row('On battery', s.battery === 'still' ? 'The background holds still until you plug in' : 'Keeps moving on battery', opt('battery', [['move', 'Keep moving'], ['still', 'Hold still']])),
             row('Dither between changes', 'Old dithers out, new dithers in', tog('changeAnim', 'Dither between changes')),
-            s.theme === 'dark' ? row('Glow', 'Every character glows like a CRT terminal', tog('bloom', 'Glow')) : row('Glow', 'Dark theme only', h('span', { className: 'off' }, 'Off')),
-            s.bloom && s.theme === 'dark' ? row('Glow amount', null, meter('bloomAmount', 10, 100, 5, function (v) { return v + '%'; }, 'Glow amount')) : null,
             row('Quiet when idle', 'After 8 s, only the center and search stay', tog('idle', 'Quiet when idle'))
           ])
         ];
@@ -1011,7 +1020,7 @@
     }, [p.open]);
     useEffect(function () { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [cur]);
     var names = Object.keys(tabs);
-    return h(Gone, { show: p.open, cls: 'panelg' },
+    return h(Gone, { k: 0.3, show: p.open, cls: 'panelg' },
       h('div', { className: 'panel', role: 'dialog', 'aria-label': 'Settings', 'data-object': '' },
         h('nav', { className: 'rail', role: 'tablist', 'aria-orientation': 'vertical' },
           h('h3', null, 'Settings'),
@@ -1022,7 +1031,7 @@
             }, k);
           }),
           h('div', { className: 'rail-end' },
-            h('label', { className: 'more' }, h(Tog, { on: adv, label: 'More options', onChange: function (v) { set({ advanced: v }); } }), h('span', null, 'More options')))),
+            h('div', { className: 'more' }, h(Opt, { label: 'Detail', value: adv ? 'adv' : 'simple', options: [{ v: 'simple', label: 'Simple' }, { v: 'adv', label: 'Advanced' }], onChange: function (v) { set({ advanced: v === 'adv' }); } })))),
         h('div', { className: 'pmain' },
           h('div', { className: 'phead' }, h('h2', null, cur), h('button', { type: 'button', className: 'px', 'aria-label': 'Close settings', onClick: p.onClose }, h('svg', { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': true }, h('path', { d: 'M2.5 2.5l7 7M9.5 2.5l-7 7', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' })))),
           h('div', { className: 'pbody', ref: bodyRef }, h('div', { className: 'set' }, tabs[cur]())))));
@@ -1166,7 +1175,7 @@
     if (s.hero === 'greeting') {
       var f0 = FACES[s.greetFace] || FACES.sans;
       return h('div', { className: 'hero greet' },
-        h('p', { className: 'gline' + (s.greetLines === 'one' ? ' one' : ''), 'data-hug': '', style: { fontSize: s.greetLines === 'one' ? fitLine(p.greeting, f0, vp[0] - 64, base * 0.3) : base * 0.3, fontFamily: f0.font, fontWeight: f0.weight, letterSpacing: f0.ls + 'em' } }, h(D.Scramble, { text: p.greeting })),
+        h('p', { className: 'gline' + (s.greetLines === 'one' ? ' one' : ''), 'data-hug': '', style: { fontSize: s.greetLines === 'one' ? Math.min(base * 0.3, fitLine(p.greeting, f0, vp[0] - 64, base * 0.3)) : base * 0.3, fontFamily: f0.font, fontWeight: f0.weight, letterSpacing: f0.ls + 'em' } }, h(D.Scramble, { text: p.greeting })),
         s.greetClock ? h('p', { className: 'gtime', 'data-hug': '' }, h(D.Roll, { value: clockText(s, now) + (h24 ? '' : hr < 12 ? ' am' : ' pm') })) : null);
     }
     var time = clockText(s, now), size = base * (s.seconds ? 0.72 : 1), face = FACES[s.clock] || FACES.sans;
@@ -1241,14 +1250,13 @@
     return h('svg', { viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': true }, parts);
   }
   function Pill(p) {
-    var s = p.s, any = s.btnFocus || s.btnTheme || s.btnSettings;
+    var s = p.s, any = s.btnFocus || s.btnSettings;
     var b = function (show, label, icon, on, act) {
       return show || !any ? h('button', { key: label, type: 'button', className: 'pb' + (act ? ' on' : ''), onClick: on, 'aria-label': label, title: label }, h(Ico, { name: icon })) : null;
     };
     return h('div', { className: 'corner' + (any ? '' : ' hidden') },
       h('div', { className: 'pill', 'data-object': '' },
         b(s.btnFocus, s.focus ? 'Show all' : 'Focus', 'focus', p.onFocus, s.focus),
-        b(s.btnTheme, s.theme === 'dark' ? 'Light' : 'Dark', 'theme', p.onTheme),
         b(s.btnSettings, 'Settings', 'set', p.onSettings, p.open)));
   }
 
@@ -1382,7 +1390,7 @@
       de.toggleAttribute('data-bloom', glow);
       de.style.setProperty('--bloom', s.bloom ? s.bloomAmount / 100 : 0);
       Grain.set(grainOpts(s, liveField, battery));
-    }, [s.theme, liveField, s.cell, s.speed, s.density, amountOf(s, liveField), s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples, s.space, s.color, battery]);
+    }, [s.theme, liveField, s.cell, s.speed, s.density, amountOf(s, liveField), s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples, s.space, s.color, s.pane, s.press, s.frost, s.tint, s.glassGrain, s.align, battery]);
 
     // type anywhere to search; / to focus; , for settings; Ctrl or Cmd K for commands
     useEffect(function () {
@@ -1402,7 +1410,6 @@
       return [
         { label: 'Open settings' },
         { label: s.focus ? 'Leave focus mode' : 'Focus mode' },
-        { label: s.theme === 'dark' ? 'Light theme' : 'Dark theme' },
         { label: 'Add a shortcut' },
         { label: edit ? 'Stop editing shortcuts' : 'Edit shortcuts' },
         { label: 'Play intro' }
@@ -1423,6 +1430,9 @@
 
     var anim = s.changeAnim !== false;
     var topLinks = !s.focus && s.shortcuts && s.linksPlace === 'top';
+    var infoTop = !s.focus && s.infoPlace === 'corner', infoSide = s.infoSide === 'left' ? 'left' : 'right';
+    var barAlign = s.linksAlign === 'left' || s.linksAlign === 'center' || s.linksAlign === 'right' ? s.linksAlign : infoTop ? (infoSide === 'left' ? 'right' : 'left') : 'center';
+    if (infoTop && barAlign === infoSide) barAlign = 'center'; // never on top of the date
     function removeLink(i) { var before = s.links, gone = s.links[i]; set({ links: s.links.filter(function (_, j) { return j !== i; }) }); offerUndo('Removed ' + gone.name, function () { set({ links: before }); }); }
     function moveLink(a, b) { var l = s.links.slice(), x = l.splice(a, 1)[0]; l.splice(b, 0, x); set({ links: l }); }
     function renameLink(i, n) { var l = s.links.slice(); l[i] = Object.assign({}, l[i], { name: n }); set({ links: l }); toast('Renamed to ' + n); }
@@ -1430,7 +1440,7 @@
     function openMenu(row) { return function (i, e) { if (edit) return; e.preventDefault(); setCtx({ i: i, x: e.clientX, y: e.clientY, row: row }); }; }
     var info = h(Info, { s: s, now: now, weather: weather, place: s.infoPlace });
     var page = h('div', { className: 'page g-' + (s.gap || 'Tight').toLowerCase() },
-      h('header', { className: 'top' + (topLinks ? ' has-bar' : '') },
+      h('header', { className: 'top' + (topLinks ? ' has-bar' : '') + ' info-' + infoSide + ' bar-' + barAlign + (infoTop ? ' has-info' : '') },
         h(Gone, { k: k, show: stage >= 3 && topLinks, cls: 'barg' }, h(Quiet, { hide: idle && !edit },
           h(TopBar, {
             links: s.links, tile: s.tile, edit: edit, setEdit: setEdit, onAdd: function () { setAdd(true); }, toast: toast, onMenu: openMenu(true), face: faceStyle(s.tileFace),
@@ -1521,7 +1531,7 @@
   }
   function grainOpts(s, field, still) {
     var glow = !!s.bloom && s.theme === 'dark';
-    return { style: field, cell: s.cell, speed: s.speed, density: amountOf(s, field) / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: still ? 0 : CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12, color: s.color === 'color' };
+    return { style: field, cell: s.cell, speed: s.speed, density: amountOf(s, field) / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: still ? 0 : CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12, color: s.color === 'color', glass: s.pane === 'glass', frost: s.frost / 100, tint: (s.tint == null ? 50 : s.tint) / 100, noise: s.glassGrain / 100, align: s.align, press: !!s.press };
   }
 
   // ---- start --------------------------------------------------------------
