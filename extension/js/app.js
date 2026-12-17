@@ -56,7 +56,7 @@
     hero: 'clock', clockStyle: 'dither', seconds: false, heroSize: 100,
     logoKind: 'grain', logoText: 'Dithergrain', logoImage: null, logoGrain: 'coarse',
     align: 'left', valign: 'middle', gap: 'Tight', showDate: true, showSearch: true, hints: true, showName: true,
-    infoPlace: 'corner', space: 'Normal', infoTime: true, showWeather: true, infoFace: 'mono', infoStyle: 'plain', searchPlace: 'with', searchAlign: 'center', clockWeight: 0, greetWeight: 0, logoWeight: 0, widgetWeight: 0, greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
+    infoPlace: 'corner', space: 'Normal', infoTime: true, showWeather: true, infoFace: 'mono', infoStyle: 'plain', ballStyle: 'bayer', searchPlace: 'with', searchAlign: 'center', clockWeight: 0, greetWeight: 0, logoWeight: 0, widgetWeight: 0, greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
     btnFocus: true, btnTheme: true, btnSettings: true, ripples: false, changeAnim: true,
     color: 'color', colors: {}, amount: {}, pane: 'glass', press: false, frost: 60, tint: 30, glassGrain: 20, dateFmt: 'long', units: 'C', dayField: 'drift', nightField: 'night', dayAt: '07:00', nightAt: '19:00', battery: 'move',
     notes: false, noteText: '', timer: false, timerMin: 25, timerEnd: 0, timerLeft: 0, recent: false,
@@ -1022,6 +1022,7 @@
             })),
             h('p', { className: 'hint' }, (FIELDS.find(function (f) { return f.value === s.field; }) || FIELDS[0]).text)),
           group('Look', [
+            s.field === 'ball' ? row('Ball', null, opt('ballStyle', [['bayer', 'Bayer'], ['globe', 'ASCII globe']])) : null,
             s.field === 'drift' && colorOf(s, s.field) === 'color' ? row('Scheme', null, h(Opt, { label: 'Scheme', options: opts([['dusk', 'Dusk'], ['ember', 'Ember'], ['sea', 'Sea'], ['moss', 'Moss'], ['rose', 'Rose'], ['aurora', 'Aurora']]), value: s.driftScheme || 'dusk', onChange: function (v) { set({ driftScheme: v }); } })) : null,
             MONO_ONLY[s.field] ? row('Color', 'Mono only') : row('Color', null, h(Opt, { label: 'Color', options: opts([['mono', 'Monochrome'], ['color', 'Color']]), value: colorOf(s, s.field), onChange: function (v) { var c = Object.assign({}, s.colors); c[s.field] = v; set({ colors: c }); } })),
             row('Amount', AMOUNT[s.field], rmeter(h(Meter, { label: 'Amount', value: amount, min: 0, max: 100, step: 5, format: function (v) { return v + '%'; }, onChange: function (v) { var a = Object.assign({}, s.amount); a[s.field] = v; set({ amount: a }); } }), s.amount && s.amount[s.field] != null, function () { var a = Object.assign({}, s.amount); delete a[s.field]; set({ amount: a }); })),
@@ -1438,6 +1439,44 @@
       h('div', { className: 'tl now' }, h('span', { className: 'tp' }, '$ '), h('i', { className: 'cur' })));
   }
 
+  // 2.8: the Dithergrain logo. A Bayer-dithered ball beside a Bayer-dithered serif wordmark; the word sweeps in
+  // from the left and the light circles the ball. Drawn on its own canvas in ink cells.
+  function DGLockup(p) {
+    var ref = useRef(null);
+    useEffect(function () {
+      var c = ref.current; if (!c) return;
+      var B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], raf = 0, t0 = performance.now(), mask = null, mw = 0, mh = 0;
+      var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function ink() { return getComputedStyle(c).color || '#ededed'; }
+      function draw(now) {
+        var d = Math.min(2, devicePixelRatio || 1), W = Math.round(c.clientWidth * d), H = Math.round(c.clientHeight * d);
+        if (!W || !H) { raf = requestAnimationFrame(draw); return; }
+        if (c.width !== W || c.height !== H) { c.width = W; c.height = H; mask = null; }
+        var g = c.getContext('2d'), cell = Math.max(2, Math.round(H / 70)), gw = Math.floor(W / cell), gh = Math.floor(H / cell);
+        if (!mask || mw !== gw || mh !== gh) {
+          var o = document.createElement('canvas'); o.width = gw; o.height = gh; var og = o.getContext('2d');
+          og.fillStyle = '#fff'; og.textBaseline = 'middle'; var fs = gh * 0.78; og.font = '400 ' + fs + 'px "Geist Serif", Georgia, serif';
+          var avail = gw - Math.round(gh * 1.15); while (og.measureText('Dithergrain').width > avail && fs > 4) { fs *= 0.95; og.font = '400 ' + fs + 'px "Geist Serif", Georgia, serif'; }
+          og.fillText('Dithergrain', Math.round(gh * 1.15), gh / 2 + gh * 0.04);
+          var dd = og.getImageData(0, 0, gw, gh).data; mask = new Float32Array(gw * gh); for (var k = 0; k < gw * gh; k++) mask[k] = dd[k * 4] / 255; mw = gw; mh = gh;
+        }
+        var t = still ? 4000 : now - t0, sweep = Math.min(gw * 1.2, (t / 1400) * gw * 1.2), la = t * 0.0004;
+        var lx = -0.6 + 0.35 * Math.cos(la), ly = -0.5 + 0.2 * Math.sin(la * 1.3), lz = 0.8, ln = Math.hypot(lx, ly, lz);
+        var R = gh * 0.42, cx = gh * 0.5, cy = gh / 2;
+        g.clearRect(0, 0, W, H); g.fillStyle = ink();
+        for (var y = 0; y < gh; y++) for (var x = 0; x < gw; x++) {
+          var v = 0, dx = (x + 0.5 - cx) / R, dy = (y + 0.5 - cy) / R, r2 = dx * dx + dy * dy;
+          if (r2 <= 1) { var z = Math.sqrt(1 - r2); v = 0.04 + 0.96 * Math.max(0, (dx * lx + dy * ly + z * lz) / ln); }
+          else { var m = mask[y * gw + x]; if (m) v = m * Math.max(0.3, 1 - Math.max(0, x - sweep) / 30); }
+          if (v * 16 > B[(y & 3) * 4 + (x & 3)] + 0.5) g.fillRect(x * cell, y * cell, cell, cell);
+        }
+        if (!still) raf = requestAnimationFrame(draw);
+      }
+      raf = requestAnimationFrame(draw);
+      return function () { cancelAnimationFrame(raf); };
+    }, []);
+    return h('canvas', { ref: ref, className: 'dglock', role: 'img', 'aria-label': 'Dithergrain', style: { width: p.w, height: p.h } });
+  }
   function Hero(p) {
     var s = p.s, vp = useViewport(), now = p.now;
     // Sized against a 1440 by 900 window. A smaller window shrinks it gently (by the square root of the
@@ -1452,6 +1491,7 @@
         var word = (s.logoText || '').trim() || 'Dithergrain', f1 = FACES[s.logoFace] || FACES.pixel; if (s.logoWeight) f1 = Object.assign({}, f1, { weight: s.logoWeight });
         return h('div', { className: 'hero logo-word', 'data-hug': '', style: { fontSize: base * 0.42, fontFamily: f1.font, fontWeight: f1.weight, letterSpacing: f1.ls + 'em' } }, word);
       }
+      if (s.logoKind === 'grain') { var lw = Math.min(vp[0] - 48, Math.round(base * 2.6)); return h('div', { className: 'hero logo-lock', 'data-hug': '' }, h(DGLockup, { w: lw, h: Math.round(lw / 5.2) })); }
       if (s.logoKind === 'image' && !s.logoImage) return h('div', { className: 'hero', 'data-hug': '' }, h('p', { className: 'muted' }, 'Pick a picture in Settings, Center.'));
       var lockup = (s.logoKind === 'helium' || s.logoKind === 'chrome') && s.logoWord !== false;
       var ratio = lockup ? Grain.marks.ratio[s.logoKind] : 1;
@@ -1700,7 +1740,7 @@
       de.dataset.pane = s.pane === 'glass' ? 'glass' : 'plain';
       de.style.setProperty('--bloom', s.bloom ? s.bloomAmount / 100 : 0);
       Grain.set(grainOpts(s, liveField, battery));
-    }, [s.theme, liveField, s.cell, s.speed, s.density, amountOf(s, liveField), colorOf(s, liveField), s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples, s.space, s.color, s.pane, s.press, s.frost, s.tint, s.glassGrain, s.align, s.driftScheme, battery]);
+    }, [s.theme, liveField, s.cell, s.speed, s.density, amountOf(s, liveField), colorOf(s, liveField), s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples, s.space, s.color, s.pane, s.press, s.frost, s.tint, s.glassGrain, s.align, s.driftScheme, s.ballStyle, battery]);
 
     // type anywhere to search; / to focus; , for settings; Ctrl or Cmd K for commands
     useEffect(function () {
@@ -1826,6 +1866,7 @@
     if (['move', 'still'].indexOf(s.battery) < 0) s.battery = 'move';
     if (['with', 'top', 'center', 'bottom'].indexOf(s.searchPlace) < 0) s.searchPlace = 'with';
     if (['left', 'center', 'right'].indexOf(s.searchAlign) < 0) s.searchAlign = 'center';
+    if (['bayer', 'globe'].indexOf(s.ballStyle) < 0) s.ballStyle = 'bayer';
     if (['plain', 'brackets', 'cells', 'ledger', 'prompt', 'meters', 'tab'].indexOf(s.infoStyle) < 0) s.infoStyle = 'plain';
     ['clockWeight', 'greetWeight', 'logoWeight', 'widgetWeight'].forEach(function (k) { if (typeof s[k] !== 'number') s[k] = 0; });
     if ([15, 25, 50].indexOf(s.timerMin) < 0) s.timerMin = 25;
@@ -1856,7 +1897,7 @@
   }
   function grainOpts(s, field, still) {
     var glow = !!s.bloom && s.theme === 'dark';
-    return { style: field, cell: s.cell, speed: s.speed, density: amountOf(s, field) / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: still ? 0 : CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12, color: colorOf(s, field) === 'color', glass: s.pane === 'glass' && field !== 'bare', frost: s.frost / 100, tint: (s.tint == null ? 50 : s.tint) / 100, noise: s.glassGrain / 100, align: s.align, press: !!s.press, scheme: s.driftScheme || 'dusk' };
+    return { style: field, cell: s.cell, speed: s.speed, density: amountOf(s, field) / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: still ? 0 : CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12, color: colorOf(s, field) === 'color', glass: s.pane === 'glass' && field !== 'bare', frost: s.frost / 100, tint: (s.tint == null ? 50 : s.tint) / 100, noise: s.glassGrain / 100, align: s.align, press: !!s.press, scheme: s.driftScheme || 'dusk', ball: s.ballStyle || 'bayer' };
   }
 
   // ---- start --------------------------------------------------------------

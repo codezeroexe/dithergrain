@@ -2,6 +2,11 @@
 
 A new tab page for Chrome, Helium and other Chromium browsers, built from the Dithergrain design system.
 
+## 2.8.0
+- Dithergrain logo: Bayer-dithered ball beside a Bayer-dithered serif wordmark that sweeps in.
+- Dithergrain ball background: new Ball option, Bayer or ASCII globe.
+- Sheet settings: tabs in an even 3-column grid, smaller Simple/Advanced switch.
+
 ## 2.7.0
 - Settings is a full-height Sheet with tabs along the top; it opens on the left when the center block is right-aligned.
 - Search can sit apart from the clock: Settings > Search > Place (With clock, Top, Center, Bottom) and Align.

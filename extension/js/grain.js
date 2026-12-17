@@ -260,7 +260,7 @@
         }
       }
     }
-    F.opt = { style: 'night', cell: 12, speed: 5, density: 0.5, color: false, pointer: true, motion: 1, cap: 60, ripple: false, clear: 12, glass: true, frost: 0.6, tint: 0.5, noise: 0.25, align: 'left', press: false };
+    F.opt = { style: 'night', cell: 12, speed: 5, density: 0.5, color: false, pointer: true, motion: 1, cap: 60, ripple: false, clear: 12, glass: true, frost: 0.6, tint: 0.5, noise: 0.25, align: 'left', press: false, ball: 'bayer' };
     F.dpr = 1; F.W = 0; F.H = 0; F.cols = 0; F.rows = 0; F.fc = 0; F.fr = 0; F.c = 12; F.U = 1;
     F.t = 0; F.ent = 1; F.plates = []; F.ground = [0, 0, 0];
     var CL = new Float32Array(0), CC = new Uint8Array(0), FL = new Float32Array(0), FCH = new Uint8Array(0), LUMF = new Float32Array(0);
@@ -1523,6 +1523,23 @@
             var fb = 0.28 + 0.4 * Math.min(1, row / 10);
             F.fput(fi2, fj2, fb, fb, fb, row > 3 ? SQ : SQS);
           }
+        }
+        // 2.8: ASCII globe. The ball in coarse character cells: shading picks the glyph, bands spin round it
+        if (F.opt.ball === 'globe') {
+          var RAMPG = ' .:-=+*#%@', cc = F.c, rc = R / cc, gcx = g0.cx / cc, gcy = cy / cc, onG = F.seg(0.05, 0.4);
+          var fr2 = Math.ceil(rc * 2) + 2;
+          for (var jj = Math.floor(gcy - rc - 1); jj <= gcy + rc + 1; jj++) for (var ii = Math.floor(gcx - rc - 1); ii <= gcx + rc + 1; ii++) {
+            var gx = (ii + 0.5 - gcx) / rc, gy = (jj + 0.5 - gcy) / rc, g2 = gx * gx + gy * gy;
+            // clear the fine layer under the globe so only characters show
+            for (var q = 0; q < 4; q++) F.fput(ii * 2 + (q & 1), jj * 2 + (q >> 1), 0, 0, 0, 0);
+            if (g2 > 1) continue;
+            var gz = -Math.sqrt(1 - g2), lm = Math.max(0, gx * L[0] + gy * L[1] + gz * L[2]);
+            var glon = Math.atan2(gx, -gz) + spinA * 2.4, band = Math.sin(glon * 6) * Math.cos(gy * 3) > 0.3 ? 0.15 : 0;
+            var gv = Math.min(0.999, (0.03 + 0.97 * lm + band) * onG), k = Math.floor(gv * 10);
+            if (k <= 0) { F.put(ii, jj, 0, 0, 0, 0); continue; }
+            var br = 0.45 + 0.55 * gv; F.put(ii, jj, br, br, br, G[RAMPG[k]]);
+          }
+          return;
         }
         // the ball
         var rr = R / fcell, cfx = g0.cx / fcell, cfy = cy / fcell, ballOn = F.seg(0.05, 0.4);
