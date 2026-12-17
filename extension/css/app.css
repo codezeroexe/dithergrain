@@ -457,3 +457,75 @@ canvas.grain { position: fixed; inset: 0; z-index: 0; display: block; }
 .top.bar-center.info-right.has-info.has-bar > .gone:last-child { right: 0; }
 .top.bar-center.info-left.has-info.has-bar > .gone:last-child { left: 0; }
 .top.bar-center.has-info.has-bar .tb-wrap { padding: 0 min(280px, 22vw); }
+
+/* ==== 1.5: one glass system ====================================================
+   With glass on, nothing on the page paints its own ground: the field's frosted panes sit
+   behind every word and button, and floating surfaces (menus, suggestions, the settings sheet)
+   are glass too. One radius for panes (14px), one for controls (8px), hairline edges. */
+:root { --glass: rgba(255,255,255,.045); --glass-hi: rgba(255,255,255,.085); --glass-edge: rgba(255,255,255,.14); --glass-line: rgba(255,255,255,.08); --r-pane: 14px; --r-ctl: 8px; }
+[data-pane=glass] .sbox, [data-pane=glass] .s-line .sbox, [data-pane=glass] .s-filled .sbox,
+[data-pane=glass] .tb .bl > span, [data-pane=glass] .brk .bl > span, [data-pane=glass] .sc,
+[data-pane=glass] .meta.box { background-color: transparent; }
+[data-pane=glass] .s-filled .sbox { background: var(--glass); }
+[data-pane=glass] .tb .d-btn-primary.bl > span, [data-pane=glass] .brk .d-btn-primary.bl > span { background: var(--gray-1000); }
+[data-pane=glass] .sugg, [data-pane=glass] .answer, [data-pane=glass] .tb-menu, [data-pane=glass] .pl, [data-pane=glass] .undo-in,
+[data-pane=glass] .pill, [data-pane=glass] .panel {
+  background: var(--glass); -webkit-backdrop-filter: blur(22px) saturate(1.25); backdrop-filter: blur(22px) saturate(1.25);
+  box-shadow: inset 0 0 0 1px var(--glass-edge), inset 0 1px 0 rgba(255,255,255,.08);
+}
+[data-pane=glass] .sugg, [data-pane=glass] .answer { border: 0; border-radius: var(--r-pane); overflow: hidden; }
+[data-pane=glass] .sugg li + li { border-top-color: var(--glass-line); }
+[data-pane=glass] .sugg li:hover { background: var(--glass-hi); }
+[data-pane=glass] .undo-in { border: 0; border-radius: var(--r-pane); }
+[data-pane=glass] .wd textarea, [data-pane=glass] .tin, [data-pane=glass] .pk, [data-pane=glass] .sbtn, [data-pane=glass] .opts { background: rgba(255,255,255,.03); }
+[data-pane=glass] .flap.go .fl { background: rgba(14,14,14,.42); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); border-radius: .06em; }
+[data-pane=glass] .flap.go::after { background: rgba(255,255,255,.14); }
+
+/* the settings sheet */
+.gone.panelg { width: min(700px, calc(100vw - 32px)); }
+.panel { border-radius: 18px; grid-template-columns: 168px 1fr; }
+.panel .rail { background: transparent; box-shadow: inset -1px 0 0 var(--glass-line); padding: 16px 10px 12px; }
+.panel .rail h3 { font: 400 20px/24px var(--font-serif); letter-spacing: -.035em; padding: 0 10px; margin-bottom: 14px; }
+.panel .rail [role=tab] { height: 32px; border-radius: var(--r-ctl); font: 500 13px/18px var(--font-sans); }
+.panel .rail [role=tab]:hover { background: var(--glass-hi); }
+.panel .phead { padding: 16px 14px 10px 22px; }
+.panel .phead h2 { font: 550 22px/28px var(--font-sans); letter-spacing: -.03em; }
+.panel .pbody .set { gap: 22px; padding: 4px 22px 28px; }
+.panel .grp { gap: 10px; }
+.panel .grp h4 { font: 400 11px/14px var(--font-mono); letter-spacing: .06em; color: var(--gray-900); padding-left: 2px; }
+.panel .card { background: rgba(255,255,255,.025); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--glass-line); }
+.panel .r { min-height: 54px; padding: 9px 12px 9px 16px; }
+.panel .r + .r { border-top: 1px solid var(--glass-line); }
+.panel .rl b { font: 500 13.5px/18px var(--font-sans); letter-spacing: -.005em; }
+.panel .rl small { font: 400 12px/16px var(--font-sans); }
+.panel .opts { border-radius: var(--r-ctl); box-shadow: inset 0 0 0 1px var(--glass-edge); padding: 2px; }
+.panel .op { height: 28px; border-radius: 6px; font: 500 12.5px/16px var(--font-sans); }
+.panel .op:hover { background: var(--glass-hi); }
+.panel .tin, .panel .pk, .panel .sbtn { height: 30px; border-radius: var(--r-ctl); box-shadow: inset 0 0 0 1px var(--glass-edge); }
+.panel .sbtn:hover, .panel .pk:hover { box-shadow: inset 0 0 0 1px var(--gray-900); }
+.panel .mt { border-radius: var(--r-ctl); box-shadow: inset 0 0 0 1px var(--glass-edge); }
+.panel .mt i { background: rgba(255,255,255,.16); }
+.panel .mt i.on { background: var(--gray-1000); }
+.panel .tog { background: rgba(255,255,255,.14); }
+.panel .tog.on { background: var(--gray-1000); }
+
+/* backgrounds: live previews, four to a row */
+.thumbs { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.thumb { gap: 6px; font: 500 12px/16px var(--font-sans); }
+.thumb .tp { height: auto; aspect-ratio: 16 / 10; padding: 0; border-radius: 10px; background: #000; box-shadow: inset 0 0 0 1px var(--glass-line); position: relative; overflow: hidden; }
+.thumb .tp canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.thumb .tp::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--glass-line); pointer-events: none; }
+.thumb:hover .tp::after { box-shadow: inset 0 0 0 1px var(--gray-900); }
+.thumb .tn { padding: 2px 8px; border-radius: 6px; justify-self: start; }
+.thumb.on .tp { background: #000; }
+.thumb.on .tp::after { box-shadow: inset 0 0 0 2px var(--gray-1000); }
+.thumb.on .tn { background: var(--gray-1000); color: var(--background-100); }
+@media (max-width: 560px) { .thumbs { grid-template-columns: repeat(2, 1fr); } }
+
+/* the settings pill */
+.pill { border-radius: 999px; }
+
+/* 1.5: clock change polish */
+.dg.scr { font-variant-numeric: tabular-nums; }
+.flap .fl.a { animation-timing-function: cubic-bezier(.55,0,.85,.35); }
+.flap .fl.b { animation-timing-function: cubic-bezier(.2,.9,.3,1.25); }

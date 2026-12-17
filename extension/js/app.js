@@ -40,7 +40,8 @@
     { value: 'koi', title: 'Koi pond', text: 'Koi swimming under lily pads in moving water. Press the water to feed them.' },
     { value: 'embers', title: 'Embers', text: 'A low fire with sparks rising and cooling as they climb. Press anywhere to throw sparks.' },
     { value: 'orbit', title: 'Orbit', text: 'A sun and five planets on tilted orbits, a ringed giant and a moon. Press the sky to send a comet.' },
-    { value: 'aurora', title: 'Aurora', text: 'Curtains of northern lights folding over dark hills. Press the sky to send a surge along them.' }
+    { value: 'aurora', title: 'Aurora', text: 'Curtains of northern lights over a mountain lake that mirrors them. Press the sky to send a surge along them.' },
+    { value: 'ball', title: 'Dithergrain', text: 'The system\u2019s own picture: a lit ball in square grain on a field of dots. The light turns slowly round it. Press to make it hop.' }
   ];
   var DEFAULTS = {
     v: 2, field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
@@ -52,7 +53,7 @@
     align: 'left', valign: 'middle', gap: 'Tight', showDate: true, showSearch: true, hints: true, showName: true,
     infoPlace: 'corner', space: 'Normal', infoTime: true, showWeather: true, infoFace: 'mono', greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
     btnFocus: true, btnTheme: true, btnSettings: true, ripples: false, changeAnim: true,
-    color: 'mono', amount: {}, pane: 'glass', press: false, frost: 60, tint: 50, glassGrain: 25, dateFmt: 'long', units: 'C', dayField: 'drift', nightField: 'night', dayAt: '07:00', nightAt: '19:00', battery: 'move',
+    color: 'color', amount: {}, pane: 'glass', press: false, frost: 60, tint: 30, glassGrain: 20, dateFmt: 'long', units: 'C', dayField: 'drift', nightField: 'night', dayAt: '07:00', nightAt: '19:00', battery: 'move',
     notes: false, noteText: '', timer: false, timerMin: 25, timerEnd: 0, timerLeft: 0, recent: false,
     searchStyle: 'Brackets', advanced: false, logoFace: 'pixel', logoWord: true, userName: '', greetLines: 'two', searchSize: 'M', tile: 'S', linksPlace: 'top', linksAlign: 'auto', infoSide: 'right',
     links: [
@@ -766,7 +767,7 @@
   };
   var SPACE = { Tight: 6, Normal: 12, Roomy: 20 };
   // what the amount control changes, for each background
-  var AMOUNT = { drift: 'How thick the fog is', night: 'How many stars', rain: 'How heavy the rain is', tide: 'How high the waves run', contour: 'How many height lines', snow: 'How much snow falls', koi: 'How many koi', embers: 'How many sparks fly', orbit: 'How many stars and rocks', aurora: 'How bright the lights are' };
+  var AMOUNT = { drift: 'How thick the fog is', night: 'How many stars', rain: 'How heavy the rain is', tide: 'How high the waves run', contour: 'How many height lines', snow: 'How much snow falls', koi: 'How many koi', embers: 'How many sparks fly', orbit: 'How many stars and rocks', aurora: 'How bright the lights are', ball: 'How dense the dots are' };
   var CLOCK_CHANGE = [['plain', 'None'], ['roll', 'Roll'], ['dither', 'Dither'], ['dissolve', 'Dissolve'], ['scramble', 'Scramble'], ['flap', 'Split-flap']];
   var CLOCK_TEXT = { plain: 'Digits swap at once', roll: 'Digits roll over', dither: 'A changing digit passes through dither', dissolve: 'The old digit breaks into the background\u2019s characters', scramble: 'The digit shuffles before it settles', flap: 'Digits flip like a departures board' };
   var FACES = {
@@ -859,7 +860,7 @@
               return h('button', {
                 key: f.value, type: 'button', role: 'radio', 'aria-checked': on, className: 'thumb' + (on ? ' on' : ''), title: f.text,
                 onClick: function () { if (s.rotate !== 'Never' && s.rotate) { set({ field: f.value, rotate: 'Never' }); p.toast('Automatic change turned off'); } else set({ field: f.value }); }
-              }, h('span', { className: 'tp', 'aria-hidden': true }, THUMB[f.value]), h('span', { className: 'tn' }, f.title));
+              }, h(LiveThumb, { field: f.value, color: s.color === 'color' }), h('span', { className: 'tn' }, f.title));
             })),
             h('p', { className: 'hint' }, (FIELDS.find(function (f) { return f.value === s.field; }) || FIELDS[0]).text)),
           group('Look', [
@@ -874,7 +875,7 @@
           group('Glass', [
             row('Behind text', s.pane === 'glass' ? 'A frosted pane under every word and button' : 'Plain ground under every word and button', opt('pane', [['glass', 'Frosted glass'], ['plain', 'Plain']])),
             s.pane === 'glass' ? row('Frost', 'More frost, easier reading', meter('frost', 0, 100, 5, function (v) { return v + '%'; })) : null,
-            s.pane === 'glass' ? row('Tint', 'How dark the glass is', meter('tint', 0, 100, 5, function (v) { return v + '%'; })) : null,
+            s.pane === 'glass' ? row('Tint', 'How much the glass darkens what is behind it', meter('tint', 0, 100, 5, function (v) { return v + '%'; })) : null,
             s.pane === 'glass' ? row('Grain', 'Noise on the glass', meter('glassGrain', 0, 100, 5, function (v) { return v + '%'; })) : null
           ]),
           group('Change by itself', [
@@ -1021,7 +1022,7 @@
     useEffect(function () { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [cur]);
     var names = Object.keys(tabs);
     return h(Gone, { k: 0.3, show: p.open, cls: 'panelg' },
-      h('div', { className: 'panel', role: 'dialog', 'aria-label': 'Settings', 'data-object': '' },
+      h('div', { className: 'panel', role: 'dialog', 'aria-label': 'Settings', 'data-object': '', 'data-own-glass': '' },
         h('nav', { className: 'rail', role: 'tablist', 'aria-orientation': 'vertical' },
           h('h3', null, 'Settings'),
           names.map(function (k, i) {
@@ -1035,6 +1036,16 @@
         h('div', { className: 'pmain' },
           h('div', { className: 'phead' }, h('h2', null, cur), h('button', { type: 'button', className: 'px', 'aria-label': 'Close settings', onClick: p.onClose }, h('svg', { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': true }, h('path', { d: 'M2.5 2.5l7 7M9.5 2.5l-7 7', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' })))),
           h('div', { className: 'pbody', ref: bodyRef }, h('div', { className: 'set' }, tabs[cur]())))));
+  }
+  // a small live preview of each background, drawn by the same engine as the page
+  function LiveThumb(p) {
+    var ref = useRef(null);
+    useEffect(function () {
+      if (!ref.current || !window.Grain || !Grain.preview) return;
+      var hd = Grain.preview(ref.current, p.field, { color: p.color, cell: p.field === 'snow' || p.field === 'night' ? 6 : 5, density: p.field === 'snow' || p.field === 'night' ? 1 : 0.5, speed: 5 });
+      return function () { hd.stop(); };
+    }, [p.field, p.color]);
+    return h('span', { className: 'tp', 'aria-hidden': true }, h('canvas', { ref: ref }));
   }
   // small previews of each field, in its own characters
   var THUMB = { drift: ' .:-=+:. \n.:=+*+=:.\n :-=+=-: ', night: ' .  *   .\n   .   + \n*    .   ', rain: ' | :  | :\n : |  : |\n |  : |  ', tide: '         \n.-=*=-.  \n=*#%#*=-.', contour: ' .-=-.   \n-=   =-. \n .-=-.  =', snow: ' *  .  * \n.  *  .  \n=-=-=-=-=', koi: ' ~  ><>  \n  (@) ~  \n<><   o ~', embers: '  .  *   \n . +  . * \n=*#%@%#*=', orbit: ' .  -=-  .\n  (  @  o\n .  -=-   ', aurora: ' :=+*+=:  \n  .:=+=:. \n.-=-.._.-' };
@@ -1101,12 +1112,16 @@
       var el = ref.current; if (!el) return;
       if (prev.current === null || prev.current === p.c) { prev.current = p.c; el.textContent = p.c; return; }
       prev.current = p.c;
-      var t0 = performance.now(), id = setInterval(function () {
-        var u = (performance.now() - t0) / p.ms;
-        if (u >= 1) { clearInterval(id); el.textContent = p.c; return; }
-        el.textContent = SCR[(Math.random() * SCR.length) | 0];
-      }, 55);
-      return function () { clearInterval(id); el.textContent = p.c; };
+      // a slot reel: fast shuffle through grain, slowing, then the last few digits count into place
+      var target = +p.c, n = 9, seq = [], w = 0, waits = [], id = 0, k = 0;
+      for (var q = 0; q < n; q++) seq.push(q < n - 3 ? SCR[(Math.random() * SCR.length) | 0] : String((target - (n - 1 - q) + 10) % 10));
+      seq.push(p.c);
+      for (q = 0; q <= n; q++) { waits.push(1 + q * q * 0.18); w += waits[q]; }
+      var unit = p.ms / w;
+      el.classList.add('scr');
+      function next() { if (k > n) { el.textContent = p.c; el.classList.remove('scr'); return; } el.textContent = seq[k]; el.style.opacity = k < n - 3 ? 0.55 + 0.45 * (k / n) : 1; id = setTimeout(next, unit * waits[k++]); }
+      next();
+      return function () { clearTimeout(id); el.textContent = p.c; el.style.opacity = ''; el.classList.remove('scr'); };
     }, [p.c]);
     return h('span', { ref: ref, className: 'dg' });
   }
@@ -1235,7 +1250,7 @@
   }
   function UndoBar(p) {
     var u = p.item;
-    return h('div', { className: 'undo', 'data-object': '' },
+    return h('div', { className: 'undo', 'data-object': '', 'data-own-glass': '' },
       h(Gone, { show: !!u },
         u ? h('div', { className: 'undo-in' }, h('span', null, u.text), h(D.Button, { variant: 'quiet', size: 'sm', onClick: p.onUndo }, 'Undo')) : h('div')));
   }
@@ -1255,7 +1270,7 @@
       return show || !any ? h('button', { key: label, type: 'button', className: 'pb' + (act ? ' on' : ''), onClick: on, 'aria-label': label, title: label }, h(Ico, { name: icon })) : null;
     };
     return h('div', { className: 'corner' + (any ? '' : ' hidden') },
-      h('div', { className: 'pill', 'data-object': '' },
+      h('div', { className: 'pill', 'data-object': '', 'data-own-glass': '' },
         b(s.btnFocus, s.focus ? 'Show all' : 'Focus', 'focus', p.onFocus, s.focus),
         b(s.btnSettings, 'Settings', 'set', p.onSettings, p.open)));
   }
@@ -1388,6 +1403,7 @@
       de.dataset.theme = s.theme;
       var glow = !!s.bloom && s.theme === 'dark';
       de.toggleAttribute('data-bloom', glow);
+      de.dataset.pane = s.pane === 'glass' ? 'glass' : 'plain';
       de.style.setProperty('--bloom', s.bloom ? s.bloomAmount / 100 : 0);
       Grain.set(grainOpts(s, liveField, battery));
     }, [s.theme, liveField, s.cell, s.speed, s.density, amountOf(s, liveField), s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples, s.space, s.color, s.pane, s.press, s.frost, s.tint, s.glassGrain, s.align, battery]);

@@ -16,7 +16,7 @@ A new tab page for Chrome, Helium and other Chromium browsers, built from the Di
 - Right-click any shortcut, the starter ones included: Open in new tab, Copy address, Rename, Move, Remove.
 - Shortcuts sit along the top as word-only bracket buttons, like a bookmarks bar. What doesn't fit, and every bookmark not in the row, is under `[ More ]`; `+ Row` there adds one. Buttons shrink before anything moves into More. A bookmark folder can be a button too (`[ Work/ ]`) that opens a menu of what's inside; folder buttons show in the top row only. Settings, Shortcuts has a checkbox list of your bookmarks and can put the row under the search box instead.
 - Settings sit in a sheet on the right, with sections down its left side: Background, Layout, Center, Date and weather, Search, Shortcuts, Widgets, Motion, Data. More options (bottom of the list) shows the finer settings.
-- Backgrounds: Drift, Night, Rain, Tide, Contour, Snow, Koi pond, Embers, Orbit, Aurora. Each has its own amount (fish, stars, snow, sparks and so on), and can be shown in Monochrome or Color.
+- Backgrounds: Drift, Night, Rain, Tide, Contour, Snow, Koi pond, Embers, Orbit, Aurora, Dithergrain (the design system's lit ball). Each has its own amount (fish, stars, snow, sparks and so on), and can be shown in Color (default) or Monochrome. Settings shows each one as a small live preview.
 - Widgets (all off by default): notes, a focus timer, recently closed tabs.
 
 ## Permissions
@@ -26,6 +26,24 @@ A new tab page for Chrome, Helium and other Chromium browsers, built from the Di
 - open-meteo.com: weather and city lookup, only if you turn weather on. Nothing else goes over the network.
 
 ## Changelog
+### 1.5.0
+- New grain engine. Characters now take their colour from the light under them, so colour reads as colour. Two grids: where detail is needed (fins, rings, sparks) the field switches to half-size cells. Bright cells get a soft square of their own light behind the character.
+- Every background redrawn:
+  - Koi pond: real koi shapes (body, pectoral and pelvic fins, split tail) in eight varieties (kohaku, showa, tancho, sanke, ogon, asagi, chagoi, platinum). The body follows the path its head took and bends like a fish. Burst-and-glide swimming, food, ripples, lily pads with veins, lotus flowers and shadows.
+  - Orbit: the Sun with limb darkening and a corona, eight planets with their own surfaces (Earth and its Moon, Jupiter's bands and spot, Saturn's rings), Kepler orbits, an asteroid belt and comets.
+  - Night: stars by brightness and colour, a stippled dust band, a ridge with airglow, meteors.
+  - Tide: moon and moonlit sea in perspective, glitter, a breaking shore line.
+  - Contour: a real map: fine lines that follow the slope, colours by height, hillshade.
+  - Snow: three depths, gusts, a snow bank, and snow that settles on the glass.
+  - Embers: a fire with moving tongues, logs, sparks that cool from white to red, smoke.
+  - Aurora: curtains with fine rays, green to violet with a pink hem, mountains and a lake reflection.
+  - Drift: fog banks lit from above, with motes.
+- New background: Dithergrain, the design system's own picture. A lit ball in ordered-dither squares on a dotted floor. Press it and it hops.
+- Glass: one glass system. The search bar's dark box is gone; the field shows through the glass. Menus, the settings sheet, the pill and the undo bar are glass too.
+- Settings: background choices are live previews; the sheet uses the same glass, hairlines and spacing throughout.
+- Clock: Scramble now slows like a reel and counts into the new digit; Split-flap cards are glass instead of black.
+- Colour is now the default; glass Tint default 30, Grain 20.
+
 ### 1.2.0
 - Frosted glass: every word and button sits on a sharp, borderless pane of frosted glass. The background melts into soft light behind it. Settings: Behind text (Frosted glass or Plain), Frost, Tint (how dark the glass is), Grain.
 - Orbit is larger and sits across from the text: right of left-aligned text, left of right-aligned, centered behind centered text.
@@ -85,7 +103,7 @@ A new tab page for Chrome, Helium and other Chromium browsers, built from the Di
 - Security and quality: tighter content security policy; shortcut, bookmark and imported addresses limited to http and https; imported settings checked key by key; weather requests sent without cookies or referrer; the field stops scanning the page while the tab is hidden and skips work when nothing moved.
 
 ## Files
-- `js/grain.js`: the 60 fps field (all seven styles).
+- `js/grain.js`: the grain engine, all eleven backgrounds, the glass and the settings previews. Follows the display refresh rate.
 - `js/app.js`: the page.
 - `js/dithergrain.js`, `css/dithergrain.css`: the Dithergrain bundle, unchanged.
 - `css/tokens.css`: generated from Dithergrain tokens.json.

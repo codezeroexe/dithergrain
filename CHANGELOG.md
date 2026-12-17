@@ -2,6 +2,26 @@
 
 All versions of Dithergrain Tab. Each has a release on GitHub; versions marked "Build not preserved" have notes but no download.
 
+## [1.5.0] - 2026-12-17
+
+- New grain engine. Characters now take their colour from the light under them, so colour reads as colour. Two grids: where detail is needed (fins, rings, sparks) the field switches to half-size cells. Bright cells get a soft square of their own light behind the character.
+- Every background redrawn:
+  - Koi pond: real koi shapes (body, pectoral and pelvic fins, split tail) in eight varieties (kohaku, showa, tancho, sanke, ogon, asagi, chagoi, platinum). The body follows the path its head took and bends like a fish. Burst-and-glide swimming, food, ripples, lily pads with veins, lotus flowers and shadows.
+  - Orbit: the Sun with limb darkening and a corona, eight planets with their own surfaces (Earth and its Moon, Jupiter's bands and spot, Saturn's rings), Kepler orbits, an asteroid belt and comets.
+  - Night: stars by brightness and colour, a stippled dust band, a ridge with airglow, meteors.
+  - Tide: moon and moonlit sea in perspective, glitter, a breaking shore line.
+  - Contour: a real map: fine lines that follow the slope, colours by height, hillshade.
+  - Snow: three depths, gusts, a snow bank, and snow that settles on the glass.
+  - Embers: a fire with moving tongues, logs, sparks that cool from white to red, smoke.
+  - Aurora: curtains with fine rays, green to violet with a pink hem, mountains and a lake reflection.
+  - Drift: fog banks lit from above, with motes.
+- New background: Dithergrain, the design system's own picture. A lit ball in ordered-dither squares on a dotted floor. Press it and it hops.
+- Glass: one glass system. The search bar's dark box is gone; the field shows through the glass. Menus, the settings sheet, the pill and the undo bar are glass too.
+- Settings: background choices are live previews; the sheet uses the same glass, hairlines and spacing throughout.
+- Clock: Scramble now slows like a reel and counts into the new digit; Split-flap cards are glass instead of black.
+- Colour is now the default; glass Tint default 30, Grain 20.
+
+
 ## [1.2.0] - 2026-12-16
 
 - Frosted glass: every word and button sits on a sharp, borderless pane of frosted glass. The background melts into soft light behind it. Settings: Behind text (Frosted glass or Plain), Frost, Tint (how dark the glass is), Grain.
