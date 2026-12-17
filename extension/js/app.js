@@ -904,7 +904,8 @@
     function opt(key, list, grid) { return h(Opt, { label: key, options: opts(list), value: s[key], grid: grid, onChange: function (v) { patch(key, v); } }); }
     function tog(key, label) { return h(Tog, { on: !!s[key], label: label, onChange: function (v) { patch(key, v); } }); }
     function pick(key, list, label) { return h(Pick, { label: label || key, options: opts(list), value: s[key], onChange: function (v) { patch(key, v); } }); }
-    function meter(key, min, max, step, fmt, label) { return h(Meter, { label: label || key, value: s[key], min: min, max: max, step: step, format: fmt, onChange: function (v) { patch(key, v); } }); }
+    function rmeter(el, changed, reset) { return h('div', { className: 'mrow' }, el, h('button', { type: 'button', className: 'mreset', disabled: !changed, title: 'Back to default', 'aria-label': 'Reset to default', onClick: reset }, '\u21ba')); }
+    function meter(key, min, max, step, fmt, label) { var d = DEFAULTS[key], same = s[key] === d || s[key] == null; return h('div', { className: 'mrow' }, h(Meter, { label: label || key, value: s[key], min: min, max: max, step: step, format: fmt, onChange: function (v) { patch(key, v); } }), h('button', { type: 'button', className: 'mreset', disabled: same, title: 'Back to default (' + (fmt ? fmt(d) : d) + ')', 'aria-label': 'Reset ' + (label || key) + ' to default', onClick: function () { patch(key, d); } }, '\u21ba')); }
     function face(key) { return h(Pick, { label: 'Font', value: s[key], options: Object.keys(FACE_OPTS).map(function (k) { var f = FACES[FACE_OPTS[k]]; return { v: FACE_OPTS[k], label: k, style: { fontFamily: f.font } }; }), onChange: function (v) { patch(key, v); } }); }
     function btn(label, on, extra) { return h('button', { type: 'button', className: 'sbtn' + (extra ? ' ' + extra : ''), onClick: on }, label); }
     function findCity() {
@@ -963,9 +964,9 @@
           group('Look', [
             s.field === 'drift' && colorOf(s, s.field) === 'color' ? row('Scheme', null, h(Opt, { label: 'Scheme', options: opts([['dusk', 'Dusk'], ['ember', 'Ember'], ['sea', 'Sea'], ['moss', 'Moss'], ['rose', 'Rose'], ['aurora', 'Aurora']]), value: s.driftScheme || 'dusk', onChange: function (v) { set({ driftScheme: v }); } })) : null,
             MONO_ONLY[s.field] ? row('Color', 'This one is monochrome only') : row('Color', colorOf(s, s.field) === 'color' ? 'This background in its own colors' : 'Shades of gray', h(Opt, { label: 'Color', options: opts([['mono', 'Monochrome'], ['color', 'Color']]), value: colorOf(s, s.field), onChange: function (v) { var c = Object.assign({}, s.colors); c[s.field] = v; set({ colors: c }); } })),
-            row('Amount', AMOUNT[s.field], h(Meter, { label: 'Amount', value: amount, min: 0, max: 100, step: 5, format: function (v) { return v + '%'; }, onChange: function (v) { var a = Object.assign({}, s.amount); a[s.field] = v; set({ amount: a }); } })),
+            row('Amount', AMOUNT[s.field], rmeter(h(Meter, { label: 'Amount', value: amount, min: 0, max: 100, step: 5, format: function (v) { return v + '%'; }, onChange: function (v) { var a = Object.assign({}, s.amount); a[s.field] = v; set({ amount: a }); } }), s.amount && s.amount[s.field] != null, function () { var a = Object.assign({}, s.amount); delete a[s.field]; set({ amount: a }); })),
             row('Speed', null, meter('speed', 0, 10, 1)),
-            adv ? row('Resolution', 'More characters, finer detail; the picture keeps its size', h(Meter, { label: 'Resolution', value: 30 - s.cell, min: 8, max: 22, step: 1, format: function (v) { return Math.round(1200 / (30 - v)) + '%'; }, onChange: function (v) { patch('cell', 30 - v); } })) : null,
+            adv ? row('Resolution', 'More characters, finer detail; the picture keeps its size', rmeter(h(Meter, { label: 'Resolution', value: 30 - s.cell, min: 8, max: 22, step: 1, format: function (v) { return Math.round(1200 / (30 - v)) + '%'; }, onChange: function (v) { patch('cell', 30 - v); } }), s.cell !== DEFAULTS.cell, function () { patch('cell', DEFAULTS.cell); })) : null,
             row('Light under the pointer', null, tog('pointer', 'Light under the pointer')),
             row('Click effects', 'Click the background for a comet, a shooting star and more', tog('press', 'Click effects')),
             adv ? row('Ripples', 'On click and typing', tog('ripples', 'Ripples')) : null
@@ -1132,7 +1133,7 @@
       addEventListener('keydown', key); return function () { removeEventListener('keydown', key); };
     }, [p.open]);
     useEffect(function () { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [cur]);
-    tabs.Widgets = function () { return h('div', null, window.DGWidgets.SettingsTab({ s: s, set: set, row: row, group: group, tog: tog, opt: opt, pickFace: function (key) { return h(Pick, { label: 'Font', value: s[key] || 'main', options: [{ v: 'main', label: 'Main clock font' }].concat(Object.keys(FACE_OPTS).map(function (k) { var f = FACES[FACE_OPTS[k]]; return { v: FACE_OPTS[k], label: k, style: { fontFamily: f.font } }; })), onChange: function (v) { patch(key, v); } }); } })); };
+    tabs.Widgets = function () { return h('div', null, h(window.DGWidgets.SettingsTab, { s: s, set: set, row: row, group: group, tog: tog, opt: opt, close: p.onClose, toast: p.toast, pickFace: function (key) { return h(Pick, { label: 'Font', value: s[key] || 'main', options: [{ v: 'main', label: 'Main clock font' }].concat(Object.keys(FACE_OPTS).map(function (k) { var f = FACES[FACE_OPTS[k]]; return { v: FACE_OPTS[k], label: k, style: { fontFamily: f.font } }; })), onChange: function (v) { patch(key, v); } }); } })); };
     var names = Object.keys(tabs);
     return h(Gone, { k: 0.3, show: p.open, cls: 'panelg' },
       h('div', { className: 'panel', role: 'dialog', 'aria-label': 'Settings', 'data-object': '', 'data-own-glass': '' },
@@ -1684,8 +1685,8 @@
               h('div', { className: 'under', 'data-hug': '' }, h(D.Button, { variant: 'quiet', size: 'sm', onClick: function () { setEdit(!edit); } }, edit ? 'Done editing' : 'Edit shortcuts'))))))
       ),
       s.field === 'bare' ? h(Terminal, { s: s, now: now }) : null,
-      h(Gone, { k: k, show: stage >= 4 && !s.focus && s.widgetsOn, cls: 'wgg' }, h(Quiet, { hide: idle },
-        h(window.DGWidgets.Grid, { s: s, set: set, now: now, faceStyle: faceStyle, done: function () { toast('Focus time is up'); } }))),
+      h(Gone, { k: k, show: stage >= 4 && !s.focus, cls: 'wgg' }, h(Quiet, { hide: idle },
+        h(window.DGWidgets.Grid, { s: s, set: set, now: now, faceStyle: faceStyle, toast: toast, done: function () { toast('Focus time is up'); } }))),
       h(Gone, { k: k, show: false, cls: 'wdg' }, h(Quiet, { hide: idle },
         h(Widgets, { s: s, set: set, now: now, done: function () { toast('Focus time is up'); var x = innerWidth / 2, y = innerHeight / 2; [0, 350, 700].forEach(function (d) { setTimeout(function () { Grain.pulse(x, y, 1.6); }, d); }); } }))),
       h(Gone, { k: k, show: stage >= 4 && (s.showName || (s.hints && !s.focus)), cls: 'footg' }, h(Quiet, { hide: idle },

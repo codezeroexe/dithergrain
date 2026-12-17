@@ -26,6 +26,14 @@ A new tab page for Chrome, Helium and other Chromium browsers, built from the Di
 - open-meteo.com: weather and city lookup, only if you turn weather on. Nothing else goes over the network.
 
 ## Changelog
+### 2.1.0
+- Widgets settings trimmed to: show, edit layout, big type, hours (follow, 12 h, 24 h), week starts, Google Calendar.
+- Layout editor: dashed grid of free cells, drag widgets around, drag or click new ones in from a panel of live previews, cycle design and size, save or cancel.
+- World clock: empty rows are "+ add city", which opens a city search; hover a city to remove it.
+- Calendar reads Google Calendar through its secret iCal address.
+- Dither entrances no longer paint a dark box first.
+- Every slider has a reset-to-default button; the Simple/Advanced switch has a fixed width.
+
 ### 2.0.0
 - Widgets are back as a grid of 150px cells: weather (today, week), to-do (list, terminal), timer (digits, sand), day and year, clock (digits, ring, world, words), calendar (next, agenda, month). Each comes in S, M and L.
 - The grid fills the space the clock and search leave free: left block puts widgets on the right, right on the left, center on both sides, top below, bottom above.
