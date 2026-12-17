@@ -1,7 +1,8 @@
 /* Grain field: a full-screen field of characters, drawn at up to 60 fps.
-   Styles: drift, night (stars and shooting stars), rain, tide, contour, snow.
-   It keeps clear of anything marked [data-object], brightens under the pointer,
-   and a press (or Grain.pulse) sends a ring outwards from where it happened. */
+   Styles: drift, night, rain, tide, contour, snow, koi.
+   Every page element ([data-object] boxes and [data-hug] text) sits on a plate of plain ground
+   with the same clear space on every side, so the field stops at one even distance from
+   everything. The pointer brightens the field, and a press sends a ring outwards. */
 (function () {
   'use strict';
   var RAMP = ' .:-=+*#%@';
@@ -12,93 +13,39 @@
   canvas.setAttribute('aria-hidden', 'true');
   var ctx = canvas.getContext('2d', { alpha: false });
 
-  var opt = { cell: 12, speed: 5, pointer: true, density: 0.5, style: 'drift', motion: 1, cap: 60, bloom: 0, ripple: false };
-  // bloom: a soft spread of light around the ink, like phosphor on a CRT (no scanlines)
+  var opt = { cell: 12, speed: 5, pointer: true, density: 0.5, style: 'drift', motion: 1, cap: 60, bloom: 0, ripple: false, clear: 12 };
   var darkGround = true;
   var dpr = 1, W = 0, H = 0, cols = 0, rows = 0;
   var atlas = null, ground = '#000', inks = [];
-  var objects = [];
   var px = -9999, py = -9999, sx = -9999, sy = -9999, pointerOn = 0, pointerTarget = 0;
   var rings = [];
-  var start = performance.now(), last = 0, lastFrame = 0, running = false, raf = 0, reveal = 0;
+  var start = performance.now(), last = 0, lastFrame = 0, running = false, raf = 0;
   var reduced = matchMedia('(prefers-reduced-motion: reduce)');
   var fps = { n: 0, t0: 0, value: 0, slow: 0 };
   var onSlow = null;
 
   // ---- entrances -----------------------------------------------------------
-  // Every entrance is a threshold over a per-cell start value S (0..1): a cell shows once
-  // the front passes it, and the cells right at the front draw at full ink, so the field
-  // arrives behind a hard, grainy edge instead of a fade.
-  //   scatter: cells at random      bloom: noisy blobs from a point (the last press)
-  //   drop:    columns fall in bands, from the middle outwards
-  //   warp:    streaks fly out of the centre and brake, the field fills in behind them
-  // Matched entrances belong to one background each:
-  //   stars (night):   the stars light first and a few shoot across, then the dust fills in
-  //   pour (rain):     columns pour in from the top, each starting at its own moment
-  //   flood (tide):    the sea rises from the bottom behind a wavy front
-  //   settle (snow):   flakes settle in from the top, loosely
-  //   survey (contour): the map draws itself in, lowest ground first
-  //   fog (drift):     fog rolls in from the left in noisy banks
-  var MATCH = { night: 'stars', rain: 'pour', tide: 'flood', snow: 'settle', contour: 'survey', drift: 'fog' };
-  var DUR = { warp: 900, drop: 1000, bloom: 1100, stars: 1500, pour: 1150, flood: 1300, settle: 1500, survey: 1400, fog: 1400 };
-  var EDGE = 0.07;
-  var intro = { kind: 'scatter', S: null, t0: 0, dur: 800, x: 0, y: 0, streaks: [], warpDur: 0, w0: 0 };
-  var pressX = -1, pressY = -1;
-  function buildStarts(kind, x, y) {
-    var S = new Float32Array(cols * rows), c = opt.cell;
-    var far = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)) || 1, seed = Math.random() * 200;
-    var band = 9, nb = Math.ceil(cols / band), mid = (nb - 1) / 2, maxd = Math.max(1, Math.ceil(mid));
-    for (var j = 0, k = 0; j < rows; j++) for (var i = 0; i < cols; i++, k++) {
-      var d = Math.hypot(i * c + c / 2 - x, j * c + c / 2 - y) / far;
-      if (kind === 'bloom') S[k] = 0.5 * noise3(i * 0.09, j * 0.09, seed) + 0.5 * d;
-      else if (kind === 'drop') S[k] = Math.abs(Math.floor(i / band) - mid) / maxd * 0.42 + (j / rows) * 0.5 + hash(i, j) * 0.08;
-      else if (kind === 'warp') S[k] = d * 0.88 + hash(i, j) * 0.12;
-      else if (kind === 'stars') { var hh = hash(i, j); S[k] = hh > 0.97 ? (1 - hh) * 8 : 0.3 + d * 0.45 + hash(j, i) * 0.25; }
-      else if (kind === 'pour') S[k] = (j / rows) * 0.72 + hash(i, 7) * 0.26 + hash(i, j) * 0.02;
-      else if (kind === 'flood') S[k] = Math.max(0, Math.min(1, (1 - j / rows) * 0.86 + 0.06 * Math.sin(i * 0.11 + seed) + 0.04 * Math.sin(i * 0.031) + hash(i, j) * 0.04));
-      else if (kind === 'settle') S[k] = (j / rows) * 0.55 + hash(i, j) * 0.45;
-      else if (kind === 'survey') S[k] = Math.max(0, Math.min(1, (noise3(i * 0.028, j * 0.04, seed) - 0.25) * 1.25)) * 0.7 + d * 0.3;
-      else if (kind === 'fog') S[k] = Math.max(0, Math.min(1, noise3(i * 0.05, j * 0.07, seed) * 0.6 + (i / cols) * 0.4));
-      else S[k] = hash(i, j);
-    }
-    return S;
+  // An entrance is the background's own world starting up, not a mask over it: each style reads
+  // `ent` (0 at the start, 1 once settled) and plays its own opening.
+  //   night:   stars light up from the middle outwards, each with a flare, the dust band comes
+  //            up, then two shooting stars cross.
+  //   rain:    a few drops, then the shower builds column by column and splashes on the ground.
+  //   tide:    the sea rises from below the page to its line, waves settling as it comes.
+  //   contour: the map is drawn line by line, lowest ground first, each line with a bright pen.
+  //   snow:    the first flakes fall from the top into an empty sky; the drift builds up.
+  //   drift:   fog condenses out of nothing, its edges glinting as it forms.
+  //   koi:     a drop rings out on still water, the light on the water comes up, the fish swim in.
+  var ent = 1, entT0 = 0, entDur = 0, fired = {};
+  var ENT_DUR = { drift: 2200, night: 2600, rain: 2300, tide: 2600, contour: 2800, snow: 2800, koi: 2800 };
+  function ease(x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+  function seg(a, b) { return ease((ent - a) / (b - a)); }
+  function startIntro(kind) {
+    var k = opt.motion || 1;
+    entDur = (ENT_DUR[opt.style] || 2400) * k * (kind === 'quick' ? 0.5 : 1);
+    entT0 = performance.now(); ent = 0; fired = {};
+    if (PREP[opt.style]) PREP[opt.style]();
+    return entDur;
   }
-  function startIntro(kind, x, y) {
-    if (kind === 'match') kind = MATCH[opt.style] || 'bloom';
-    if (x == null) { x = W / 2; y = H / 2; }
-    var k = opt.motion || 1, now = performance.now();
-    intro.kind = kind; intro.x = x; intro.y = y; intro.t0 = now;
-    intro.S = cols ? buildStarts(kind, x, y) : null;
-    intro.dur = (DUR[kind] || 800) * k;
-    intro.streaks = []; intro.warpDur = 0;
-    if (kind === 'stars') { shooters = []; for (var sh = 0; sh < 4; sh++) spawnShooter(); nextShot = now + 700; }
-    if (kind === 'warp') {
-      intro.warpDur = 620 * k; intro.w0 = now;
-      intro.t0 = now + 0.3 * intro.warpDur; // the field fills in once the streaks start to brake
-      for (var n = 0; n < 150; n++) intro.streaks.push({ a: Math.random() * Math.PI * 2, sp: 0.35 + Math.random() * 0.75, o: Math.random() * 0.25 });
-    }
-    reveal = 0;
-    return intro.dur + (intro.t0 - now);
-  }
-  function drawStreaks(now) {
-    var t = (now - intro.w0) / intro.warpDur;
-    if (t >= 1 || t < 0) return;
-    var c = opt.cell, cd = c * dpr, far = Math.hypot(W, H) / 2;
-    var brake = 1 - Math.pow(1 - t, 3), len = 40 + Math.pow(1 - t, 2) * 260;
-    for (var n = 0; n < intro.streaks.length; n++) {
-      var st = intro.streaks[n], r = (st.o + brake * st.sp) * far, ca = Math.cos(st.a), sa = Math.sin(st.a);
-      var steps = Math.max(1, Math.round(len * st.sp / c));
-      for (var q = 0; q < steps; q++) {
-        var rr = r - q * c; if (rr < 0) break;
-        var i = Math.floor((intro.x + ca * rr) / c), j = Math.floor((intro.y + sa * rr) / c);
-        if (i < 0 || j < 0 || i >= cols || j >= rows) continue;
-        var f = 1 - q / steps, lvl = f > 0.7 ? 3 : f > 0.4 ? 2 : 1;
-        var ch = Math.min(RAMP.length - 1, 1 + ((f * (RAMP.length - 1)) | 0));
-        glyph(ch, lvl, i * cd, j * cd);
-      }
-    }
-  }
-
   // ---- value noise -------------------------------------------------------
   var P = new Uint8Array(512), G = new Float32Array(256);
   (function seed() {
@@ -173,76 +120,67 @@
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
     cols = Math.ceil(W / opt.cell); rows = Math.ceil(H / opt.cell);
-    buildAtlas(); scanObjects(); if (!running) frame(performance.now());
+    V = new Float32Array(cols * rows); L = new Uint8Array(cols * rows);
+    drops = []; flakes = []; fish = []; pads = [];
+    buildAtlas(); plateSig = ''; scanObjects(); if (!running) frame(performance.now());
   }
 
-  // ---- objects the grain keeps clear of ---------------------------------
+  // ---- plates: the clear space around everything on the page ----------------
+  // Boxes ([data-object]) and text ([data-hug], line by line) each get a plate of plain ground,
+  // `opt.clear` px larger on every side, drawn over the field. The field ends exactly there.
+  var plates = [], plateSig = '', range = document.createRange();
+  function shown(el) {
+    for (var e = el; e && e !== document.body; e = e.parentElement) {
+      var cs = getComputedStyle(e);
+      if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity < 0.05) return false;
+    }
+    return true;
+  }
   function scanObjects() {
     if (document.hidden) return;
-    var list = document.querySelectorAll('[data-object]');
-    objects = [];
-    for (var i = 0; i < list.length; i++) {
-      var r = list[i].getBoundingClientRect();
-      if (r.width && r.height && getComputedStyle(list[i]).visibility !== 'hidden') objects.push([r.left - 6, r.top - 6, r.right + 6, r.bottom + 6]); // a little room so cells never touch the box
+    var P = opt.clear, next = [], i, r;
+    var boxes = document.querySelectorAll('[data-object]');
+    for (i = 0; i < boxes.length; i++) {
+      r = boxes[i].getBoundingClientRect();
+      if (r.width && r.height && shown(boxes[i])) next.push([r.left - P, r.top - P, r.right + P, r.bottom + P]);
     }
-    var sig = objects.join(';'), moved = sig !== objSig; objSig = sig;
-    if (scanHug()) moved = true;
+    var texts = document.querySelectorAll('[data-hug]');
+    for (i = 0; i < texts.length; i++) {
+      if (!shown(texts[i])) continue;
+      range.selectNodeContents(texts[i]);
+      var rs = range.getClientRects(), lines = [];
+      for (var q = 0; q < rs.length; q++) {
+        r = rs[q]; if (r.width < 2 || r.height < 2) continue; // screen-reader copies are clipped to 1px
+        var hit = null;
+        for (var n = 0; n < lines.length; n++) { var l = lines[n]; if (Math.min(l[3], r.bottom) - Math.max(l[1], r.top) > Math.min(l[3] - l[1], r.height) * 0.5) { hit = l; break; } }
+        if (hit) { hit[0] = Math.min(hit[0], r.left); hit[1] = Math.min(hit[1], r.top); hit[2] = Math.max(hit[2], r.right); hit[3] = Math.max(hit[3], r.bottom); }
+        else lines.push([r.left, r.top, r.right, r.bottom]);
+      }
+      lines.forEach(function (l) { next.push([l[0] - P, l[1] - P, l[2] + P, l[3] + P]); });
+    }
+    var sig = next.map(function (p) { return p.map(Math.round).join(','); }).join(';');
+    var moved = sig !== plateSig; plateSig = sig; plates = next;
     scanMarks();
     // a still field (reduced motion, or effects off) is drawn once, so draw again when the page moves
     if (moved && !running && cols) frame(performance.now());
   }
-  var objSig = '';
-
-  // ---- type the grain flows around ---------------------------------------
-  // [data-hug] text is drawn into a half-cell mask, glyph by glyph where the page put it, so
-  // the field clears only the cells the letters cover and keeps a one-cell lit edge around them.
-  var hug = new Uint8Array(0), hugCv = document.createElement('canvas'), hugCtx = hugCv.getContext('2d', { willReadFrequently: true });
-  var range = document.createRange(), hugSig = '';
-  function scanHug() {
-    var c = opt.cell, mw = cols * 2, mh = rows * 2;
-    if (!mw || !mh) return;
-    if (hugCv.width !== mw || hugCv.height !== mh) { hugCv.width = mw; hugCv.height = mh; }
-    hugCtx.clearRect(0, 0, mw, mh); hugCtx.fillStyle = '#fff'; hugCtx.textAlign = 'center'; hugCtx.textBaseline = 'middle';
-    var els = document.querySelectorAll('[data-hug]'), k = 2 / c, any = false;
-    // most scans find the page unchanged, so compare a cheap signature before redrawing the mask
-    var sig = cols + 'x' + rows + (darkGround ? 'd' : 'l');
-    for (var e0 = 0; e0 < els.length; e0++) { var r0 = els[e0].getBoundingClientRect(), c0 = getComputedStyle(els[e0]); sig += '|' + c0.visibility + c0.opacity + r0.left + ',' + r0.top + ',' + r0.width + ',' + r0.height + ':' + els[e0].textContent; }
-    if (sig === hugSig) return false;
-    hugSig = sig;
-    for (var e = 0; e < els.length; e++) {
-      var walker = document.createTreeWalker(els[e], NodeFilter.SHOW_TEXT), node;
-      while ((node = walker.nextNode())) {
-        var par = node.parentElement, cs = par && getComputedStyle(par);
-        if (!cs || cs.visibility === 'hidden' || cs.opacity === '0' || par.closest('.o-sr')) continue; // screen-reader copies are laid out but clipped
-        var fs = parseFloat(cs.fontSize) || 14;
-        hugCtx.font = cs.fontWeight + ' ' + (fs * k) + 'px ' + cs.fontFamily;
-        var t = node.textContent;
-        for (var q = 0; q < t.length; q++) {
-          if (t[q] === ' ' || t[q] === '\n') continue;
-          range.setStart(node, q); range.setEnd(node, q + 1);
-          var r = range.getBoundingClientRect();
-          if (r.width < 2 || r.height < 2) continue; // screen-reader copies are clipped to 1px
-          hugCtx.fillText(t[q], (r.left + r.width / 2) * k, (r.top + r.height / 2) * k);
-          any = true;
-        }
-      }
+  // a cell is skipped only when it sits wholly inside a plate; the plate itself cuts the rest
+  function underPlate(x0, y0, x1, y1) {
+    for (var i = 0; i < plates.length; i++) { var p = plates[i]; if (x0 >= p[0] && y0 >= p[1] && x1 <= p[2] && y1 <= p[3]) return true; }
+    return false;
+  }
+  function drawPlates() {
+    if (!plates.length) return;
+    ctx.save(); ctx.fillStyle = ground; ctx.beginPath();
+    for (var i = 0; i < plates.length; i++) {
+      var p = plates[i], x = p[0] * dpr, y = p[1] * dpr, w = (p[2] - p[0]) * dpr, hh = (p[3] - p[1]) * dpr, rr = Math.min(10 * dpr, w / 2, hh / 2);
+      if (ctx.roundRect) ctx.roundRect(x, y, w, hh, rr); else ctx.rect(x, y, w, hh);
     }
-    if (hug.length !== cols * rows) hug = new Uint8Array(cols * rows); else hug.fill(0);
-    if (!any) return true;
-    var px = hugCtx.getImageData(0, 0, mw, mh).data;
-    for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++) {
-      var a = 0;
-      for (var dy = 0; dy < 2; dy++) for (var dx = 0; dx < 2; dx++) a += px[((j * 2 + dy) * mw + i * 2 + dx) * 4 + 3];
-      if (a > 120) hug[j * cols + i] = 1;
-    }
-    // ring 2: one clear cell of breathing room around the letters; ring 3: a quiet lit edge past it
-    for (var ring = 2; ring <= 3; ring++) for (j = 0; j < rows; j++) for (i = 0; i < cols; i++) {
-      var o = j * cols + i; if (hug[o]) continue;
-      for (var n = 0; n < 8; n++) {
-        var ii = i + [-1, 0, 1, -1, 1, -1, 0, 1][n], jj = j + [-1, -1, -1, 0, 0, 1, 1, 1][n];
-        if (ii >= 0 && jj >= 0 && ii < cols && jj < rows && hug[jj * cols + ii] === ring - 1) { hug[o] = ring; break; }
-      }
-    }    return true;
+    ctx.fill(); ctx.restore();
+  }
+  function insidePlate(x, y) {
+    for (var i = 0; i < plates.length; i++) { var p = plates[i]; if (x >= p[0] && x <= p[2] && y >= p[1] && y <= p[3]) return true; }
+    return false;
   }
 
   // ---- marks drawn by the field itself ------------------------------------
@@ -306,27 +244,22 @@
       }
     }
   }
-  // distance to the nearest object, -1 inside one
-  function objectDist(x, y) {
-    var best = 1e9;
-    for (var i = 0; i < objects.length; i++) {
-      var o = objects[i];
-      var dx = Math.max(o[0] - x, 0, x - o[2]), dy = Math.max(o[1] - y, 0, y - o[3]);
-      if (dx === 0 && dy === 0) return -1;
-      var d = Math.sqrt(dx * dx + dy * dy);
-      if (d < best) best = d;
-    }
-    return best;
-  }
-
   // ---- styles ------------------------------------------------------------
   // Each style fills V (how dense a cell is, 0..1+) and L (ink step 0..3) for the whole grid.
   var V = new Float32Array(0), L = new Uint8Array(0);
-  var shooters = [], flakes = [], drops = [], nextShot = 0;
+  var shooters = [], flakes = [], drops = [], splashes = [], nextShot = 0;
+  var fish = [], pads = [], drips = [], food = null, nextDrip = 0;
   function put(i, j, v, l) {
+    i = Math.round(i); j = Math.round(j);
     if (i < 0 || j < 0 || i >= cols || j >= rows) return;
     var k = j * cols + i; if (v > V[k]) V[k] = v; if (l > L[k]) L[k] = l;
   }
+  function setCell(i, j, v, l) {
+    i = Math.round(i); j = Math.round(j);
+    if (i < 0 || j < 0 || i >= cols || j >= rows) return;
+    var k = j * cols + i; V[k] = v; L[k] = l;
+  }
+  function angTo(from, to) { var d = to - from; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
   function spawnShooter(x, y) {
     var right = x == null ? Math.random() < 0.5 : x < W / 2; // travels right when it starts on the left
     var ang = 0.3 + Math.random() * 0.35;
@@ -337,95 +270,250 @@
       sp: 55 + Math.random() * 45, len: 9 + Math.random() * 12
     });
   }
+  function newDrop(i, top) {
+    var near = hash(i, 3) > 0.62; // near drops are long, fast and bright; far ones short and dim
+    return { y: top ? -Math.random() * rows * 0.25 - 2 : Math.random() * rows * 2 - rows, sp: near ? 26 + Math.random() * 14 : 10 + Math.random() * 10, len: near ? 10 + Math.random() * 12 : 4 + Math.random() * 6, near: near };
+  }
+  function newFish(edge) {
+    var a, x, y;
+    if (edge) { // somewhere just off the page, heading in
+      var side = Math.random() * 4 | 0;
+      x = side === 0 ? -12 : side === 1 ? cols + 12 : Math.random() * cols;
+      y = side === 2 ? -12 : side === 3 ? rows + 12 : Math.random() * rows;
+      a = Math.atan2(rows / 2 - y, cols / 2 - x) + (Math.random() - 0.5) * 0.8;
+    } else { x = Math.random() * cols; y = Math.random() * rows; a = Math.random() * 6.28; }
+    return { x: x, y: y, a: a, sp: 2.4 + Math.random() * 2.2, len: 13 + Math.random() * 7, w: 1.9 + Math.random() * 0.8, ph: Math.random() * 6.3, seed: Math.random() * 500, wd: Math.random() * 100 };
+  }
+  // what each style resets when its entrance starts
+  var PREP = {
+    night: function () { shooters = []; },
+    rain: function () { drops = []; for (var c = 0; c < cols; c++) drops.push(newDrop(c, true)); splashes = []; },
+    snow: function () { flakes.forEach(function (f) { f.y = -Math.random() * rows * 0.3 - 1 + (Math.random() < 0.4 ? Math.random() * rows * 0.35 : 0); }); },
+    koi: function () { fish = []; drips = []; food = null; }
+  };
   var STYLES = {
+    // fog: banks that drift sideways and thin out; during the entrance it condenses from nothing
     drift: function (t) {
-      var thr = 0.62 - opt.density * 0.5;
+      var thr = 0.62 - opt.density * 0.5, e = ent < 1 ? ease(ent) : 1, th = thr + (1.12 - thr) * (1 - e);
       for (var j = 0, k = 0; j < rows; j++) for (var i = 0; i < cols; i++, k++) {
-        var n = noise3(i * 0.055, j * 0.075, t) * 0.65 + noise3(i * 0.16 + 31, j * 0.2 + 7, t * 1.7) * 0.35;
-        V[k] = (n - thr) / (1 - thr); L[k] = V[k] > 0.85 ? 1 : 0;
+        var n = noise3(i * 0.05 + t * 0.5, j * 0.075, t) * 0.62 + noise3(i * 0.14 + 31 - t * 0.3, j * 0.19 + 7, t * 1.7) * 0.3 + noise3(i * 0.4, j * 0.5, t * 3) * 0.08;
+        var v = (n - th) / (1 - th);
+        V[k] = v; L[k] = v > 0.9 ? 2 : v > 0.6 ? 1 : 0;
+        if (e < 1 && v > 0 && v < 0.16) { V[k] = 0.4; L[k] = 2; } // the forming edge glints
       }
     },
     night: function (t, now, dt) {
       var many = 0.988 - opt.density * 0.03;
-      var bandC = rows * 0.15, bandW = rows * 0.2;
+      var bandC = rows * 0.15, bandW = rows * 0.2, band0 = ent < 1 ? seg(0.35, 0.95) : 1;
+      var far = Math.hypot(cols / 2, rows / 2) || 1;
+      V.fill(0); L.fill(0);
       for (var j = 0, k = 0; j < rows; j++) for (var i = 0; i < cols; i++, k++) {
         var h = hash(i, j), v = 0, l = 0;
         // a faint band of dust across the sky
-        var b = (j - (bandC + i * rows / cols * 0.6)) / bandW, band = Math.exp(-b * b);
+        var b = (j - (bandC + i * rows / cols * 0.6)) / bandW, band = Math.exp(-b * b) * band0;
         if (band > 0.05) { var n = noise3(i * 0.09, j * 0.12, t * 0.25); v = Math.max(0, (n - 0.5) * 1.4) * band * 0.45; }
         if (h > many) {
-          var tw = 0.5 + 0.5 * Math.sin(t * (6 + h * 40) + h * 999);
-          v = Math.max(v, 0.12 + tw * 0.35); l = 1;
-          if (h > 0.9975) { v = 0.55 + tw * 0.45; l = tw > 0.6 ? 3 : 2; }
+          var tw = 0.5 + 0.5 * Math.sin(t * (6 + h * 40) + h * 999), sv = 0.12 + tw * 0.35, sl = 1;
+          if (h > 0.9975) { sv = 0.55 + tw * 0.45; sl = tw > 0.6 ? 3 : 2; if (tw > 0.9) { put(i - 1, j, 0.2, 1); put(i + 1, j, 0.2, 1); } }
+          if (ent < 1) { // lit from the middle outwards, each star with a short flare
+            var ti = 0.06 + 0.6 * (Math.hypot(i - cols / 2, j - rows / 2) / far * 0.7 + hash(j, i) * 0.3), age = ent - ti;
+            if (age < 0) sv = 0; else if (age < 0.1) { sv = 1 - age * 4; sl = 3; }
+          }
+          if (sv > v) { v = sv; l = sl; }
         }
-        V[k] = v; L[k] = l;
+        if (v > V[k]) V[k] = v; if (l > L[k]) L[k] = l;
       }
-      if (now > nextShot) { spawnShooter(); nextShot = now + 900 + Math.random() * (5200 - opt.density * 3000); }
+      if (ent < 1) {
+        if (ent > 0.55 && !fired.a) { fired.a = 1; spawnShooter(); spawnShooter(); }
+        if (ent > 0.8 && !fired.b) { fired.b = 1; spawnShooter(); }
+        nextShot = now + 2500;
+      } else if (now > nextShot) { spawnShooter(); nextShot = now + 900 + Math.random() * (5200 - opt.density * 3000); }
       for (var s = shooters.length - 1; s >= 0; s--) {
         var o = shooters[s]; o.i += o.dx * o.sp * dt; o.j += o.dy * o.sp * dt;
         for (var q = 0; q < o.len; q++) {
           var f = 1 - q / o.len;
-          put(Math.round(o.i - o.dx * q), Math.round(o.j - o.dy * q), 0.25 + f * 0.9, q === 0 ? 3 : f > 0.6 ? 2 : 1);
+          put(o.i - o.dx * q, o.j - o.dy * q, 0.25 + f * 0.9, q === 0 ? 3 : f > 0.6 ? 2 : 1);
         }
         if (o.j - o.len > rows || o.i < -o.len || o.i > cols + o.len) shooters.splice(s, 1);
       }
     },
     rain: function (t, now, dt) {
-      if (drops.length !== cols) { drops = []; for (var c = 0; c < cols; c++) drops.push({ y: Math.random() * rows * 2 - rows, sp: 8 + Math.random() * 22, len: 6 + Math.random() * 18 }); }
+      if (drops.length !== cols) { drops = []; for (var c = 0; c < cols; c++) drops.push(newDrop(c, false)); }
       V.fill(0); L.fill(0);
       var gate = 0.05 + (1 - opt.density) * 0.5; // share of columns left dry
+      var on = ent < 1 ? seg(0, 0.75) : 1, sp = 0.4 + opt.speed * 0.12;
       for (var i = 0; i < cols; i++) {
-        var d = drops[i]; d.y += d.sp * dt * (0.4 + opt.speed * 0.12);
-        if (d.y - d.len > rows) { d.y = -Math.random() * rows * 0.6; d.sp = 8 + Math.random() * 22; d.len = 6 + Math.random() * 18; }
         if (hash(i, 7) < gate) continue;
+        if (hash(i, 11) > on) continue; // the shower builds column by column
+        var d = drops[i]; d.y += d.sp * dt * sp;
+        if (d.y - d.len > rows) { drops[i] = d = newDrop(i, true); }
+        if (d.y >= rows && !d.hit) { d.hit = 1; if (d.near || hash(i, (now / 97) | 0) > 0.6) splashes.push({ i: i, t0: now }); }
+        if (d.y < rows) d.hit = 0;
         for (var q = 0; q < d.len; q++) {
           var f = 1 - q / d.len, jj = Math.floor(d.y) - q;
-          put(i, jj, 0.15 + f * 0.75 * (0.6 + 0.4 * hash(i, jj + ((t * 8) | 0))), q === 0 ? 3 : q < 3 ? 2 : 0);
+          put(i, jj, (d.near ? 0.25 : 0.12) + f * (d.near ? 0.75 : 0.35), q === 0 ? (d.near ? 3 : 1) : q < 3 && d.near ? 2 : 0);
         }
       }
+      // splashes where drops land
+      for (var s = splashes.length - 1; s >= 0; s--) {
+        var a = (now - splashes[s].t0) / 320; if (a > 1) { splashes.splice(s, 1); continue; }
+        var x = splashes[s].i, r = 1 + a * 2.5, y = rows - 1 - Math.sin(a * Math.PI) * 1.2;
+        put(x - r, y, 0.5 * (1 - a), 1); put(x + r, y, 0.5 * (1 - a), 1);
+        if (a < 0.4) put(x, rows - 1, 0.6, 2);
+      }
+      if (splashes.length > 120) splashes.splice(0, splashes.length - 120);
     },
     tide: function (t) {
-      var amp = 2 + opt.density * 5;
+      var e = ent < 1 ? ease(ent) : 1;
+      var amp = (2 + opt.density * 5) * (1 + (1 - e) * 0.8), level = rows * (1.08 - 0.58 * e);
       for (var i = 0; i < cols; i++) {
-        var surf = rows * 0.5 + amp * Math.sin(i * 0.07 + t * 4) + amp * 0.6 * Math.sin(i * 0.023 - t * 2.6) + 1.2 * noise3(i * 0.2, 0, t * 3);
+        var w1 = Math.sin(i * 0.07 + t * 4), surf = level + amp * w1 + amp * 0.6 * Math.sin(i * 0.023 - t * 2.6) + 1.2 * noise3(i * 0.2, 0, t * 3);
+        var crest = w1 > 0.82; // spray flies off the tops of the waves
         for (var j = 0; j < rows; j++) {
           var k = j * cols + i, depth = j - surf, v = 0, l = 0;
-          if (depth > -0.6 && depth < 0.8) { v = 0.95; l = 2; }
+          if (depth > -0.6 && depth < 0.8) { v = 0.95; l = 3; }
           else if (depth > 0) {
             var n = noise3(i * 0.08 - t * 0.6, j * 0.25, t * 0.8);
-            v = Math.max(0, n - 0.18 - depth * 0.008) * 1.6; l = depth < 4 ? 1 : 0;
-          } else if (depth > -2.5 && noise3(i * 0.5, t * 6, 3) > 0.72) { v = 0.25; }
+            v = Math.max(0, n - 0.18 - depth * 0.008) * 1.6; l = depth < 3 ? 2 : depth < 8 ? 1 : 0;
+          } else if (depth > -2.5 && noise3(i * 0.5, t * 6, 3) > 0.72) { v = 0.25; l = 1; }
+          else if (crest && depth > -4 && hash(i, j + ((t * 20) | 0)) > 0.86) { v = 0.3; l = 1; }
           V[k] = v; L[k] = l;
         }
       }
     },
     contour: function (t) {
-      var steps = 6 + opt.density * 10;
+      var steps = 6 + opt.density * 10, e = ent < 1 ? ent * 1.15 : 9;
       for (var j = 0, k = 0; j < rows; j++) for (var i = 0; i < cols; i++, k++) {
         var n = noise3(i * 0.028, j * 0.04, t * 0.35) * 0.75 + noise3(i * 0.07, j * 0.1, t * 0.5 + 9) * 0.25;
         var f = n * steps, fr = f - Math.floor(f), dd = Math.min(fr, 1 - fr);
-        var major = (Math.floor(f + 0.5) % 4) === 0;
-        if (dd < 0.11) { V[k] = (major ? 0.75 : 0.35) + (0.11 - dd) * 2; L[k] = major ? 2 : 0; }
-        else { V[k] = 0; L[k] = 0; }
+        var idx = Math.floor(f + 0.5), major = (idx % 4) === 0;
+        V[k] = 0; L[k] = 0;
+        if (dd < 0.11) {
+          var lv = idx / steps; // lowest ground first; the newest line is drawn with a bright pen
+          if (lv > e) continue;
+          V[k] = (major ? 0.75 : 0.35) + (0.11 - dd) * 2; L[k] = major ? 2 : 0;
+          if (e - lv < 0.07) { V[k] = 1; L[k] = 3; }
+        } else if (major && dd < 0.2 && hash(i, j) > 0.93) { V[k] = 0.12; } // a dotted shoulder beside the main lines
       }
     },
     snow: function (t, now, dt) {
-      var want = Math.round(cols * rows * (0.004 + opt.density * 0.02));
-      while (flakes.length < want) flakes.push({ x: Math.random() * cols, y: Math.random() * rows, sp: 2 + Math.random() * 5, ph: Math.random() * 6.3, big: Math.random() < 0.2 });
+      var want = Math.round(cols * rows * (0.007 + opt.density * 0.026));
+      while (flakes.length < want) flakes.push({ x: Math.random() * cols, y: ent < 1 ? -Math.random() * rows * 0.3 : Math.random() * rows, sp: 1.5 + Math.random() * 5, ph: Math.random() * 6.3, big: Math.random() < 0.2 });
       if (flakes.length > want) flakes.length = want;
       V.fill(0); L.fill(0);
-      for (var s = 0; s < flakes.length; s++) {
-        var f = flakes[s]; f.y += f.sp * dt * (0.4 + opt.speed * 0.12); f.x += Math.sin(t * 3 + f.ph) * dt * 1.5;
+      var live = ent < 1 ? Math.round(flakes.length * (0.25 + 0.75 * seg(0, 0.5))) : flakes.length, sp = (0.4 + opt.speed * 0.12) * (ent < 1 ? 1 + 2.2 * (1 - ease(ent)) : 1); // a flurry that settles into a slow fall
+      for (var s = 0; s < live; s++) {
+        var f = flakes[s], g = f.big ? 1.5 : 1; f.y += f.sp * g * dt * sp; f.x += Math.sin(t * 3 + f.ph) * dt * 1.5 * g;
         if (f.y > rows) { f.y = -1; f.x = Math.random() * cols; }
-        put(Math.round(f.x), Math.round(f.y), f.big ? 0.75 : 0.3, f.big ? 2 : 1);
+        if (f.big) { put(f.x, f.y, 0.75, 3); put(f.x - 1, f.y, 0.22, 1); put(f.x + 1, f.y, 0.22, 1); } else put(f.x, f.y, f.sp > 4 ? 0.35 : 0.18, f.sp > 4 ? 1 : 0);
       }
-      // a quiet drift along the bottom
+      // the drift along the bottom, with the odd glint
+      var hgt0 = ent < 1 ? seg(0.3, 1) : 1;
       for (var i = 0; i < cols; i++) {
-        var hgt = 1.5 + 1.5 * noise3(i * 0.06, 0, 5);
-        for (var q = 0; q < hgt; q++) put(i, rows - 1 - q, 0.5 - q * 0.12, 0);
+        var hgt = (1.5 + 2 * noise3(i * 0.05, 0, 5)) * hgt0;
+        for (var q = 0; q < hgt; q++) put(i, rows - 1 - q, 0.55 - q * 0.1, q < hgt - 1 ? 1 : 0);
+        if (hgt0 > 0.5 && hash(i, (t * 6) | 0) > 0.985) put(i, rows - Math.ceil(hgt), 0.8, 3);
+      }
+    },
+    // a pond seen from above: light on the water, lily pads, koi, and rings where things touch
+    koi: function (t, now, dt) {
+      var e = ent < 1 ? ent : 1, sp = 0.35 + opt.speed * 0.13;
+      var water = ent < 1 ? seg(0.12, 0.7) : 1;
+      for (var j = 0, k = 0; j < rows; j++) for (var i = 0; i < cols; i++, k++) {
+        var n = noise3(i * 0.06 + t * 0.25, j * 0.08 - t * 0.15, t * 0.5), m = Math.abs(n - 0.5);
+        V[k] = m < 0.022 && water > hash(i, j) ? 0.16 + (0.022 - m) * 6 : 0; L[k] = 0; // the net of light on moving water
+      }
+      // rings on the water
+      if (ent < 1 && !fired.drop) { fired.drop = 1; drips.push({ x: cols / 2, y: rows / 2, t0: now, big: 1 }); }
+      if (ent >= 1 && now > nextDrip) { drips.push({ x: Math.random() * cols, y: Math.random() * rows, t0: now }); nextDrip = now + 2500 + Math.random() * 4000; }
+      for (var d = drips.length - 1; d >= 0; d--) {
+        var dr = drips[d], age = (now - dr.t0) / 1000, life = dr.big ? 2.4 : 1.6;
+        if (age > life) { drips.splice(d, 1); continue; }
+        for (var rn = 0; rn < (dr.big ? 3 : 2); rn++) {
+          var rad = (age - rn * 0.28) * (dr.big ? 16 : 7); if (rad <= 0) continue;
+          var fade = 1 - age / life, stepA = 0.9 / rad;
+          for (var a = 0; a < 6.283; a += stepA) put(dr.x + Math.cos(a) * rad, dr.y + Math.sin(a) * rad, 0.2 + fade * 0.5, fade > 0.5 ? 2 : 1);
+        }
+      }
+      // fish
+      var want = Math.round(3 + opt.density * 6);
+      if (ent < 1) { if (e > 0.2) while (fish.length < want) fish.push(newFish(true)); }
+      else { var init = !fish.length; while (fish.length < want) fish.push(newFish(!init)); if (fish.length > want) fish.length = want; }
+      if (food && now - food.t0 > 5000) food = null;
+      var cx = cols / 2, cy = rows / 2;
+      for (var fi = 0; fi < fish.length; fi++) {
+        var o = fish[fi], boost = 1;
+        o.wd += dt * 0.5;
+        var steer = (noise3(o.wd, o.seed, 0.5) - 0.5) * 2.4;
+        var mx = cols * 0.12 + 4, my = rows * 0.14 + 4;
+        if (o.x < mx || o.x > cols - mx || o.y < my || o.y > rows - my) steer += angTo(o.a, Math.atan2(cy - o.y, cx - o.x)) * 1.4;
+        if (food) { var fd = Math.hypot(food.x - o.x, food.y - o.y); if (fd < 40) { steer += angTo(o.a, Math.atan2(food.y - o.y, food.x - o.x)) * 2.6; boost = fd > 3 ? 2 : 0.5; } }
+        else if (opt.pointer && pointerOn > 0.5) { var pxc = sx / opt.cell, pyc = sy / opt.cell, pd = Math.hypot(pxc - o.x, pyc - o.y); if (pd < 18) steer += angTo(o.a, Math.atan2(pyc - o.y, pxc - o.x)) * 0.6; }
+        for (var oj = 0; oj < fish.length; oj++) if (oj !== fi) { var q2 = fish[oj], dd2 = Math.hypot(q2.x - o.x, q2.y - o.y); if (dd2 < o.len * 0.7) steer -= angTo(o.a, Math.atan2(q2.y - o.y, q2.x - o.x)) * 0.9; }
+        o.a += Math.max(-2.2, Math.min(2.2, steer)) * dt;
+        var v0 = o.sp * sp * boost; o.x += Math.cos(o.a) * v0 * dt; o.y += Math.sin(o.a) * v0 * dt;
+        o.ph += dt * (3 + v0 * 0.9);
+        drawFish(o);
+      }
+      // lily pads float over the fish
+      if (!pads.length && cols) { var np = 2 + Math.round(opt.density * 3); for (var pi = 0; pi < np; pi++) pads.push({ x: Math.random() * cols, y: Math.random() * rows, r: 3 + Math.random() * 3.5, a: Math.random() * 6.3, s: hash(pi, 9) }); }
+      var pin = ent < 1 ? seg(0.3, 0.8) : 1;
+      for (var p2 = 0; p2 < pads.length; p2++) {
+        var pd2 = pads[p2], R = pd2.r * pin; if (R < 0.6) continue;
+        pd2.x += Math.sin(t * 0.7 + pd2.s * 9) * dt * 0.15; pd2.y += Math.cos(t * 0.5 + pd2.s * 7) * dt * 0.1; pd2.a += dt * 0.03;
+        for (var yy = -Math.ceil(R); yy <= R; yy++) for (var xx = -Math.ceil(R); xx <= R; xx++) {
+          var dist = Math.hypot(xx, yy); if (dist > R) continue;
+          var ang = angTo(pd2.a, Math.atan2(yy, xx)); if (Math.abs(ang) < 0.32 && dist > R * 0.15) continue; // the notch
+          var rim = dist > R - 1;
+          setCell(pd2.x + xx, pd2.y + yy, rim ? 0.7 : 0.32 + 0.12 * hash(xx + 50, yy + 50), rim ? 2 : 1);
+        }
       }
     }
   };
+  // a koi from above: a body that swings in a travelling wave, a fanned tail, two fins, and
+  // markings in bright and dim patches
+  function drawFish(o) {
+    // a koi seen from above: round head, body widest a third of the way back, a thin
+    // waist, then a forked tail that sweeps with the swimming wave
+    var ca = Math.cos(o.a), sa = Math.sin(o.a), nx = -sa, ny = ca, len = o.len, w = o.w;
+    var wave = function (u) { return Math.sin(o.ph - u * 3.2) * u * u * 1.5; };
+    var radius = function (u) { return u < 0.3 ? w * Math.sqrt(Math.max(0.05, u / 0.3)) * (0.75 + u / 0.3 * 0.25) : w * (1 - Math.pow((u - 0.3) / 0.5, 1.6) * 0.78); };
+    // first a thin band of open water around the body, so the shape reads against the light on the water
+    for (var s0 = 0; s0 <= len * 0.8; s0 += 0.5) {
+      var u1 = s0 / len, o1 = wave(u1), cx1 = o.x - ca * s0 + nx * o1, cy1 = o.y - sa * s0 + ny * o1, r1 = radius(u1) + 1.1, ri1 = Math.ceil(r1);
+      for (var y1 = -ri1; y1 <= ri1; y1++) for (var x1 = -ri1; x1 <= ri1; x1++) {
+        var gx = Math.round(cx1) + x1, gy = Math.round(cy1) + y1;
+        if (Math.hypot(gx - cx1, gy - cy1) <= r1) setCell(gx, gy, 0, 0);
+      }
+    }
+    for (var s = 0; s <= len * 0.8; s += 0.4) {
+      var u = s / len, off = wave(u);
+      var bx = o.x - ca * s + nx * off, by = o.y - sa * s + ny * off;
+      var r = radius(u);
+      var ri = Math.ceil(r), spot = noise3(u * 2.6 + o.seed, o.seed * 0.37, 1.7) > 0.52;
+      for (var dy = -ri; dy <= ri; dy++) for (var dx = -ri; dx <= ri; dx++) {
+        var cxp = Math.round(bx) + dx, cyp = Math.round(by) + dy, d = Math.hypot(cxp - bx, cyp - by);
+        if (d > r + 0.15) continue;
+        var edge = d > r - 0.85;
+        put(cxp, cyp, edge ? 0.62 : spot ? 0.97 : 0.8, edge ? 2 : spot ? 3 : 2);
+      }
+      if (Math.abs(u - 0.24) < 0.021) { // pectoral fins, sweeping back and flapping
+        var fl = w * 1.15 + Math.sin(o.ph * 1.3) * 0.5;
+        for (var q = 0.4; q < fl; q += 0.45) {
+          var bk = q * 0.7;
+          put(bx + nx * (r + q) - ca * bk, by + ny * (r + q) - sa * bk, 0.42, 1);
+          put(bx - nx * (r + q) - ca * bk, by - ny * (r + q) - sa * bk, 0.42, 1);
+        }
+      }
+    }
+    // the tail: two lobes from the waist, opening into a V
+    var u0 = 0.78, s0 = len * u0, off0 = wave(u0), tx = o.x - ca * s0 + nx * off0, ty = o.y - sa * s0 + ny * off0;
+    var bend = Math.sin(o.ph - 3.0) * 0.35, ta = o.a + bend;
+    for (var side = -1; side <= 1; side += 2) {
+      var la = ta + Math.PI + side * 0.5, ll = len * 0.3;
+      for (var t = 0; t <= ll; t += 0.45) put(tx + Math.cos(la) * t, ty + Math.sin(la) * t, t > ll - 0.7 ? 0.4 : 0.55, 1);
+    }
+  }
 
   // ---- drawing -----------------------------------------------------------
   function frame(now) {
@@ -434,7 +522,7 @@
     var c = opt.cell, cd = c * dpr;
     ctx.fillStyle = ground; ctx.fillRect(0, 0, canvas.width, canvas.height);
     if (!atlas || !cols) return;
-    if (V.length !== cols * rows) { V = new Float32Array(cols * rows); L = new Uint8Array(cols * rows); drops = []; }
+    if (V.length !== cols * rows) { V = new Float32Array(cols * rows); L = new Uint8Array(cols * rows); }
     (STYLES[opt.style] || STYLES.drift)(t, now, dt);
 
     sx += (px - sx) * 0.35; sy += (py - sy) * 0.35;
@@ -447,25 +535,14 @@
       ringNow.push([rings[q].x, rings[q].y, age * rings[q].v, 1 - age / rings[q].life, rings[q].s]);
     }
 
-    var nr = RAMP.length - 1;
+    var nr = RAMP.length - 1, np = plates.length;
     for (var j = 0, k = 0; j < rows; j++) {
       var y = j * c + c / 2;
       for (var i = 0; i < cols; i++, k++) {
         var x = i * c + c / 2;
-        var edge = false;
-        if (reveal < 1) {
-          var s0 = intro.S && intro.S.length === cols * rows ? intro.S[k] : hash(i, j);
-          if (s0 > reveal && !(intro.kind === 'stars' && L[k] >= 2)) continue;
-          edge = reveal - s0 < EDGE;
-        }
-        var od = objects.length ? objectDist(x, y) : 1e9;
-        if (od < 0) continue;
-        var hg = hug.length === cols * rows ? hug[k] : 0;
-        if (hg === 1 || hg === 2) continue;
-        var v = V[k], lvl = L[k];
-        if (od < c * 0.5) v = Math.max(v, 0.16); // one quiet cell of edge, so objects sit in the field
-        if (hg === 3) { v = Math.max(v, 0.2); } // a quiet edge, one cell away from the letters
+        if (np && underPlate(i * c, j * c, i * c + c, j * c + c)) continue;
         if (marks.length && markCovers(i, j)) continue; // the mark draws its own, finer characters here
+        var v = V[k], lvl = L[k];
         if (opt.pointer && pointerOn > 0.01) {
           var dx = x - sx, dy = y - sy, d2 = dx * dx + dy * dy;
           if (d2 < R2) {
@@ -478,15 +555,14 @@
           var dd = Math.abs(Math.sqrt(ex * ex + ey * ey) - rg[2]), band = 26 * rg[4];
           if (dd < band) { var g2 = (1 - dd / band) * rg[3]; v += g2 * 1.1; lvl = Math.max(lvl, g2 > 0.5 ? 3 : g2 > 0.2 ? 2 : 1); }
         }
-        if (edge) { v = Math.max(v, 0.45 + hash(j, i) * 0.5); lvl = 3; }
         if (v <= 0.02) continue;
         var ch = Math.min(nr, 1 + ((v * nr) | 0));
         glyph(ch, lvl, i * cd, j * cd);
       }
     }
-    if (intro.streaks.length) { drawStreaks(now); if (now - intro.w0 > intro.warpDur) intro.streaks = []; }
     if (marks.length) drawMarks(now, t);
     glowPass();
+    drawPlates();
   }
 
   // Bloom: shrink the frame, blur it a little, and add it back on top with 'lighter', twice
@@ -514,7 +590,7 @@
     var budget = 1000 / (opt.cap || 60);
     if (now - last < budget - 1.5) return; // hold the cap (60 fps by default) on faster screens
     last = now;
-    if (reveal < 1) reveal = now < intro.t0 ? 0 : Math.min(1, (now - intro.t0) / intro.dur * (1 + EDGE));
+    if (ent < 1) ent = Math.min(1, (now - entT0) / entDur);
     var c0 = performance.now(); frame(now); fps.cost = performance.now() - c0;
     fps.n++; if (now - fps.t0 >= 1000) { fps.value = Math.round(fps.n * 1000 / (now - fps.t0)); fps.n = 0; fps.t0 = now;
       // a device that can't keep up: three slow seconds in a row, then say so once
@@ -522,7 +598,7 @@
   }
   function play() {
     if (running || document.hidden) return;
-    if (reduced.matches || opt.cap === 0) { reveal = 1; intro.streaks = []; frame(performance.now()); return; }
+    if (reduced.matches || opt.cap === 0) { ent = 1; frame(performance.now()); return; }
     running = true; last = 0; lastFrame = 0; raf = requestAnimationFrame(loop);
   }
   function pause() { running = false; cancelAnimationFrame(raf); }
@@ -534,15 +610,20 @@
   document.addEventListener('pointerleave', function () { pointerTarget = 0; });
   addEventListener('blur', function () { pointerTarget = 0; });
   addEventListener('pointerdown', function (e) {
-    pressX = e.clientX; pressY = e.clientY;
+    var onPage = e.target.closest && e.target.closest('[data-object], [data-hug], a, button, input');
     if (opt.ripple) pulse(e.clientX, e.clientY, 1);
-    if (opt.style === 'night' && !(e.target.closest && e.target.closest('[data-object]'))) spawnShooter(e.clientX, e.clientY);
+    if (onPage || insidePlate(e.clientX, e.clientY)) return;
+    if (opt.style === 'night') spawnShooter(e.clientX, e.clientY);
+    if (opt.style === 'koi') { // feed the fish: a ring where it lands and they come to it
+      var fx = e.clientX / opt.cell, fy = e.clientY / opt.cell;
+      food = { x: fx, y: fy, t0: performance.now() }; drips.push({ x: fx, y: fy, t0: performance.now() });
+    }
   }, { passive: true });
   addEventListener('resize', resize);
   document.addEventListener('visibilitychange', function () { document.hidden ? pause() : play(); });
   new MutationObserver(function () { readTheme(); if (!running) frame(performance.now()); })
     .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  setInterval(scanObjects, 200); // parts move as they load, so look again often but cheaply
+  setInterval(scanObjects, 150); // parts move as they load and animate, so look again often but cheaply
 
   function pulse(x, y, s) {
     if (reduced.matches) return;
@@ -555,24 +636,26 @@
     mount: function (parent) {
       (parent || document.body).prepend(canvas);
       readTheme(); resize();
-      if (document.fonts) document.fonts.ready.then(function () { markCache = {}; buildAtlas(); });
+      if (document.fonts) document.fonts.ready.then(function () { markCache = {}; buildAtlas(); plateSig = ''; scanObjects(); });
       play();
     },
     set: function (o) {
       var rebuild = o.cell != null && o.cell !== opt.cell;
-      var reglow = o.bloom != null && o.bloom !== opt.bloom;
       var restyle = o.style && o.style !== opt.style && cols;
       var capped = o.cap != null && o.cap !== opt.cap;
+      var reclear = o.clear != null && o.clear !== opt.clear;
       for (var k in o) if (o[k] != null) opt[k] = o[k];
       if (rebuild) resize();
+      if (reclear) { plateSig = ''; scanObjects(); }
       // a new style arrives with its own entrance
-      if (restyle) { shooters = []; flakes = []; drops = []; if (!reduced.matches && opt.cap !== 0) startIntro('match'); }
+      if (restyle) { shooters = []; flakes = []; drops = []; fish = []; pads = []; drips = []; splashes = []; if (!reduced.matches && opt.cap !== 0) startIntro('field'); }
       if (capped) { pause(); play(); }
-      if (reglow && !running) frame(performance.now());
       if (!running) frame(performance.now());
     },
     pulse: pulse,
-    intro: function (kind, x, y) { if (reduced.matches || opt.cap === 0) { reveal = 1; return 0; } var ms = startIntro(kind || 'scatter', x, y); play(); return ms; },
+    // kind: 'field' (the background's own entrance), 'quick' (the same at twice the pace)
+    intro: function (kind) { if (reduced.matches || opt.cap === 0) { ent = 1; return 0; } var ms = startIntro(kind === 'quick' ? 'quick' : 'field'); play(); return ms; },
+    entering: function () { return ent < 1; },
     onSlow: function (f) { onSlow = f; },
     rescan: scanObjects,
     marks: MARKS,

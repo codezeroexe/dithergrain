@@ -36,17 +36,18 @@
     { value: 'rain', title: 'Rain', text: 'Columns of characters falling.' },
     { value: 'tide', title: 'Tide', text: 'A sea line that rises and breaks.' },
     { value: 'contour', title: 'Contour', text: 'Height lines that shift like a map of moving ground.' },
-    { value: 'snow', title: 'Snow', text: 'Slow flakes, settling at the bottom.' }
+    { value: 'snow', title: 'Snow', text: 'Slow flakes, settling at the bottom.' },
+    { value: 'koi', title: 'Koi pond', text: 'Koi swimming under lily pads in moving water. Press the water to feed them.' }
   ];
   var DEFAULTS = {
     v: 2, field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
     theme: 'dark', clock: 'sans', hours: '24 h', engine: 'Google',
-    intro: 'Match', introWhen: 'First tab', motion: 1, effects: 'Full', idle: false, bloom: false, bloomAmount: 60, rotate: 'Never', greetClock: true,
+    intro: 'Field', introWhen: 'First tab', motion: 1, effects: 'Full', idle: false, bloom: false, bloomAmount: 60, rotate: 'Never', greetClock: true,
     shortcuts: true, focus: false, city: null,
     hero: 'clock', clockStyle: 'dither', seconds: false, heroSize: 100,
     logoKind: 'grain', logoText: 'Dithergrain', logoImage: null, logoGrain: 'coarse',
     align: 'left', valign: 'middle', gap: 'Tight', showDate: true, showSearch: true, hints: true, showName: true,
-    infoPlace: 'corner', infoBox: true, infoTime: true, showWeather: true, infoFace: 'mono', greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
+    infoPlace: 'corner', space: 'Normal', infoTime: true, showWeather: true, infoFace: 'mono', greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
     btnFocus: true, btnTheme: true, btnSettings: true, ripples: false, changeAnim: true,
     searchStyle: 'Brackets', advanced: false, logoFace: 'pixel', logoWord: true, userName: '', greetLines: 'two', searchSize: 'M', tile: 'S', linksPlace: 'top',
     links: [
@@ -363,21 +364,21 @@
   var SIZE = { S: 'sm', M: 'md', L: 'lg' };
   function Shortcuts(p) {
     var drag = useRef(null), size = SIZE[p.tile] || 'sm';
-    return h('div', { className: 'brk z-' + size + (p.edit ? ' edit' : ''), 'data-object': '', role: 'list', 'aria-label': 'Shortcuts' },
+    return h('div', { className: 'brk z-' + size + (p.edit ? ' edit' : ''), role: 'list', 'aria-label': 'Shortcuts' },
       p.links.map(function (l, i) {
         if (isFolder(l)) return null; // folder buttons live in the top row
         if (p.edit) {
           return h('div', {
-            key: l.url + i, className: 'bi', role: 'listitem', draggable: true,
+            key: l.url + i, className: 'bi', 'data-object': '', role: 'listitem', draggable: true,
             onDragStart: function (e) { drag.current = i; e.dataTransfer.effectAllowed = 'move'; },
             onDragOver: function (e) { e.preventDefault(); },
             onDrop: function (e) { e.preventDefault(); if (drag.current != null && drag.current !== i) p.move(drag.current, i); drag.current = null; }
           }, h('span', { className: 'd-btn d-btn-secondary d-btn-' + size + ' bl still', style: { '--n': 0 } }, h('i', null, '['), h('span', null, l.name), h('i', null, ']')),
             h(D.RemoveButton, { dither: false, onRemove: function () { p.remove(i); } }, 'Remove'));
         }
-        return h('div', { key: l.url + i, role: 'listitem', className: 'bi' }, h(BracketLink, { href: l.url, size: size, title: domain(l.url) }, l.name));
+        return h('div', { key: l.url + i, role: 'listitem', className: 'bi', 'data-object': '', onContextMenu: function (e) { p.onMenu && p.onMenu(i, e); } }, h(BracketLink, { href: l.url, size: size, title: domain(l.url) }, l.name));
       }),
-      h('div', { key: 'add', role: 'listitem', className: 'bi' }, h(BracketLink, { size: size, variant: 'quiet', onClick: p.onAdd }, '+ Add'))
+      h('div', { key: 'add', role: 'listitem', className: 'bi', 'data-object': '' }, h(BracketLink, { size: size, variant: 'quiet', onClick: p.onAdd }, '+ Add'))
     );
   }
 
@@ -489,7 +490,7 @@
       var label = l.folder ? l.name + '/' : l.name;
       if (p.edit) {
         return h('div', {
-          key: linkKey(l, i), className: 'bi', role: 'listitem', draggable: true,
+          key: linkKey(l, i), className: 'bi', 'data-object': '', role: 'listitem', draggable: true,
           onDragStart: function (e) { drag.current = i; e.dataTransfer.effectAllowed = 'move'; },
           onDragOver: function (e) { e.preventDefault(); },
           onDrop: function (e) { e.preventDefault(); if (drag.current != null && drag.current !== i) p.move(drag.current, i); drag.current = null; }
@@ -497,19 +498,59 @@
           h(D.RemoveButton, { dither: false, onRemove: function () { p.remove(i); } }, 'Remove'));
       }
       if (l.folder) {
-        return h('div', { key: linkKey(l, i), role: 'listitem', className: 'bi' },
+        return h('div', { key: linkKey(l, i), role: 'listitem', className: 'bi', 'data-object': '', onContextMenu: function (e) { setMenu(null); p.onMenu && p.onMenu(i, e); } },
           h(BracketLink, { size: size, title: l.name + ' (folder)', expanded: !!(menu && menu.fid === l.fid), onClick: function (e) { openFolder(l, e); } }, label));
       }
-      return h('div', { key: linkKey(l, i), role: 'listitem', className: 'bi' }, h(BracketLink, { href: l.url, size: size, title: l.name + ' (' + domain(l.url) + ')' }, label));
+      return h('div', { key: linkKey(l, i), role: 'listitem', className: 'bi', 'data-object': '', onContextMenu: function (e) { setMenu(null); p.onMenu && p.onMenu(i, e); } }, h(BracketLink, { href: l.url, size: size, title: l.name + ' (' + domain(l.url) + ')' }, label));
     });
     var close = function () { setMenu(null); };
-    return h('div', { className: 'tb-wrap', ref: wrap }, h('nav', { className: 'tb z-' + size + (p.edit ? ' edit' : ''), 'aria-label': 'Shortcuts', 'data-object': '' },
+    return h('div', { className: 'tb-wrap faced', ref: wrap, style: p.face }, h('nav', { className: 'tb z-' + size + (p.edit ? ' edit' : ''), 'aria-label': 'Shortcuts' },
       h('div', { className: 'tb-row' + (widths ? '' : ' measuring'), ref: row, role: 'list', style: cap ? { '--cap': cap + 'px' } : null }, items),
-      h('div', { className: 'tb-end', ref: more },
+      h('div', { className: 'tb-end', ref: more, 'data-object': '' },
         p.edit ? h(BracketLink, { size: size, variant: 'primary', onClick: function () { p.setEdit(false); } }, 'Done')
           : h(BracketLink, { size: size, onClick: function () { setMenu(menu === 'more' ? null : 'more'); }, expanded: menu === 'more' }, spill.length ? 'More ' + spill.length : 'More'),
         menu === 'more' ? h(MoreMenu, { spill: spill, links: p.links, setLinks: p.setLinks, toast: p.toast, onEdit: function () { close(); p.setEdit(true); }, onAdd: function () { close(); p.onAdd(); } }) : null)),
       menu && menu.fid ? h(FolderMenu, { fid: menu.fid, name: menu.name, left: menu.left, toast: p.toast }) : null);
+  }
+  // Right-click on a shortcut: open, rename, move or remove it. Works on every shortcut,
+  // the starter ones included.
+  function LinkMenu(p) {
+    var l = p.links[p.at.i], ref = useRef(null);
+    var rn = useState(null), name = rn[0], setName = rn[1];
+    var ps = useState({ x: p.at.x, y: p.at.y }), pos = ps[0], setPos = ps[1];
+    useLayoutEffect(function () {
+      var el = ref.current; if (!el) return;
+      var r = el.getBoundingClientRect(), x = Math.min(p.at.x, innerWidth - r.width - 8), y = p.at.y + r.height > innerHeight - 8 ? Math.max(8, p.at.y - r.height) : p.at.y;
+      if (x !== pos.x || y !== pos.y) setPos({ x: Math.max(8, x), y: y });
+    });
+    useEffect(function () {
+      function key(e) { if (e.key === 'Escape') p.onClose(); }
+      function down(e) { if (ref.current && !ref.current.contains(e.target)) p.onClose(); }
+      function gone() { p.onClose(); }
+      addEventListener('keydown', key); addEventListener('pointerdown', down, true); addEventListener('resize', gone); addEventListener('blur', gone);
+      var f = ref.current && ref.current.querySelector('button'); f && f.focus();
+      return function () { removeEventListener('keydown', key); removeEventListener('pointerdown', down, true); removeEventListener('resize', gone); removeEventListener('blur', gone); };
+    }, []);
+    if (!l) return null;
+    var i = p.at.i, last = p.links.length - 1;
+    function act(fn) { return function () { fn(); p.onClose(); }; }
+    function save() { var n = (name || '').trim().slice(0, 60); if (n && n !== l.name) p.rename(i, n); p.onClose(); }
+    var items = [];
+    if (!l.folder) {
+      items.push(['open', 'Open in new tab', function () { window.open(l.url, '_blank', 'noopener,noreferrer'); }]);
+      items.push(['copy', 'Copy address', function () { navigator.clipboard && navigator.clipboard.writeText(l.url).then(function () { p.toast('Address copied'); }, function () {}); }]);
+    }
+    items.push(['rename', 'Rename', null]);
+    if (i > 0) items.push(['left', p.row ? 'Move left' : 'Move earlier', function () { p.move(i, i - 1); }]);
+    if (i < last) items.push(['right', p.row ? 'Move right' : 'Move later', function () { p.move(i, i + 1); }]);
+    return h('div', { className: 'tb-menu ctx faced', ref: ref, role: 'menu', 'aria-label': l.name, style: Object.assign({ left: pos.x + 'px', top: pos.y + 'px' }, p.face) },
+      h('p', { className: 'fm-t' }, l.folder ? l.name + '/' : l.name, l.folder ? null : h('small', null, domain(l.url))),
+      name != null ? h('div', { className: 'ren' },
+        h('input', { className: 'tin', autoFocus: true, value: name, maxLength: 60, 'aria-label': 'New name', onChange: function (e) { setName(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') save(); } }),
+        h(D.Button, { variant: 'primary', size: 'sm', onClick: save }, 'Save'))
+        : h('ul', null, items.map(function (it) {
+          return h('li', { key: it[0] }, h('button', { type: 'button', role: 'menuitem', className: 'mi', onClick: it[0] === 'rename' ? function () { setName(l.name); } : act(it[2]) }, it[1]));
+        }).concat([h('li', { key: 'rm', className: 'danger' }, h('button', { type: 'button', role: 'menuitem', className: 'mi', onClick: act(function () { p.remove(i); }) }, 'Remove'))])));
   }
   function menuEntry(key, name, url, pin) {
     return h('li', { key: key },
@@ -627,16 +668,13 @@
 
   // ---- settings data --------------------------------------------------------
   var SEARCH_STYLES = ['Brackets', 'Outline', 'Filled', 'Line', 'Pill', 'Bare'];
-  var INTROS = ['Match', 'Warp', 'Bloom', 'Drop', 'Scatter', 'Sweep', 'None'];
+  var INTROS = ['Field', 'Quick', 'None'];
   var INTRO_TEXT = {
-    Match: 'Each background has its own: stars light up and shoot across on Night, rain pours down on Rain, the sea rises on Tide, snow settles on Snow, the map draws itself on Contour, fog rolls in on Drift.',
-    Warp: 'Streaks fly out of the middle and brake. The field fills in behind them, then the page arrives piece by piece.',
-    Bloom: 'The field seeps in as growing blobs from the middle, then the page arrives piece by piece.',
-    Drop: 'Bands of grain fall from the top, middle bands first, then the page arrives piece by piece.',
-    Scatter: 'Cells appear at random, then the page arrives piece by piece.',
-    Sweep: 'One dither sweep over the whole page.',
+    Field: 'The background builds itself: stars ignite on Night, the shower starts on Rain, the sea rises on Tide, lines draw in on Contour, snow starts falling on Snow, fog gathers on Drift, a drop ripples out and the koi swim in on Koi pond. Then the page arrives.',
+    Quick: 'The same, at double speed.',
     None: 'Everything is there at once.'
   };
+  var SPACE = { Tight: 6, Normal: 12, Roomy: 20 };
   var FACES = {
     sans: { font: '"Geist", system-ui, sans-serif', weight: 550, ls: -0.055 },
     mono: { font: '"Geist Mono", ui-monospace, monospace', weight: 500, ls: -0.06 },
@@ -718,7 +756,8 @@
             row('Theme', null, seg('theme', ['Dark', 'Light'], { Dark: 'dark', Light: 'light' })),
             row('Position', 'Where the center piece, search and shortcuts sit', seg('align', ['Left', 'Center', 'Right'], { Left: 'left', Center: 'center', Right: 'right' })),
             adv ? row('Height', null, seg('valign', ['Top', 'Middle', 'Bottom'], { Top: 'top', Middle: 'middle', Bottom: 'bottom' })) : null,
-            adv ? row('Spacing', null, seg('gap', ['Tight', 'Normal', 'Roomy'])) : null,
+            adv ? row('Spacing', 'Between the clock, search and shortcuts', seg('gap', ['Tight', 'Normal', 'Roomy'])) : null,
+            row('Clear space', 'The empty margin the field keeps around text and buttons', seg('space', ['Tight', 'Normal', 'Roomy'])),
             row('Focus mode', 'Just the center piece and search', sw('focus', 'Focus mode'))
           ]),
           group('Field', [
@@ -727,7 +766,7 @@
             adv ? row('Density', null, num('density', 0, 100, 5, '%')) : null,
             row('Light under the pointer', null, sw('pointer', 'Light under the pointer')),
             adv ? row('Ripples', 'On click and typing', sw('ripples', 'Ripples')) : null,
-            adv ? row('Change field', null, sel('rotate', ['Never', 'Each tab', 'Hourly', 'Daily'])) : null
+            adv ? row('Change field', s.rotate === 'Never' ? null : 'Takes effect from the next tab', sel('rotate', ['Never', 'Each tab', 'Hourly', 'Daily'])) : null
           ])
         ];
       },
@@ -766,7 +805,7 @@
             row('Show shortcuts', 'Edit on the page to remove or drag', sw('shortcuts', 'Show shortcuts')),
             row('Place', 'Top is a bookmarks row; More holds the rest', seg('linksPlace', ['Top', 'Center'], { Top: 'top', Center: 'center' })),
             row('Size', null, seg('tile', ['S', 'M', 'L'])),
-            adv ? row('Font', null, face('tileFace')) : null,
+            row('Font', 'Top row and center tiles', face('tileFace')),
             row('Add your own', null, btn('Add', function () { p.onClose(); p.onAdd(); }))
           ]),
           h('section', { className: 'grp', key: 'bm' }, h('h4', null, 'From bookmarks'),
@@ -783,8 +822,7 @@
               h('input', { className: 'tin', value: city, placeholder: 'City', 'aria-label': 'City', onChange: function (e) { setCity(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') findCity(); } }),
               h(D.Button, { variant: 'secondary', size: 'sm', loading: busy, onClick: findCity }, 'Set'))) : null,
             row('Place', null, seg('infoPlace', ['Corner', 'Center'], { Corner: 'corner', Center: 'center' })),
-            row('Box behind it', 'Keeps it readable over the field', sw('infoBox', 'Box behind it')),
-            adv ? row('Font', null, face('infoFace')) : null
+            row('Font', 'Date, time and weather', face('infoFace'))
           ]),
           group('Corners', [
             row('Name, bottom left', null, sw('showName', 'Name')),
@@ -802,7 +840,7 @@
             row('Style', null, sel('searchStyle', SEARCH_STYLES)),
             row('Search engine', null, sel('engine', Object.keys(ENGINES))),
             adv ? row('Size', null, seg('searchSize', ['S', 'M', 'L'])) : null,
-            adv ? row('Font', null, face('searchFace')) : null
+            row('Font', 'Search box and suggestions', face('searchFace'))
           ]),
           h('p', { className: 'hint', key: 'h' }, 'Type ! for a site, a sum such as 12*7, or 5 km to mi.')
         ];
@@ -810,8 +848,8 @@
       Motion: function () {
         return [
           group('Intro', [
-            row('Entrance', INTRO_TEXT[s.intro], sel('intro', ['Match field'].concat(INTROS.slice(1)), { 'Match field': 'Match' })),
-            adv ? row('Play on', null, seg('introWhen', ['First tab', 'Every tab', 'Never'])) : null,
+            row('Entrance', INTRO_TEXT[s.intro], seg('intro', ['Background', 'Quick', 'None'], { Background: 'Field' })),
+            adv ? row('Play on', 'Takes effect from the next tab', seg('introWhen', ['First tab', 'Every tab', 'Never'])) : null,
             adv ? row('Animation speed', null, num('motion', 0.5, 2, 0.25, '×')) : null,
             row('Play intro', 'Plays behind this panel', btn('Play', function () { p.replay(); }))
           ]),
@@ -849,7 +887,7 @@
         }))));
   }
   // small previews of each field, in its own characters
-  var THUMB = { drift: ' .:-=+:. \n.:=+*+=:.\n :-=+=-: ', night: ' .  *   .\n   .   + \n*    .   ', rain: ' | :  | :\n : |  : |\n |  : |  ', tide: '         \n.-=*=-.  \n=*#%#*=-.', contour: ' .-=-.   \n-=   =-. \n .-=-.  =', snow: ' *  .  * \n.  *  .  \n=-=-=-=-=' };
+  var THUMB = { drift: ' .:-=+:. \n.:=+*+=:.\n :-=+=-: ', night: ' .  *   .\n   .   + \n*    .   ', rain: ' | :  | :\n : |  : |\n |  : |  ', tide: '         \n.-=*=-.  \n=*#%#*=-.', contour: ' .-=-.   \n-=   =-. \n .-=-.  =', snow: ' *  .  * \n.  *  .  \n=-=-=-=-=', koi: ' ~  ><>  \n  (@) ~  \n<><   o ~' };
 
   function AddShortcut(p) {
     var a = useState(''), b = useState('');
@@ -874,7 +912,9 @@
     useEffect(function () { var f = function () { st[1]([innerWidth, innerHeight]); }; addEventListener('resize', f); return function () { removeEventListener('resize', f); }; }, []);
     return st[0];
   }
-  function faceStyle(k) { var f = FACES[k] || FACES.sans; return { fontFamily: f.font }; }
+  // a chosen face, set on a container; CSS hands it on to the buttons and fields inside,
+  // which otherwise name their own font
+  function faceStyle(k) { var f = FACES[k] || FACES.sans; return { fontFamily: f.font, '--face': f.font }; }
   // Clean type; a digit that changes passes through ASCII dither on its way to the next.
   // Every digit sits in a box as wide as the widest digit of the font, so proportional
   // faces keep still and the am/pm beside them never moves.
@@ -953,9 +993,8 @@
     }
     if (!parts.length) return null;
     var out = []; parts.forEach(function (x, i) { if (i) out.push(h('span', { key: 's' + i, className: 'sep' }, '/')); out.push(x); });
-    // the box gives the text a plain backing; the field flows around it instead of through it
-    var box = s.infoBox !== false;
-    return h('div', Object.assign({ className: 'meta at-' + p.place + (box ? ' box' : ''), style: faceStyle(s.infoFace) }, box ? { 'data-object': '' } : { 'data-hug': '' }), out);
+    // no box: like the clock and the buttons, the field keeps an even clear space around the text
+    return h('div', { className: 'meta faced at-' + p.place, style: faceStyle(s.infoFace), 'data-hug': '' }, out);
   }
 
   // Unloads through the dither, then leaves the page so the field can fill the space.
@@ -1035,22 +1074,20 @@
     var greeting = useMemo(function () { return sayGreeting(heldGreeting(!!(s.userName || '').trim()), s.userName); }, [!!(s.userName || '').trim(), s.userName]);
     var un = useState(null), undo = un[0], setUndo = un[1];
     var idle = useIdle(s.idle && !settingsOpen && !cmdOpen && !addOpen && !q);
-    var sg = useState(p.intro && p.intro !== 'Sweep' ? 0 : 9), stage = sg[0], setStage = sg[1];
+    var sg = useState(p.intro && p.intro !== 'None' ? 0 : 9), stage = sg[0], setStage = sg[1];
     var timers = useRef([]);
+    // the field plays its own entrance; the page comes in once it is about half built
     function runIntro(kind, kk) {
       timers.current.forEach(clearTimeout); timers.current = [];
-      if (!kind || kind === 'None' || kind === 'Sweep') { setStage(9); return; }
-      var ms = window.Grain ? Grain.intro(kind === 'Match' ? 'match' : kind.toLowerCase()) : 0;
+      if (!kind || kind === 'None') { setStage(9); return; }
+      var ms = window.Grain ? Grain.intro(kind === 'Quick' ? 'quick' : 'field') : 0;
       if (!ms) { setStage(9); return; }
       setStage(0);
-      var at = ms * (kind === 'Warp' ? 0.5 : kind === 'Match' ? 0.45 : 0.4);
-      [1, 2, 3, 4].forEach(function (n) { timers.current.push(setTimeout(function () { setStage(n); }, at + (n - 1) * 110 * kk)); });
+      var at = ms * 0.5, step = (kind === 'Quick' ? 70 : 120) * kk;
+      [1, 2, 3, 4].forEach(function (n) { timers.current.push(setTimeout(function () { setStage(n); }, at + (n - 1) * step)); });
     }
     useEffect(function () { if (p.intro) runIntro(p.intro, k); }, []);
-    function replay() {
-      if (s.intro === 'Sweep') { setStage(0); setTimeout(function () { setStage(9); }, 60); window.Grain && Grain.intro('scatter'); return; }
-      runIntro(s.intro === 'None' ? 'Warp' : s.intro, k);
-    }
+    function replay() { runIntro(s.intro === 'None' ? 'Field' : s.intro, k); }
     function offerUndo(text, fn) { setUndo({ text: text, fn: fn, id: Math.random() }); }
     useEffect(function () { if (!undo) return; var t = setTimeout(function () { setUndo(null); }, 6000); return function () { clearTimeout(t); }; }, [undo]);
     useEffect(function () {
@@ -1090,8 +1127,8 @@
       var glow = !!s.bloom && s.theme === 'dark';
       de.toggleAttribute('data-bloom', glow);
       de.style.setProperty('--bloom', s.bloom ? s.bloomAmount / 100 : 0);
-      Grain.set({ style: s.field, cell: s.cell, speed: s.speed, density: s.density / 100, pointer: s.pointer, motion: k, cap: CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0 });
-    }, [s.theme, s.field, s.cell, s.speed, s.density, s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples]);
+      Grain.set({ style: s.field, cell: s.cell, speed: s.speed, density: s.density / 100, pointer: s.pointer, motion: k, cap: CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12 });
+    }, [s.theme, s.field, s.cell, s.speed, s.density, s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples, s.space]);
 
     // type anywhere to search; / to focus; , for settings; Ctrl or Cmd K for commands
     useEffect(function () {
@@ -1134,12 +1171,15 @@
     var topLinks = !s.focus && s.shortcuts && s.linksPlace === 'top';
     function removeLink(i) { var before = s.links, gone = s.links[i]; set({ links: s.links.filter(function (_, j) { return j !== i; }) }); offerUndo('Removed ' + gone.name, function () { set({ links: before }); }); }
     function moveLink(a, b) { var l = s.links.slice(), x = l.splice(a, 1)[0]; l.splice(b, 0, x); set({ links: l }); }
+    function renameLink(i, n) { var l = s.links.slice(); l[i] = Object.assign({}, l[i], { name: n }); set({ links: l }); toast('Renamed to ' + n); }
+    var cm = useState(null), ctx = cm[0], setCtx = cm[1];
+    function openMenu(row) { return function (i, e) { if (edit) return; e.preventDefault(); setCtx({ i: i, x: e.clientX, y: e.clientY, row: row }); }; }
     var info = h(Info, { s: s, now: now, weather: weather, place: s.infoPlace });
     var page = h('div', { className: 'page g-' + (s.gap || 'Tight').toLowerCase() },
       h('header', { className: 'top' + (topLinks ? ' has-bar' : '') },
         h(Gone, { k: k, show: stage >= 3 && topLinks, cls: 'barg' }, h(Quiet, { hide: idle && !edit },
           h(TopBar, {
-            links: s.links, tile: s.tile, edit: edit, setEdit: setEdit, onAdd: function () { setAdd(true); }, toast: toast,
+            links: s.links, tile: s.tile, edit: edit, setEdit: setEdit, onAdd: function () { setAdd(true); }, toast: toast, onMenu: openMenu(true), face: faceStyle(s.tileFace),
             setLinks: function (l) { set({ links: l }); }, remove: removeLink, move: moveLink
           }))),
         h(Gone, { k: k, show: stage >= 4 && !s.focus && s.infoPlace === 'corner' }, h(Quiet, { hide: idle }, info))),
@@ -1149,14 +1189,14 @@
         h(Gone, { k: k, show: stage >= 1 && !s.focus && s.infoPlace === 'center' }, h(Swap, { on: anim, id: s.infoFace + s.align }, info)),
         h(Gone, { k: k, show: stage >= 2 && (s.showSearch || s.focus) },
           h(Swap, { on: anim, id: s.searchStyle + s.searchSize + s.searchFace + s.align },
-            h('div', { className: 'sface', style: faceStyle(s.searchFace) },
+            h('div', { className: 'sface faced', style: faceStyle(s.searchFace) },
               h(Search, { q: q, setQ: setQ, inputRef: inputRef, engine: s.engine, look: s.searchStyle, size: s.searchSize, toast: toast, ripple: s.ripples })))),
         h(Gone, { k: k, show: stage >= 3 && !s.focus && s.shortcuts && s.linksPlace === 'center' }, h(Quiet, { hide: idle && !edit },
           h(Swap, { on: anim, id: s.tile + s.tileFace + s.align },
-            h('div', { className: 'links', style: faceStyle(s.tileFace) },
+            h('div', { className: 'links faced', style: faceStyle(s.tileFace) },
               h(Shortcuts, {
                 links: s.links, edit: edit, tile: s.tile, onAdd: function () { setAdd(true); },
-                remove: removeLink, move: moveLink
+                remove: removeLink, move: moveLink, onMenu: openMenu(false)
               }),
               h('div', { className: 'under', 'data-hug': '' }, h(D.Button, { variant: 'quiet', size: 'sm', onClick: function () { setEdit(!edit); } }, edit ? 'Done editing' : 'Edit shortcuts'))))))
       ),
@@ -1167,6 +1207,7 @@
         ))),
       h(Gone, { k: k, show: stage >= 4, cls: 'pillg' }, h(Quiet, { hide: idle && !settingsOpen },
         h(Pill, { s: s, open: settingsOpen, onFocus: function () { set({ focus: !s.focus }); }, onTheme: function () { set({ theme: s.theme === 'dark' ? 'light' : 'dark' }); }, onSettings: function () { setSettings(!settingsOpen); } }))),
+      ctx ? h(LinkMenu, { at: ctx, row: ctx.row, links: s.links, face: faceStyle(s.tileFace), toast: toast, onClose: function () { setCtx(null); }, remove: removeLink, move: moveLink, rename: renameLink }) : null,
       h(UndoBar, { item: undo, onUndo: function () { if (undo) { undo.fn(); setUndo(null); toast('Undone'); } } }),
       h(Settings, { open: settingsOpen, onClose: function () { setSettings(false); }, s: s, set: set, toast: toast, replay: replay, undo: offerUndo, onAdd: function () { setAdd(true); } }),
       h(AddShortcut, { open: addOpen, onClose: function () { setAdd(false); }, add: function (l) { set({ links: s.links.concat([l]) }); toast('Added ' + l.name); } }),
@@ -1174,7 +1215,6 @@
       h(D.Toasts, { list: toasts })
     );
 
-    if (p.intro === 'Sweep') return h(D.Sweep, { show: true, duration: Math.round(1100 * k) }, page);
     return h(D.DitherGroup, { off: true }, page);
   }
 
@@ -1186,9 +1226,9 @@
     if (SEARCH_STYLES.indexOf(s.searchStyle) < 0) s.searchStyle = 'Brackets';
     if (['grain', 'helium', 'chrome', 'word', 'image'].indexOf(s.logoKind) < 0) s.logoKind = 'grain';
     if (FIELDS.every(function (f) { return f.value !== s.field; })) s.field = DEFAULTS.field;
-    // 0.6: the intro that was the default becomes the one that matches the field
-    if ((raw.v || 1) < 2 && s.intro === 'Warp') s.intro = 'Match';
-    if (INTROS.indexOf(s.intro) < 0) s.intro = 'Match';
+    // 0.7: one entrance per background replaces the separate intro styles
+    if (s.intro !== 'None' && INTROS.indexOf(s.intro) < 0) s.intro = 'Field';
+    if (!SPACE[s.space]) s.space = 'Normal';
     if (['S', 'M', 'L'].indexOf(s.tile) < 0) s.tile = 'S';
     if (['top', 'center'].indexOf(s.linksPlace) < 0) s.linksPlace = 'top';
     s.v = DEFAULTS.v;
@@ -1206,12 +1246,12 @@
   // ---- start --------------------------------------------------------------
   Promise.all([store.get(), firstTabOfSession()]).then(function (r) {
     var raw = r[0] || {}, s = clean(raw);
-    // older settings: the load effect became the Sweep intro
-    if (raw.sweep && typeof raw.sweep === 'string') { s.introWhen = raw.sweep; s.intro = 'Sweep'; }
+    // older settings: the load effect setting became when the intro plays
+    if (raw.sweep && typeof raw.sweep === 'string') s.introWhen = raw.sweep;
     s = migrate(s, raw);
     s.field = rotated(s);
     document.documentElement.dataset.theme = s.theme;
-    Grain.set({ style: s.field, cell: s.cell, speed: s.speed, density: s.density / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: CAPS[s.effects], ripple: !!s.ripples, bloom: s.bloom && s.theme === 'dark' ? s.bloomAmount / 100 : 0 });
+    Grain.set({ style: s.field, cell: s.cell, speed: s.speed, density: s.density / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: CAPS[s.effects], ripple: !!s.ripples, bloom: s.bloom && s.theme === 'dark' ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12 });
     Grain.mount(document.body);
     var play = s.effects !== 'Still' && (s.introWhen === 'Every tab' || (s.introWhen === 'First tab' && r[1]));
     ReactDOM.createRoot(document.getElementById('root')).render(h(App, { initial: s, intro: play ? s.intro : null }));

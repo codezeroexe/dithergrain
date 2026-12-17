@@ -178,7 +178,7 @@ canvas.grain { position: fixed; inset: 0; z-index: 0; display: block; }
 
 /* ---- settings popover ---- */
 .gone.panelg { position: fixed; right: 16px; bottom: 58px; z-index: 40; width: min(428px, calc(100vw - 32px)); }
-.panel { display: flex; flex-direction: column; max-height: min(560px, calc(100vh - 90px)); background: var(--background-200); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--gray-alpha-400); text-align: left; overflow: hidden; }
+.panel { display: flex; flex-direction: column; height: min(560px, calc(100vh - 90px)); background: var(--background-200); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--gray-alpha-400); text-align: left; overflow: hidden; }
 .ptop { display: flex; justify-content: space-between; align-items: center; padding: 12px 12px 8px 16px; }
 .ptop h3 { margin: 0; font: 600 15px/20px var(--font-sans); letter-spacing: -.01em; color: var(--gray-1000); }
 .pbody { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
@@ -320,7 +320,7 @@ canvas.grain { position: fixed; inset: 0; z-index: 0; display: block; }
    lines inside a surface stay quieter but visible ---- */
 :root, [data-theme=dark] { --rim: #5c5c5c; --gray-alpha-300: #ffffff26; }
 [data-theme=light] { --rim: #8f8f8f; --gray-alpha-300: #00000021; }
-.meta.box, .tb-menu, .panel, .pill { box-shadow: inset 0 0 0 1px var(--rim); }
+.tb-menu, .panel, .pill { box-shadow: inset 0 0 0 1px var(--rim); }
 .tb-menu { box-shadow: inset 0 0 0 1px var(--rim), 0 8px 24px #0000003d; }
 .card { box-shadow: inset 0 0 0 1px var(--gray-alpha-500); }
 .tb.edit .bi, .brk.edit .bi { box-shadow: inset 0 0 0 1px var(--rim); }
@@ -344,3 +344,24 @@ canvas.grain { position: fixed; inset: 0; z-index: 0; display: block; }
 .d-x .bmk-n small { opacity: .72; }
 .bmk-h .d-row { min-height: 28px; padding: 0 8px 0 2px; gap: 2px; }
 .bmk-h .d-row small { font: 500 11.5px/15px var(--font-sans); }
+
+/* ---- 0.7 ---- */
+/* every chosen face reaches the buttons, fields and labels inside its container */
+.faced .d-btn, .faced input, .faced .nm, .faced .dom, .faced .idx, .faced .sugg li, .faced .sugg .bk, .faced .sugg .bd,
+.faced .ren input, .faced .mi, .faced .fm-t, .meta.faced b, .faced .chip { font-family: var(--face); }
+/* the date and weather sit on the field like the clock: no box, an even clear space instead */
+.meta { color: var(--gray-1000); }
+.meta .sep { color: var(--gray-900); }
+.thumbs { grid-template-columns: repeat(4, 1fr); }
+/* right-click menu on a shortcut */
+.tb-menu.ctx { position: fixed; width: 220px; gap: 6px; padding: 6px; z-index: 60; }
+.tb-menu.ctx .fm-t { display: grid; padding: 6px 8px 4px; font: 600 13px/17px var(--face, var(--font-sans)); overflow: hidden; }
+.tb-menu.ctx .fm-t small { font: 400 11px/14px var(--font-mono); color: var(--gray-900); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-menu .mi { flex: 1; height: 30px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--gray-1000); text-align: left; font: 500 13px/17px var(--font-sans); cursor: pointer; }
+.tb-menu .mi:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.tb-menu li.danger { border-top: 1px solid var(--gray-alpha-300); border-radius: 0 0 7px 7px; padding-top: 2px; margin-top: 2px; }
+.tb-menu li.danger .mi { color: var(--red-900, #e5484d); }
+.tb-menu .ren { display: flex; gap: 6px; align-items: center; padding: 2px; }
+.tb-menu .ren .tin { flex: 1; width: auto; min-width: 0; }
+/* the segmented control's guide lines run past each row in the panel; keep them for the page only */
+.panel .gd { display: none; }
