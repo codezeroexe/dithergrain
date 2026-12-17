@@ -2,6 +2,16 @@
 
 All versions of Dithergrain Tab. Each has a release on GitHub; versions marked "Build not preserved" have notes but no download.
 
+## [0.5.0] - 2026-12-16
+
+- Settings: Center piece is a dropdown so nothing is cut off; Play intro keeps the panel open.
+- Glow: a CRT-style glow on each ASCII character, no haze over the field. Dark theme only.
+- Logos: Helium and Chrome shown with their wordmarks (Wordmark switch); thin strokes thickened, more contrast on Chrome.
+- Shortcuts: smaller tiles (S 96x56, M 120x72, L 150x88); every row, including Add, follows the alignment.
+- Greeting: Your name field and a Lines option (One or Two). One line stretches to the screen edges.
+- Frame rate: Display mode follows the screen's refresh rate (60, 120, 144 Hz and up), dropping to 30 fps if frames stay below 42 fps.
+- Checked at 1440x900, 1280x720, 760x560, 800x1200 portrait and 2560x1080 ultrawide.
+
 ## [0.4.0] - 2026-12-16
 
 > Build not preserved. Only these notes remain.
