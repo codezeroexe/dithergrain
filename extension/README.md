@@ -12,30 +12,58 @@ A new tab page for Chrome, Helium and other Chromium browsers, built from the Di
 - Type anywhere to search. `/` focuses the box.
 - Bangs: `!yt cats`, `cats !gh`, `!w`, `!r`, `!a`, `!m`, `!so`, `!mdn`, `!npm`, `!x`, `!imdb`, `!sp`, `!tr`, `!ddg`, `!g`. Type `!` to see the list; Tab completes.
 - Ctrl K (Cmd K) opens commands.
-- Press the field to send a ring. On Night, pressing the sky sends a shooting star.
-- Shortcuts sit along the top as word-only bracket buttons, like a bookmarks bar. What doesn't fit, and every bookmark not in the row, is under `[ More ]`; `+ Row` there adds one. Settings, Shortcuts has a checkbox list of your bookmarks and can put the row under the search box instead.
-- Settings: field style (Drift, Night, Rain, Tide, Contour, Snow), cell size, speed, density, pointer light, theme, clock face, 12/24 h, entrance, default search, weather city, export and import.
+- Press the field to send a ring. On Night, pressing the sky sends a shooting star. On Koi pond, pressing the water drops food and the koi swim to it.
+- Right-click any shortcut, the starter ones included: Open in new tab, Copy address, Rename, Move, Remove.
+- Shortcuts sit along the top as word-only bracket buttons, like a bookmarks bar. What doesn't fit, and every bookmark not in the row, is under `[ More ]`; `+ Row` there adds one. Buttons shrink before anything moves into More. A bookmark folder can be a button too (`[ Work/ ]`) that opens a menu of what's inside; folder buttons show in the top row only. Settings, Shortcuts has a checkbox list of your bookmarks and can put the row under the search box instead.
+- Settings sit in a sheet on the right, with sections down its left side: Background, Layout, Center, Date and weather, Search, Shortcuts, Widgets, Motion, Data. More options (bottom of the list) shows the finer settings.
+- Backgrounds: Drift, Night, Rain, Tide, Contour, Snow, Koi pond, Embers, Orbit, Aurora. Each has its own amount (fish, stars, snow, sparks and so on), and can be shown in Monochrome or Color.
+- Widgets (all off by default): notes, a focus timer, recently closed tabs.
 
 ## Permissions
 - `storage`: your settings.
 - `bookmarks` (optional): asked only when you press Use bookmarks, and removable from Settings, Shortcuts. Bookmarks are read on this page only and never sent anywhere.
+- `sessions` (optional, new in 1.0): asked only when you turn on Recently closed in Settings, Widgets. Used to list and reopen your last closed tabs on this page; nothing is sent anywhere.
 - open-meteo.com: weather and city lookup, only if you turn weather on. Nothing else goes over the network.
 
 ## Changelog
+### 1.0.0
+- Three new backgrounds, each with its own intro. Embers: a fire along the bottom, coals and rising sparks that cool from gold to red; it catches from one falling spark and spreads outward. Orbit: a sun, five planets on tilted orbits, a ringed giant, a moon and a belt of rocks; the sun ignites and the orbits are drawn from the inside out. Aurora: curtains of light over a ridge of hills that unfurl from left to right after the stars come out. Press the field for sparks, a comet or a surge of light.
+- Color mode (Settings, Background): many inks at once, not one tint. Koi in four patterns, cyan water, green pads; gold, orange and red fire; violet and pink fog; teal and deep blue sea; and so on. Monochrome stays the default.
+- Amount per background: how many koi, stars, sparks, snowflakes; how thick the fog or heavy the rain.
+- Cell size now changes detail only. Smaller cells draw the same fish, waves and planets with more characters; they no longer grow or shrink with the cells.
+- Three new clock changes: Dissolve (the old digit breaks into the background's characters), Scramble and Split-flap.
+- Date format (long, short, numeric, ISO), °C or °F, background by time of day (one for the day, one for the night, with the times you pick), and Hold still on battery.
+- Widgets, all optional: notes saved as you type, a focus timer (15, 25 or 50 minutes) that rings the background when done, and recently closed tabs.
+- Settings redesigned: a sheet with sections in a side list and its own controls (choice strips, switches, tick meters, short menus) in place of the old sliders.
+- Small windows: the clock and greeting shrink gently with the window instead of in step with it, so they stay readable.
+- New icon: a disc lit from the top left that breaks into grain, in the toolbar, the extensions page and the tab.
+
+### 0.7.0
+- New background: Koi pond. Koi swim under lily pads with fins and a swinging tail, light moves on the water, drops ring out. Press the water to feed them; they follow the pointer when it is near.
+- Intros rebuilt from scratch. Each background now builds itself: stars ignite from the middle and two shooting stars cross on Night, the shower starts column by column on Rain, the sea rises on Tide, height lines draw in from the lowest on Contour, a flurry settles into a slow fall on Snow, fog condenses on Drift, a drop ripples out and the koi swim in on Koi pond. The page arrives once the field is half built. Entrance is now Background, Quick (double speed) or None; the old Warp, Bloom, Drop, Scatter and Sweep settings become Background.
+- Clear space: the field is cut away at an even distance around every line of text and every button, following their real outlines. New setting Look, Clear space (Tight 6 px, Normal 12 px, Roomy 20 px). Each top-row button gets its own clear space instead of one band across the page.
+- The date and weather lose their box and border, so they match the clock, search and buttons.
+- Fonts: the Shortcuts, Search and Info font settings now reach the top-row buttons, More, the search field and suggestions, which used to keep their own font. All three font settings show in Simple mode.
+- Shortcuts: right-click menu on every shortcut, including the starter ones, with Open in new tab, Copy address, Rename, Move left or right and Remove (Undo for six seconds).
+- Settings panel: fixed height, so it no longer jumps when you switch tabs; the segmented controls no longer draw guide lines across rows. Change field and Play on now say they take effect from the next tab.
+- Backgrounds polished: Drift has finer detail and moves sideways; Night has brighter stars that sparkle; Rain has near and far drops and splashes; Tide has a bright surface line and spray; Contour has dotted shoulders between lines; Snow has near and far flakes and a growing drift.
+
 ### 0.6.0
 - Shortcuts are the library's bracket buttons, in a row along the top. `[ More ]` holds what doesn't fit and the rest of your bookmarks. Bookmark-picked shortcuts follow renames and disappear when the bookmark is deleted.
 - Bookmark picker with checkboxes in Settings, Shortcuts (optional `bookmarks` permission).
+- Top-row buttons shrink to fit as many as possible; long names are cut short (full name on hover). Only what still doesn't fit goes into `[ More ]`.
+- Folder buttons: tick Folder button on a bookmark folder in the picker and it becomes `[ Name/ ]` in the row, opening a menu of what's in the folder now, subfolders included. Folders whose buttons spill show inside `[ More ]`.
 - Settings: one switch size, missing card and row borders restored, wider panel so all seven tabs fit, Widgets renamed Info.
-- Date and weather sit in a box again (Settings, Info, Box behind it) so the field can't run through them.
+- Date and weather sit in a box again so the field can't run through them (replaced in 0.7.0).
 - Glow redone: a separate light pass over the field, so halos no longer cover the letters; clean type glows with a text shadow.
-- Light mode: the field has its own darker inks and heavier glyphs, so Night, Snow and Drift show up.
+- Light mode: the field has its own much darker inks and heavier glyphs.
 - Entrance "Match field" (new default): stars and shooting stars on Night, pouring columns on Rain, a rising sea on Tide, settling flakes on Snow, a map drawn by height on Contour, rolling fog on Drift. Switching fields plays the new field's entrance.
 - Many more greetings, by time of day, weekday and a few dates.
-- Readability: text, borders and spacing checked in both themes; outer edges of boxes and menus at 3:1 or better; one clear cell kept around text and a small gap around boxes.
+- Readability: bookmark names in the picker read correctly in light mode; text, borders and spacing checked in both themes; outer edges of boxes and menus at 3:1 or better; one clear cell kept around text and a small gap around boxes.
 - Security and quality: tighter content security policy; shortcut, bookmark and imported addresses limited to http and https; imported settings checked key by key; weather requests sent without cookies or referrer; the field stops scanning the page while the tab is hidden and skips work when nothing moved.
 
 ## Files
-- `js/grain.js`: the 60 fps field (all six styles).
+- `js/grain.js`: the 60 fps field (all seven styles).
 - `js/app.js`: the page.
 - `js/dithergrain.js`, `css/dithergrain.css`: the Dithergrain bundle, unchanged.
 - `css/tokens.css`: generated from Dithergrain tokens.json.

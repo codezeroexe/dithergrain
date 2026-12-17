@@ -2,6 +2,20 @@
 
 All versions of Dithergrain Tab. Each has a release on GitHub; versions marked "Build not preserved" have notes but no download.
 
+## [1.0.0] - 2026-12-16
+
+- Three new backgrounds, each with its own intro. Embers: a fire along the bottom, coals and rising sparks that cool from gold to red; it catches from one falling spark and spreads outward. Orbit: a sun, five planets on tilted orbits, a ringed giant, a moon and a belt of rocks; the sun ignites and the orbits are drawn from the inside out. Aurora: curtains of light over a ridge of hills that unfurl from left to right after the stars come out. Press the field for sparks, a comet or a surge of light.
+- Color mode (Settings, Background): many inks at once, not one tint. Koi in four patterns, cyan water, green pads; gold, orange and red fire; violet and pink fog; teal and deep blue sea; and so on. Monochrome stays the default.
+- Amount per background: how many koi, stars, sparks, snowflakes; how thick the fog or heavy the rain.
+- Cell size now changes detail only. Smaller cells draw the same fish, waves and planets with more characters; they no longer grow or shrink with the cells.
+- Three new clock changes: Dissolve (the old digit breaks into the background's characters), Scramble and Split-flap.
+- Date format (long, short, numeric, ISO), °C or °F, background by time of day (one for the day, one for the night, with the times you pick), and Hold still on battery.
+- Widgets, all optional: notes saved as you type, a focus timer (15, 25 or 50 minutes) that rings the background when done, and recently closed tabs.
+- Settings redesigned: a sheet with sections in a side list and its own controls (choice strips, switches, tick meters, short menus) in place of the old sliders.
+- Small windows: the clock and greeting shrink gently with the window instead of in step with it, so they stay readable.
+- New icon: a disc lit from the top left that breaks into grain, in the toolbar, the extensions page and the tab.
+
+
 ## [0.7.0] - 2026-12-16
 
 > Build not preserved. Only these notes remain.
