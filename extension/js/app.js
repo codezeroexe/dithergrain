@@ -40,7 +40,9 @@
     { value: 'koi', title: 'Koi pond', text: 'Koi swimming under lily pads in moving water. Press the water to feed them.' },
     { value: 'embers', title: 'Embers', text: 'A low fire with sparks rising and cooling as they climb. Press anywhere to throw sparks.' },
     { value: 'orbit', title: 'Orbit', text: 'A sun and five planets on tilted orbits, a ringed giant and a moon. Press the sky to send a comet.' },
-    { value: 'aurora', title: 'Aurora', text: 'Curtains of northern lights folding over dark hills. Press the sky to send a surge along them.' }
+    { value: 'aurora', title: 'Aurora', text: 'Curtains of northern lights over a mountain lake that mirrors them. Press the sky to send a surge along them.' },
+    { value: 'hole', title: 'Black hole', text: 'A spinning black hole. Its hot disk is bent over and under the dark by its own gravity, and the stars behind it are pushed aside. Press to drop matter in.' },
+    { value: 'ball', title: 'Dithergrain', text: 'The system\u2019s own picture: a lit ball in square grain on a field of dots. The light turns slowly round it. Press to make it hop.' }
   ];
   var DEFAULTS = {
     v: 2, field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
@@ -52,7 +54,7 @@
     align: 'left', valign: 'middle', gap: 'Tight', showDate: true, showSearch: true, hints: true, showName: true,
     infoPlace: 'corner', space: 'Normal', infoTime: true, showWeather: true, infoFace: 'mono', greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
     btnFocus: true, btnTheme: true, btnSettings: true, ripples: false, changeAnim: true,
-    color: 'mono', amount: {}, pane: 'glass', press: false, frost: 60, tint: 50, glassGrain: 25, dateFmt: 'long', units: 'C', dayField: 'drift', nightField: 'night', dayAt: '07:00', nightAt: '19:00', battery: 'move',
+    color: 'color', colors: {}, amount: {}, pane: 'glass', press: false, frost: 60, tint: 30, glassGrain: 20, dateFmt: 'long', units: 'C', dayField: 'drift', nightField: 'night', dayAt: '07:00', nightAt: '19:00', battery: 'move',
     notes: false, noteText: '', timer: false, timerMin: 25, timerEnd: 0, timerLeft: 0, recent: false,
     searchStyle: 'Brackets', advanced: false, logoFace: 'pixel', logoWord: true, userName: '', greetLines: 'two', searchSize: 'M', tile: 'S', linksPlace: 'top', linksAlign: 'auto', infoSide: 'right',
     links: [
@@ -766,7 +768,7 @@
   };
   var SPACE = { Tight: 6, Normal: 12, Roomy: 20 };
   // what the amount control changes, for each background
-  var AMOUNT = { drift: 'How thick the fog is', night: 'How many stars', rain: 'How heavy the rain is', tide: 'How high the waves run', contour: 'How many height lines', snow: 'How much snow falls', koi: 'How many koi', embers: 'How many sparks fly', orbit: 'How many stars and rocks', aurora: 'How bright the lights are' };
+  var AMOUNT = { drift: 'How thick the fog is', night: 'How many stars', rain: 'How heavy the rain is', tide: 'How high the waves run', contour: 'How many height lines', snow: 'How much snow falls', koi: 'How many koi', embers: 'How many sparks fly', orbit: 'How many stars and rocks', aurora: 'How bright the lights are', ball: 'How dense the dots are', hole: 'How many stars' };
   var CLOCK_CHANGE = [['plain', 'None'], ['roll', 'Roll'], ['dither', 'Dither'], ['dissolve', 'Dissolve'], ['scramble', 'Scramble'], ['flap', 'Split-flap']];
   var CLOCK_TEXT = { plain: 'Digits swap at once', roll: 'Digits roll over', dither: 'A changing digit passes through dither', dissolve: 'The old digit breaks into the background\u2019s characters', scramble: 'The digit shuffles before it settles', flap: 'Digits flip like a departures board' };
   var FACES = {
@@ -788,6 +790,9 @@
       img.onerror = no; img.src = url;
     });
   }
+  // colour is chosen per background; Dithergrain stays one ink
+  var MONO_ONLY = { ball: true };
+  function colorOf(s, field) { if (MONO_ONLY[field]) return 'mono'; var c = s.colors && s.colors[field]; return c === 'mono' || c === 'color' ? c : (s.color === 'mono' ? 'mono' : 'color'); }
   function amountOf(s, field) { var a = s.amount && s.amount[field]; return typeof a === 'number' && isFinite(a) ? a : s.density; }
   function dateText(s, d) {
     if (s.dateFmt === 'iso') return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -859,11 +864,11 @@
               return h('button', {
                 key: f.value, type: 'button', role: 'radio', 'aria-checked': on, className: 'thumb' + (on ? ' on' : ''), title: f.text,
                 onClick: function () { if (s.rotate !== 'Never' && s.rotate) { set({ field: f.value, rotate: 'Never' }); p.toast('Automatic change turned off'); } else set({ field: f.value }); }
-              }, h('span', { className: 'tp', 'aria-hidden': true }, THUMB[f.value]), h('span', { className: 'tn' }, f.title));
+              }, h(LiveThumb, { field: f.value, color: colorOf(s, f.value) === 'color' }), h('span', { className: 'tn' }, f.title));
             })),
             h('p', { className: 'hint' }, (FIELDS.find(function (f) { return f.value === s.field; }) || FIELDS[0]).text)),
           group('Look', [
-            row('Color', s.color === 'color' ? 'Each background in its own colors' : 'Shades of gray', opt('color', [['mono', 'Monochrome'], ['color', 'Color']])),
+            MONO_ONLY[s.field] ? row('Color', 'This one is monochrome only') : row('Color', colorOf(s, s.field) === 'color' ? 'This background in its own colors' : 'Shades of gray', h(Opt, { label: 'Color', options: opts([['mono', 'Monochrome'], ['color', 'Color']]), value: colorOf(s, s.field), onChange: function (v) { var c = Object.assign({}, s.colors); c[s.field] = v; set({ colors: c }); } })),
             row('Amount', AMOUNT[s.field], h(Meter, { label: 'Amount', value: amount, min: 0, max: 100, step: 5, format: function (v) { return v + '%'; }, onChange: function (v) { var a = Object.assign({}, s.amount); a[s.field] = v; set({ amount: a }); } })),
             row('Speed', null, meter('speed', 0, 10, 1)),
             adv ? row('Cell size', 'Smaller cells, finer grain', meter('cell', 8, 22, 1, function (v) { return v + 'px'; })) : null,
@@ -874,7 +879,7 @@
           group('Glass', [
             row('Behind text', s.pane === 'glass' ? 'A frosted pane under every word and button' : 'Plain ground under every word and button', opt('pane', [['glass', 'Frosted glass'], ['plain', 'Plain']])),
             s.pane === 'glass' ? row('Frost', 'More frost, easier reading', meter('frost', 0, 100, 5, function (v) { return v + '%'; })) : null,
-            s.pane === 'glass' ? row('Tint', 'How dark the glass is', meter('tint', 0, 100, 5, function (v) { return v + '%'; })) : null,
+            s.pane === 'glass' ? row('Tint', 'How much the glass darkens what is behind it', meter('tint', 0, 100, 5, function (v) { return v + '%'; })) : null,
             s.pane === 'glass' ? row('Grain', 'Noise on the glass', meter('glassGrain', 0, 100, 5, function (v) { return v + '%'; })) : null
           ]),
           group('Change by itself', [
@@ -1021,7 +1026,7 @@
     useEffect(function () { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [cur]);
     var names = Object.keys(tabs);
     return h(Gone, { k: 0.3, show: p.open, cls: 'panelg' },
-      h('div', { className: 'panel', role: 'dialog', 'aria-label': 'Settings', 'data-object': '' },
+      h('div', { className: 'panel', role: 'dialog', 'aria-label': 'Settings', 'data-object': '', 'data-own-glass': '' },
         h('nav', { className: 'rail', role: 'tablist', 'aria-orientation': 'vertical' },
           h('h3', null, 'Settings'),
           names.map(function (k, i) {
@@ -1035,6 +1040,16 @@
         h('div', { className: 'pmain' },
           h('div', { className: 'phead' }, h('h2', null, cur), h('button', { type: 'button', className: 'px', 'aria-label': 'Close settings', onClick: p.onClose }, h('svg', { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': true }, h('path', { d: 'M2.5 2.5l7 7M9.5 2.5l-7 7', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' })))),
           h('div', { className: 'pbody', ref: bodyRef }, h('div', { className: 'set' }, tabs[cur]())))));
+  }
+  // a small live preview of each background, drawn by the same engine as the page
+  function LiveThumb(p) {
+    var ref = useRef(null);
+    useEffect(function () {
+      if (!ref.current || !window.Grain || !Grain.preview) return;
+      var hd = Grain.preview(ref.current, p.field, { color: p.color, cell: p.field === 'snow' || p.field === 'night' ? 6 : 5, density: p.field === 'snow' || p.field === 'night' ? 1 : 0.5, speed: 5 });
+      return function () { hd.stop(); };
+    }, [p.field, p.color]);
+    return h('span', { className: 'tp', 'aria-hidden': true }, h('canvas', { ref: ref }));
   }
   // small previews of each field, in its own characters
   var THUMB = { drift: ' .:-=+:. \n.:=+*+=:.\n :-=+=-: ', night: ' .  *   .\n   .   + \n*    .   ', rain: ' | :  | :\n : |  : |\n |  : |  ', tide: '         \n.-=*=-.  \n=*#%#*=-.', contour: ' .-=-.   \n-=   =-. \n .-=-.  =', snow: ' *  .  * \n.  *  .  \n=-=-=-=-=', koi: ' ~  ><>  \n  (@) ~  \n<><   o ~', embers: '  .  *   \n . +  . * \n=*#%@%#*=', orbit: ' .  -=-  .\n  (  @  o\n .  -=-   ', aurora: ' :=+*+=:  \n  .:=+=:. \n.-=-.._.-' };
@@ -1090,8 +1105,43 @@
       if (p.mode === 'scramble') return box(h(ScrDigit, { c: c, ms: fast ? 260 : 520 }));
       if (p.mode === 'dissolve') return box(h(DzDigit, { c: c }));
       if (p.mode === 'flap') return box(h(FlapDigit, { c: c, ms: fast ? 300 : 560 }));
-      return box(h(D.DitherSwap, { id: c, inline: true, duration: fast ? 200 : 520 }, digit));
+      return box(h(DitherDigit, { c: c, ms: fast ? 240 : 560 }));
     }));
+  }
+  // dither: the old digit gives way to the new one cell by cell, in an ordered-dither sweep from
+  // the top, with a band of square grain where they cross. Drawn on a transparent canvas over
+  // the digit, so it never paints a ground of its own over the glass.
+  var BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function DitherDigit(p) {
+    var ref = useRef(null), cvs = useRef(null), prev = useRef(p.c);
+    useLayoutEffect(function () {
+      var el = ref.current; if (!el) return;
+      if (prev.current === p.c) return;
+      var old = prev.current; prev.current = p.c;
+      var r = el.getBoundingClientRect(); if (!r.width) return;
+      var cs = getComputedStyle(el), d = Math.min(2, window.devicePixelRatio || 1), W = Math.ceil(r.width * d), H = Math.ceil(r.height * d);
+      var font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + parseFloat(cs.fontSize) * d + 'px ' + cs.fontFamily;
+      function glyph(t) { var c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d'); g.font = font; g.fillStyle = cs.color; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; var m = g.measureText(t); var asc = m.fontBoundingBoxAscent || parseFloat(cs.fontSize) * d * 0.8, desc = m.fontBoundingBoxDescent || parseFloat(cs.fontSize) * d * 0.2; g.fillText(t, W / 2, (H - (asc + desc)) / 2 + asc); return c; }
+      var A = glyph(old), B = glyph(p.c);
+      var cv = cvs.current; cv.width = W; cv.height = H; cv.style.display = 'block'; el.style.color = 'transparent';
+      var g = cv.getContext('2d'), s = Math.max(3, Math.round(parseFloat(cs.fontSize) * d * 0.05)), cols = Math.ceil(W / s), rows = Math.ceil(H / s), t0 = performance.now(), id = 0;
+      function frame() {
+        var t = Math.min(1, (performance.now() - t0) / p.ms), e = t * t * (3 - 2 * t);
+        g.clearRect(0, 0, W, H);
+        for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++) {
+          var ph = 0.5 * (BAYER[(i & 3) + (j & 3) * 4] / 16) + 0.5 * (j / rows), k = (e * 1.3 - ph * 1.0);
+          var x = i * s, y = j * s;
+          if (k > 0.15) g.drawImage(B, x, y, s, s, x, y, s, s);
+          else if (k < -0.15) g.drawImage(A, x, y, s, s, x, y, s, s);
+          else { g.drawImage(k > 0 ? B : A, x, y, s, s, x, y, s, s); g.fillStyle = cs.color; var q = s * (0.35 + 0.65 * (1 - Math.abs(k) / 0.15)); if (((i * 7 + j * 13) & 3) === 0) g.fillRect(x + (s - q) / 2, y + (s - q) / 2, q * 0.6, q * 0.6); }
+        }
+        if (t < 1) id = requestAnimationFrame(frame); else done();
+      }
+      function done() { cancelAnimationFrame(id); el.style.color = ''; cv.style.display = 'none'; }
+      id = requestAnimationFrame(frame);
+      return done;
+    }, [p.c]);
+    return h('span', { className: 'dgd' }, h('span', { ref: ref, className: 'dg' }, p.c), h('canvas', { ref: cvs, className: 'dgc', 'aria-hidden': true, style: { display: 'none' } }));
   }
   // scramble: the digit shuffles through other digits and grain, then settles
   var SCR = '0123456789#%=+*';
@@ -1101,12 +1151,16 @@
       var el = ref.current; if (!el) return;
       if (prev.current === null || prev.current === p.c) { prev.current = p.c; el.textContent = p.c; return; }
       prev.current = p.c;
-      var t0 = performance.now(), id = setInterval(function () {
-        var u = (performance.now() - t0) / p.ms;
-        if (u >= 1) { clearInterval(id); el.textContent = p.c; return; }
-        el.textContent = SCR[(Math.random() * SCR.length) | 0];
-      }, 55);
-      return function () { clearInterval(id); el.textContent = p.c; };
+      // a slot reel: fast shuffle through grain, slowing, then the last few digits count into place
+      var target = +p.c, n = 9, seq = [], w = 0, waits = [], id = 0, k = 0;
+      for (var q = 0; q < n; q++) seq.push(q < n - 3 ? SCR[(Math.random() * SCR.length) | 0] : String((target - (n - 1 - q) + 10) % 10));
+      seq.push(p.c);
+      for (q = 0; q <= n; q++) { waits.push(1 + q * q * 0.18); w += waits[q]; }
+      var unit = p.ms / w;
+      el.classList.add('scr');
+      function next() { if (k > n) { el.textContent = p.c; el.classList.remove('scr'); return; } el.textContent = seq[k]; el.style.opacity = k < n - 3 ? 0.55 + 0.45 * (k / n) : 1; id = setTimeout(next, unit * waits[k++]); }
+      next();
+      return function () { clearTimeout(id); el.textContent = p.c; el.style.opacity = ''; el.classList.remove('scr'); };
     }, [p.c]);
     return h('span', { ref: ref, className: 'dg' });
   }
@@ -1235,7 +1289,7 @@
   }
   function UndoBar(p) {
     var u = p.item;
-    return h('div', { className: 'undo', 'data-object': '' },
+    return h('div', { className: 'undo', 'data-object': '', 'data-own-glass': '' },
       h(Gone, { show: !!u },
         u ? h('div', { className: 'undo-in' }, h('span', null, u.text), h(D.Button, { variant: 'quiet', size: 'sm', onClick: p.onUndo }, 'Undo')) : h('div')));
   }
@@ -1255,7 +1309,7 @@
       return show || !any ? h('button', { key: label, type: 'button', className: 'pb' + (act ? ' on' : ''), onClick: on, 'aria-label': label, title: label }, h(Ico, { name: icon })) : null;
     };
     return h('div', { className: 'corner' + (any ? '' : ' hidden') },
-      h('div', { className: 'pill', 'data-object': '' },
+      h('div', { className: 'pill', 'data-object': '', 'data-own-glass': '' },
         b(s.btnFocus, s.focus ? 'Show all' : 'Focus', 'focus', p.onFocus, s.focus),
         b(s.btnSettings, 'Settings', 'set', p.onSettings, p.open)));
   }
@@ -1388,9 +1442,10 @@
       de.dataset.theme = s.theme;
       var glow = !!s.bloom && s.theme === 'dark';
       de.toggleAttribute('data-bloom', glow);
+      de.dataset.pane = s.pane === 'glass' ? 'glass' : 'plain';
       de.style.setProperty('--bloom', s.bloom ? s.bloomAmount / 100 : 0);
       Grain.set(grainOpts(s, liveField, battery));
-    }, [s.theme, liveField, s.cell, s.speed, s.density, amountOf(s, liveField), s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples, s.space, s.color, s.pane, s.press, s.frost, s.tint, s.glassGrain, s.align, battery]);
+    }, [s.theme, liveField, s.cell, s.speed, s.density, amountOf(s, liveField), colorOf(s, liveField), s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples, s.space, s.color, s.pane, s.press, s.frost, s.tint, s.glassGrain, s.align, battery]);
 
     // type anywhere to search; / to focus; , for settings; Ctrl or Cmd K for commands
     useEffect(function () {
@@ -1500,6 +1555,7 @@
     // 1.0
     if (['plain', 'roll', 'dither', 'dissolve', 'scramble', 'flap'].indexOf(s.clockStyle) < 0) s.clockStyle = 'dither';
     if (['mono', 'color'].indexOf(s.color) < 0) s.color = 'mono';
+    if (!s.colors || typeof s.colors !== 'object') s.colors = {};
     if (['long', 'short', 'num', 'iso'].indexOf(s.dateFmt) < 0) s.dateFmt = 'long';
     if (['C', 'F'].indexOf(s.units) < 0) s.units = 'C';
     if (['move', 'still'].indexOf(s.battery) < 0) s.battery = 'move';
@@ -1531,7 +1587,7 @@
   }
   function grainOpts(s, field, still) {
     var glow = !!s.bloom && s.theme === 'dark';
-    return { style: field, cell: s.cell, speed: s.speed, density: amountOf(s, field) / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: still ? 0 : CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12, color: s.color === 'color', glass: s.pane === 'glass', frost: s.frost / 100, tint: (s.tint == null ? 50 : s.tint) / 100, noise: s.glassGrain / 100, align: s.align, press: !!s.press };
+    return { style: field, cell: s.cell, speed: s.speed, density: amountOf(s, field) / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: still ? 0 : CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12, color: colorOf(s, field) === 'color', glass: s.pane === 'glass', frost: s.frost / 100, tint: (s.tint == null ? 50 : s.tint) / 100, noise: s.glassGrain / 100, align: s.align, press: !!s.press };
   }
 
   // ---- start --------------------------------------------------------------
