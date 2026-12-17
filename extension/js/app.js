@@ -34,19 +34,19 @@
     Kagi: 'https://kagi.com/search?q=%s'
   };
   var FIELDS = [
-    { value: 'drift', title: 'Drift', text: 'Grain that moves like slow weather.' },
-    { value: 'night', title: 'Night', text: 'Stars that flicker, and shooting stars. Press the sky to send one.' },
-    { value: 'rain', title: 'Matrix rain', text: 'Green code falling in columns.' },
-    { value: 'tide', title: 'Tide', text: 'A sea line that rises and breaks.' },
-    { value: 'contour', title: 'Contour', text: 'Height lines that shift like a map of moving ground.' },
-    { value: 'snow', title: 'Snow', text: 'Slow flakes, settling at the bottom.' },
-    { value: 'koi', title: 'Koi pond', text: 'Koi swimming under lily pads in moving water. Press the water to feed them.' },
-    { value: 'embers', title: 'Embers', text: 'A low fire with sparks rising and cooling as they climb. Press anywhere to throw sparks.' },
-    { value: 'orbit', title: 'Orbit', text: 'A sun and five planets on tilted orbits, a ringed giant and a moon. Press the sky to send a comet.' },
-    { value: 'aurora', title: 'Aurora', text: 'Curtains of northern lights over a mountain lake that mirrors them. Press the sky to send a surge along them.' },
-    { value: 'bare', title: 'Bare', text: 'Nothing behind the page: a terminal-plain black, just the type and the parts.' },
-    { value: 'hole', title: 'Black hole', text: 'A spinning black hole. Its hot disk is bent over and under the dark by its own gravity, and the stars behind it are pushed aside. Press to drop matter in.' },
-    { value: 'ball', title: 'Dithergrain', text: 'The system\u2019s own picture: a lit ball in square grain on a field of dots. The light turns slowly round it. Press to make it hop.' }
+    { value: 'drift', title: 'Drift', text: '' },
+    { value: 'night', title: 'Night', text: '' },
+    { value: 'rain', title: 'Matrix rain', text: '' },
+    { value: 'tide', title: 'Tide', text: '' },
+    { value: 'contour', title: 'Contour', text: '' },
+    { value: 'snow', title: 'Snow', text: '' },
+    { value: 'koi', title: 'Koi pond', text: '' },
+    { value: 'embers', title: 'Embers', text: '' },
+    { value: 'orbit', title: 'Orbit', text: '' },
+    { value: 'aurora', title: 'Aurora', text: '' },
+    { value: 'bare', title: 'Bare', text: '' },
+    { value: 'hole', title: 'Black hole', text: '' },
+    { value: 'ball', title: 'Dithergrain', text: '' }
   ];
   var DEFAULTS = {
     v: 2, searchPanel: 'Match', searchSites: 'Match', field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
@@ -56,7 +56,7 @@
     hero: 'clock', clockStyle: 'dither', seconds: false, heroSize: 100,
     logoKind: 'grain', logoText: 'Dithergrain', logoImage: null, logoGrain: 'coarse',
     align: 'left', valign: 'middle', gap: 'Tight', showDate: true, showSearch: true, hints: true, showName: true,
-    infoPlace: 'corner', space: 'Normal', infoTime: true, showWeather: true, infoFace: 'mono', infoStyle: 'plain', clockWeight: 0, greetWeight: 0, logoWeight: 0, widgetWeight: 0, greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
+    infoPlace: 'corner', space: 'Normal', infoTime: true, showWeather: true, infoFace: 'mono', infoStyle: 'plain', searchPlace: 'with', searchAlign: 'center', clockWeight: 0, greetWeight: 0, logoWeight: 0, widgetWeight: 0, greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
     btnFocus: true, btnTheme: true, btnSettings: true, ripples: false, changeAnim: true,
     color: 'color', colors: {}, amount: {}, pane: 'glass', press: false, frost: 60, tint: 30, glassGrain: 20, dateFmt: 'long', units: 'C', dayField: 'drift', nightField: 'night', dayAt: '07:00', nightAt: '19:00', battery: 'move',
     notes: false, noteText: '', timer: false, timerMin: 25, timerEnd: 0, timerLeft: 0, recent: false,
@@ -1023,22 +1023,22 @@
             h('p', { className: 'hint' }, (FIELDS.find(function (f) { return f.value === s.field; }) || FIELDS[0]).text)),
           group('Look', [
             s.field === 'drift' && colorOf(s, s.field) === 'color' ? row('Scheme', null, h(Opt, { label: 'Scheme', options: opts([['dusk', 'Dusk'], ['ember', 'Ember'], ['sea', 'Sea'], ['moss', 'Moss'], ['rose', 'Rose'], ['aurora', 'Aurora']]), value: s.driftScheme || 'dusk', onChange: function (v) { set({ driftScheme: v }); } })) : null,
-            MONO_ONLY[s.field] ? row('Color', 'This one is monochrome only') : row('Color', colorOf(s, s.field) === 'color' ? 'This background in its own colors' : 'Shades of gray', h(Opt, { label: 'Color', options: opts([['mono', 'Monochrome'], ['color', 'Color']]), value: colorOf(s, s.field), onChange: function (v) { var c = Object.assign({}, s.colors); c[s.field] = v; set({ colors: c }); } })),
+            MONO_ONLY[s.field] ? row('Color', 'Mono only') : row('Color', null, h(Opt, { label: 'Color', options: opts([['mono', 'Monochrome'], ['color', 'Color']]), value: colorOf(s, s.field), onChange: function (v) { var c = Object.assign({}, s.colors); c[s.field] = v; set({ colors: c }); } })),
             row('Amount', AMOUNT[s.field], rmeter(h(Meter, { label: 'Amount', value: amount, min: 0, max: 100, step: 5, format: function (v) { return v + '%'; }, onChange: function (v) { var a = Object.assign({}, s.amount); a[s.field] = v; set({ amount: a }); } }), s.amount && s.amount[s.field] != null, function () { var a = Object.assign({}, s.amount); delete a[s.field]; set({ amount: a }); })),
             row('Speed', null, meter('speed', 0, 10, 1)),
-            adv ? row('Resolution', 'More characters, finer detail; the picture keeps its size', rmeter(h(Meter, { label: 'Resolution', value: 30 - s.cell, min: 8, max: 22, step: 1, format: function (v) { return Math.round(1200 / (30 - v)) + '%'; }, onChange: function (v) { patch('cell', 30 - v); } }), s.cell !== DEFAULTS.cell, function () { patch('cell', DEFAULTS.cell); })) : null,
+            adv ? row('Resolution', null, rmeter(h(Meter, { label: 'Resolution', value: 30 - s.cell, min: 8, max: 22, step: 1, format: function (v) { return Math.round(1200 / (30 - v)) + '%'; }, onChange: function (v) { patch('cell', 30 - v); } }), s.cell !== DEFAULTS.cell, function () { patch('cell', DEFAULTS.cell); })) : null,
             row('Light under the pointer', null, tog('pointer', 'Light under the pointer')),
-            row('Click effects', 'Click the background for a comet, a shooting star and more', tog('press', 'Click effects')),
-            adv ? row('Ripples', 'On click and typing', tog('ripples', 'Ripples')) : null
+            row('Click effects', null, tog('press', 'Click effects')),
+            adv ? row('Ripples', null, tog('ripples', 'Ripples')) : null
           ]),
           group('Glass', [
-            row('Behind text', s.pane === 'glass' ? 'A frosted pane under every word and button' : 'Plain ground under every word and button', opt('pane', [['glass', 'Frosted glass'], ['plain', 'Plain']])),
-            s.pane === 'glass' ? row('Frost', 'More frost, easier reading', meter('frost', 0, 100, 5, function (v) { return v + '%'; })) : null,
-            s.pane === 'glass' ? row('Tint', 'How much the glass darkens what is behind it', meter('tint', 0, 100, 5, function (v) { return v + '%'; })) : null,
-            s.pane === 'glass' ? row('Grain', 'Noise on the glass', meter('glassGrain', 0, 100, 5, function (v) { return v + '%'; })) : null
+            row('Behind text', null, opt('pane', [['glass', 'Frosted glass'], ['plain', 'Plain']])),
+            s.pane === 'glass' ? row('Frost', null, meter('frost', 0, 100, 5, function (v) { return v + '%'; })) : null,
+            s.pane === 'glass' ? row('Tint', null, meter('tint', 0, 100, 5, function (v) { return v + '%'; })) : null,
+            s.pane === 'glass' ? row('Grain', null, meter('glassGrain', 0, 100, 5, function (v) { return v + '%'; })) : null
           ]),
           group('Change by itself', [
-            row('Change', s.rotate === 'By time' ? 'One background by day, another by night' : s.rotate === 'Never' ? null : 'Takes effect from the next tab', pick('rotate', [['Never', 'Never'], ['Each tab', 'Each tab'], ['Hourly', 'Every hour'], ['Daily', 'Every day'], ['By time', 'By time of day']], 'Change')),
+            row('Change', null, pick('rotate', [['Never', 'Never'], ['Each tab', 'Each tab'], ['Hourly', 'Every hour'], ['Daily', 'Every day'], ['By time', 'By time of day']], 'Change')),
             s.rotate === 'By time' ? row('By day', null, pick('dayField', fieldOpts, 'By day')) : null,
             s.rotate === 'By time' ? row('By night', null, pick('nightField', fieldOpts, 'By night')) : null,
             s.rotate === 'By time' ? row('Day starts', null, h('input', { type: 'time', className: 'tin time', value: s.dayAt, 'aria-label': 'Day starts', onChange: function (e) { if (/^\d\d:\d\d$/.test(e.target.value)) set({ dayAt: e.target.value }); } })) : null,
@@ -1049,11 +1049,11 @@
       Layout: function () {
         return [
           group('', [
-            row('Position', 'Where the center piece, search and shortcuts sit', opt('align', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']])),
+            row('Position', null, opt('align', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']])),
             adv ? row('Height', null, opt('valign', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']])) : null,
-            adv ? row('Spacing', 'Between the clock, search and shortcuts', opt('gap', ['Tight', 'Normal', 'Roomy'])) : null,
-            row('Clear space', 'The margin the background keeps around text and buttons', opt('space', ['Tight', 'Normal', 'Roomy'])),
-            row('Focus mode', 'Just the center piece and search', tog('focus', 'Focus mode'))
+            adv ? row('Spacing', null, opt('gap', ['Tight', 'Normal', 'Roomy'])) : null,
+            row('Clear space', null, opt('space', ['Tight', 'Normal', 'Roomy'])),
+            row('Focus mode', null, tog('focus', 'Focus mode'))
           ])
         ];
       },
@@ -1062,31 +1062,31 @@
           group('', [row('Center piece', null, opt('hero', [['clock', 'Clock'], ['greeting', 'Greeting'], ['logo', 'Logo'], ['minimal', 'Nothing']]))]),
           s.hero === 'clock' ? group('Clock', [
             row('Font', null, face('clock')),
-            row('Weight', 'Auto uses the font\'s own weight', meter('clockWeight', 0, 900, 50, function (v) { return v ? String(v) : 'Auto'; }, 'Weight')),
+            row('Weight', null, meter('clockWeight', 0, 900, 50, function (v) { return v ? String(v) : 'Auto'; }, 'Weight')),
             row('Change', CLOCK_TEXT[s.clockStyle], pick('clockStyle', CLOCK_CHANGE, 'Change')),
             row('Hours', null, opt('hours', [['12 h', '12 h'], ['24 h', '24 h']])),
             row('Seconds', null, tog('seconds', 'Seconds')),
             row('Size', null, meter('heroSize', 40, 160, 5, function (v) { return v + '%'; }, 'Size'))
           ]) : null,
           s.hero === 'greeting' ? group('Greeting', [
-            row('Your name', 'Some lines greet you by it', h('input', { className: 'tin', value: s.userName, maxLength: 24, placeholder: 'Name', 'aria-label': 'Your name', onChange: function (e) { set({ userName: e.target.value }); } })),
-            row('Lines', s.greetLines === 'one' ? 'Stays on one line, and gets smaller only if it would run off the page' : 'Wraps onto as many lines as it needs', opt('greetLines', [['one', 'Fit one line'], ['two', 'Wrap']])),
+            row('Your name', null, h('input', { className: 'tin', value: s.userName, maxLength: 24, placeholder: 'Name', 'aria-label': 'Your name', onChange: function (e) { set({ userName: e.target.value }); } })),
+            row('Lines', null, opt('greetLines', [['one', 'Fit one line'], ['two', 'Wrap']])),
             row('Font', null, face('greetFace')),
-            row('Weight', 'Auto uses the font\'s own weight', meter('greetWeight', 0, 900, 50, function (v) { return v ? String(v) : 'Auto'; }, 'Weight')),
+            row('Weight', null, meter('greetWeight', 0, 900, 50, function (v) { return v ? String(v) : 'Auto'; }, 'Weight')),
             row('Time under it', null, tog('greetClock', 'Time under it')),
             s.greetClock ? row('Hours', null, opt('hours', [['12 h', '12 h'], ['24 h', '24 h']])) : null,
             row('Size', null, meter('heroSize', 40, 160, 5, function (v) { return v + '%'; }, 'Size'))
           ]) : null,
           s.hero === 'logo' ? group('Logo', [
-            row('Logo', s.logoKind === 'word' ? 'Your word, in your chosen font' : 'Drawn by the background, in its characters', pick('logoKind', LOGOS, 'Logo')),
+            row('Logo', null, pick('logoKind', LOGOS, 'Logo')),
             s.logoKind === 'word' ? row('Word', null, h('input', { className: 'tin', value: s.logoText, maxLength: 18, 'aria-label': 'Word', onChange: function (e) { set({ logoText: e.target.value }); } })) : null,
             s.logoKind === 'word' ? row('Font', null, face('logoFace')) : null,
-            s.logoKind === 'word' ? row('Weight', 'Auto uses the font\'s own weight', meter('logoWeight', 0, 900, 50, function (v) { return v ? String(v) : 'Auto'; }, 'Weight')) : null,
-            s.logoKind === 'helium' || s.logoKind === 'chrome' ? row('Wordmark', 'The name beside the mark', tog('logoWord', 'Wordmark')) : null,
+            s.logoKind === 'word' ? row('Weight', null, meter('logoWeight', 0, 900, 50, function (v) { return v ? String(v) : 'Auto'; }, 'Weight')) : null,
+            s.logoKind === 'helium' || s.logoKind === 'chrome' ? row('Wordmark', null, tog('logoWord', 'Wordmark')) : null,
             s.logoKind === 'image' ? row('Picture', s.logoImage ? 'Set' : 'None yet', h('div', { className: 'row' },
               h(D.FileDrop, { accept: 'image/*', onFile: function (f) { shrinkImage(f).then(function (r) { set({ logoImage: r }); p.toast('Logo set'); }, function () { p.toast('That file is not an image'); }); } }, s.logoImage ? 'Replace' : 'Pick'),
               s.logoImage ? btn('Remove', function () { set({ logoImage: null }); }) : null)) : null,
-            row('Size', s.logoKind !== 'word' ? 'Smaller cells give a finer logo' : null, meter('heroSize', 40, 160, 5, function (v) { return v + '%'; }, 'Size'))
+            row('Size', null, meter('heroSize', 40, 160, 5, function (v) { return v + '%'; }, 'Size'))
           ]) : null
         ];
       },
@@ -1096,13 +1096,13 @@
           group('', [
             row('Date', null, tog('showDate', 'Date')),
             s.showDate ? row('Date format', dateText(s, d), pick('dateFmt', [['long', 'Long'], ['short', 'Short'], ['num', 'Numbers'], ['iso', 'ISO']], 'Date format')) : null,
-            row('Time', 'When the center piece is not a clock', tog('infoTime', 'Time')),
-            row('Weather', 'From Open-Meteo', tog('showWeather', 'Weather')),
+            row('Time', null, tog('infoTime', 'Time')),
+            row('Weather', 'Open-Meteo', tog('showWeather', 'Weather')),
             s.showWeather ? row('City', s.city ? s.city.name : 'Not set', h('div', { className: 'row' },
               h('input', { className: 'tin', value: city, placeholder: 'City', 'aria-label': 'City', onChange: function (e) { setCity(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') findCity(); } }),
               btn(busy ? 'Finding' : 'Set', findCity))) : null,
             s.showWeather ? row('Units', null, opt('units', [['C', '\u00b0C'], ['F', '\u00b0F']])) : null,
-            row('Place', 'Off leaves the space to widgets and shortcuts', opt('infoPlace', [['corner', 'Top corner'], ['center', 'Center'], ['off', 'Off']])),
+            row('Place', null, opt('infoPlace', [['corner', 'Top corner'], ['center', 'Center'], ['off', 'Off']])),
             s.infoPlace === 'corner' ? row('Corner', null, opt('infoSide', [['left', 'Left'], ['right', 'Right']])) : null,
             row('Font', null, face('infoFace')),
             row('Style', null, pick('infoStyle', [['plain', 'Plain'], ['brackets', 'Brackets'], ['cells', 'Cells'], ['ledger', 'Ledger'], ['prompt', 'Prompt'], ['meters', 'Meters'], ['tab', 'Tab']], 'Style'))
@@ -1116,11 +1116,13 @@
       Search: function () {
         return [
           group('', [
-            row('Search box', 'When off, it appears as you start typing', tog('showSearch', 'Search box')),
+            row('Search box', null, tog('showSearch', 'Search box')),
             row('Style', null, pick('searchStyle', SEARCH_STYLES, 'Style')),
+            row('Place', null, opt('searchPlace', [['with', 'With clock'], ['top', 'Top'], ['center', 'Center'], ['bottom', 'Bottom']])),
+            s.searchPlace !== 'with' ? row('Align', null, opt('searchAlign', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']])) : null,
             row('Search engine', null, pick('engine', Object.keys(ENGINES), 'Search engine')),
-            row('Results', 'Match follows the box style', pick('searchPanel', ['Match'].concat(PANEL_STYLES), 'Results')),
-            row('Sites and cycle', '! site list and the Shift+Enter strip', pick('searchSites', ['Match'].concat(PANEL_STYLES), 'Sites and cycle')),
+            row('Results', null, pick('searchPanel', ['Match'].concat(PANEL_STYLES), 'Results')),
+            row('Sites and cycle', null, pick('searchSites', ['Match'].concat(PANEL_STYLES), 'Sites and cycle')),
             row('Shift+Enter cycles', 'Hold Shift, press Enter to step through the ticked sites, let go to open'),
             h('div', { key: 'cyc', className: 'cyc-pick' }, BANGS.map(function (b) {
               var cur = s.cycle && s.cycle.length ? s.cycle : ['g', 'yt', 'r', 'gpt', 'claude', 'w'], on = cur.indexOf(b.key) >= 0;
@@ -1132,12 +1134,12 @@
             row('Font', null, face('searchFace'))
           ]),
           group('Find as you type', [
-            row('Open tabs', 'Jump to a tab that is already open. Chrome asks once', h(Tog, { on: !!s.findTabs, label: 'Open tabs', onChange: perm('findTabs', ['tabs']) })),
-            row('History', 'Pages you visited. Chrome asks once', h(Tog, { on: !!s.findHist, label: 'History', onChange: perm('findHist', ['history']) })),
-            row('Recently closed', 'Tabs you closed, to bring back', h(Tog, { on: !!s.findClosed, label: 'Recently closed', onChange: perm('findClosed', ['sessions']) })),
-            row('Live suggestions', 'Sends what you type to Google as you type', h(Tog, { on: !!s.findLive, label: 'Live suggestions', onChange: perm('findLive', [], ['https://suggestqueries.google.com/*']) })),
-            row('Paste and go', 'Paste an address into the empty box to open it', tog('pasteGo', 'Paste and go')),
-            row('Keys', 'Ctrl or Cmd + Enter opens in the background. Alt + Enter opens every ticked site')
+            row('Open tabs', 'Needs permission', h(Tog, { on: !!s.findTabs, label: 'Open tabs', onChange: perm('findTabs', ['tabs']) })),
+            row('History', 'Needs permission', h(Tog, { on: !!s.findHist, label: 'History', onChange: perm('findHist', ['history']) })),
+            row('Recently closed', null, h(Tog, { on: !!s.findClosed, label: 'Recently closed', onChange: perm('findClosed', ['sessions']) })),
+            row('Live suggestions', 'Sends typing to Google', h(Tog, { on: !!s.findLive, label: 'Live suggestions', onChange: perm('findLive', [], ['https://suggestqueries.google.com/*']) })),
+            row('Paste and go', null, tog('pasteGo', 'Paste and go')),
+            row('Keys', 'Ctrl/Cmd + Enter: background. Alt + Enter: all sites')
           ]),
           h('p', { className: 'hint', key: 'h' }, 'Type ! for a site, a sum such as 12*7, or 5 km to mi.')
         ];
@@ -1145,13 +1147,13 @@
       Shortcuts: function () {
         return [
           group('', [
-            row('Show shortcuts', 'Right-click one to rename, move or remove it', tog('shortcuts', 'Show shortcuts')),
-            row('Place', s.linksPlace === 'top' ? 'A bookmarks row; More holds the rest' : 'Tiles under the search', opt('linksPlace', [['top', 'Top'], ['center', 'Center']])),
-            s.linksPlace === 'top' ? row('Align', s.linksAlign === 'auto' ? (s.infoPlace === 'corner' ? 'Across from the date' : 'Centered on the page') : null, pick('linksAlign', [['auto', 'Auto'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']], 'Align')) : null,
+            row('Show shortcuts', null, tog('shortcuts', 'Show shortcuts')),
+            row('Place', null, opt('linksPlace', [['top', 'Top'], ['center', 'Center']])),
+            s.linksPlace === 'top' ? row('Align', null, pick('linksAlign', [['auto', 'Auto'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']], 'Align')) : null,
             row('Size', null, opt('tile', ['S', 'M', 'L'])),
             row('Style', null, pick('tileLook', [['brackets', 'Brackets'], ['cells', 'Cells'], ['plain', 'Plain'], ['underline', 'Underline'], ['terminal', 'Terminal'], ['index', 'Numbered']], 'Style')),
             row('Folder label', null, pick('folderLook', [['slash', 'Name/'], ['plus', '+ Name'], ['chevron', 'Name \u25be'], ['plain', 'Name']], 'Folder label')),
-            row('Folder opens as', s.folderView === 'sections' ? 'Every subfolder listed as a section' : 'Subfolders open and close in place, as deep as they go', opt('folderView', [['accordion', 'Accordion'], ['sections', 'Sections']])),
+            row('Folder opens as', null, opt('folderView', [['accordion', 'Accordion'], ['sections', 'Sections']])),
             row('Font', null, face('tileFace')),
             row('Add your own', null, btn('Add', function () { p.onClose(); p.onAdd(); }))
           ]),
@@ -1162,10 +1164,10 @@
       Widgets: function () {
         return [
           group('', [
-            row('Notes', 'A note on the page, saved as you type', tog('notes', 'Notes')),
-            row('Focus timer', 'Counts down, then the background rings', tog('timer', 'Focus timer')),
+            row('Notes', null, tog('notes', 'Notes')),
+            row('Focus timer', null, tog('timer', 'Focus timer')),
             s.timer ? row('Timer length', null, opt('timerMin', [[15, '15 min'], [25, '25 min'], [50, '50 min']])) : null,
-            row('Recently closed', 'Your last closed tabs, to open again. Chrome asks once', h(Tog, { on: !!s.recent, label: 'Recently closed', onChange: toggleRecent }))
+            row('Recently closed', 'Needs permission', h(Tog, { on: !!s.recent, label: 'Recently closed', onChange: toggleRecent }))
           ]),
           h('p', { className: 'hint', key: 'h' }, 'Widgets sit on the side away from the clock. All are off until you turn them on.')
         ];
@@ -1174,15 +1176,15 @@
         return [
           group('Intro', [
             row('Entrance', INTRO_TEXT[s.intro], pick('intro', [['Field', 'Background'], ['Quick', 'Quick'], ['None', 'None']])),
-            adv ? row('Play on', 'Takes effect from the next tab', pick('introWhen', ['First tab', 'Every tab', 'Never'], 'Play on')) : null,
+            adv ? row('Play on', null, pick('introWhen', ['First tab', 'Every tab', 'Never'], 'Play on')) : null,
             adv ? row('Animation speed', null, meter('motion', 0.5, 2, 0.25, function (v) { return v + '\u00d7'; }, 'Animation speed')) : null,
-            row('Play intro', 'Plays behind this panel', btn('Play', function () { p.replay(); }))
+            row('Play intro', null, btn('Play', function () { p.replay(); }))
           ]),
           group('Effects', [
-            row('Frame rate', s.effects === 'Full' ? 'As fast as your display refreshes' : s.effects === 'Light' ? '30 fps, for slower machines' : 'The background stands still', opt('effects', [['Full', 'Display'], ['Light', '30 fps'], ['Still', 'Still']])),
-            row('On battery', s.battery === 'still' ? 'The background holds still until you plug in' : 'Keeps moving on battery', opt('battery', [['move', 'Keep moving'], ['still', 'Hold still']])),
-            row('Dither between changes', 'Old dithers out, new dithers in', tog('changeAnim', 'Dither between changes')),
-            row('Quiet when idle', 'After 8 s, only the center and search stay', tog('idle', 'Quiet when idle'))
+            row('Frame rate', null, opt('effects', [['Full', 'Display'], ['Light', '30 fps'], ['Still', 'Still']])),
+            row('On battery', null, opt('battery', [['move', 'Keep moving'], ['still', 'Hold still']])),
+            row('Dither between changes', null, tog('changeAnim', 'Dither between changes')),
+            row('Quiet when idle', 'After 8 s', tog('idle', 'Quiet when idle'))
           ])
         ];
       },
@@ -1190,9 +1192,9 @@
         return [
           h(PermList, { key: 'perm', group: group, row: row, toast: p.toast }),
           group('', [
-            row('Export', 'A file with all your settings', btn('Export', exportAll)),
+            row('Export', null, btn('Export', exportAll)),
             row('Import', null, h(React.Fragment, null, btn('Import', function () { fileRef.current.click(); }), h('input', { ref: fileRef, type: 'file', accept: 'application/json', hidden: true, onChange: importAll }))),
-            row('Reset', 'Everything back to the start. You can undo', h(D.HoldButton, { ms: 1000, doneText: 'Reset', onDone: function () { var before = s; set(Object.assign({}, DEFAULTS)); p.undo('Settings reset', function () { set(before); }); } }, 'Hold'))
+            row('Reset', 'Can be undone', h(D.HoldButton, { ms: 1000, doneText: 'Reset', onDone: function () { var before = s; set(Object.assign({}, DEFAULTS)); p.undo('Settings reset', function () { set(before); }); } }, 'Hold'))
           ])
         ];
       }
@@ -1202,24 +1204,23 @@
       function key(e) { if (e.key === 'Escape') p.onClose(); }
       addEventListener('keydown', key); return function () { removeEventListener('keydown', key); };
     }, [p.open]);
-    useEffect(function () { if (bodyRef.current) bodyRef.current.scrollTop = 0; }, [cur]);
     tabs.Widgets = function () { return h('div', null, h(window.DGWidgets.SettingsTab, { meter: meter, s: s, set: set, row: row, group: group, tog: tog, opt: opt, close: p.onClose, toast: p.toast, pickFace: function (key) { return h(Pick, { label: 'Font', value: s[key] || 'main', options: [{ v: 'main', label: 'Main clock font' }].concat(Object.keys(FACE_OPTS).map(function (k) { var f = FACES[FACE_OPTS[k]]; return { v: FACE_OPTS[k], label: k, style: { fontFamily: f.font } }; })), onChange: function (v) { patch(key, v); } }); } })); };
     var names = Object.keys(tabs);
-    return h(Gone, { k: 0.3, show: p.open, cls: 'panelg' },
-      h('div', { className: 'panel', role: 'dialog', 'aria-label': 'Settings', 'data-object': '', 'data-own-glass': '' },
-        h('nav', { className: 'rail', role: 'tablist', 'aria-orientation': 'vertical' },
-          h('h3', null, 'Settings'),
-          names.map(function (k, i) {
-            return h('button', {
-              key: k, type: 'button', role: 'tab', 'aria-selected': cur === k, tabIndex: cur === k ? 0 : -1, className: cur === k ? 'on' : '', onClick: function () { setCur(k); },
-              onKeyDown: function (e) { var d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!d) return; e.preventDefault(); var n = names[(i + d + names.length) % names.length]; setCur(n); var el = e.currentTarget.parentNode.querySelectorAll('[role=tab]')[(i + d + names.length) % names.length]; el && el.focus(); }
-            }, k);
-          }),
-          h('div', { className: 'rail-end' },
-            h('div', { className: 'more' }, h(Opt, { label: 'Detail', value: adv ? 'adv' : 'simple', options: [{ v: 'simple', label: 'Simple' }, { v: 'adv', label: 'Advanced' }], onChange: function (v) { set({ advanced: v === 'adv' }); } })))),
-        h('div', { className: 'pmain' },
-          h('div', { className: 'phead' }, h('h2', null, cur), h('button', { type: 'button', className: 'px', 'aria-label': 'Close settings', onClick: p.onClose }, h('svg', { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': true }, h('path', { d: 'M2.5 2.5l7 7M9.5 2.5l-7 7', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round' })))),
-          h('div', { className: 'pbody', ref: bodyRef }, h('div', { className: 'set' }, tabs[cur]())))));
+    function jump(k) { setCur(k); if (bodyRef.current) bodyRef.current.scrollTop = 0; }
+    function spy(e) { var b = e.currentTarget, best = names[0]; b.querySelectorAll('[data-sec]').forEach(function (el) { if (el.offsetTop - 24 <= b.scrollTop) best = el.getAttribute('data-sec'); }); if (b.scrollTop + b.clientHeight >= b.scrollHeight - 2) best = names[names.length - 1]; if (best !== cur) setCur(best); }
+    // 2.7: Sheet. One full-height side sheet; every section stacked under a rule, an index along the top jumps between them
+    return h(Gone, { k: 0.3, show: p.open, cls: 'panelg sheetg' + (s.align === 'right' ? ' on-left' : '') },
+      h('div', { className: 'panel sheet', role: 'dialog', 'aria-label': 'Settings', 'data-object': '', 'data-own-glass': '' },
+        h('div', { className: 'shead' },
+          h('div', { className: 'stop' },
+            h('h2', null, 'Settings'),
+            h('div', { className: 'more' }, h(Opt, { label: 'Detail', value: adv ? 'adv' : 'simple', options: [{ v: 'simple', label: 'Simple' }, { v: 'adv', label: 'Advanced' }], onChange: function (v) { set({ advanced: v === 'adv' }); } })),
+            h('button', { type: 'button', className: 'px', 'aria-label': 'Close settings', onClick: p.onClose }, h('svg', { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': true }, h('path', { d: 'M2.5 2.5l7 7M9.5 2.5l-7 7', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'square' })))),
+          h('nav', { className: 'sidx', role: 'tablist', 'aria-label': 'Sections' }, names.map(function (k) {
+            return h('button', { key: k, type: 'button', role: 'tab', 'aria-selected': cur === k, className: cur === k ? 'on' : '', onClick: function () { jump(k); } }, k.toLowerCase());
+          }))),
+        h('div', { className: 'pbody', ref: bodyRef },
+          h('section', { key: cur, className: 'ssec', 'aria-label': cur }, h('div', { className: 'set' }, tabs[cur]())))));
   }
   // a small live preview of each background, drawn by the same engine as the page
   function LiveThumb(p) {
@@ -1760,7 +1761,7 @@
         h(Gone, { k: k, show: stage >= 1 && !s.focus && s.hero !== 'minimal' },
           h(Swap, { on: anim, id: [s.hero, s.clock, s.clockStyle, s.logoKind, s.logoWord, s.greetFace, s.greetLines, s.logoFace, s.align].join() }, h(Hero, { s: s, now: now, greeting: greeting }))),
         h(Gone, { k: k, show: stage >= 1 && !s.focus && s.infoPlace === 'center' }, h(Swap, { on: anim, id: s.infoFace + s.align }, info)),
-        h(Gone, { k: k, show: stage >= 2 && (s.showSearch || s.focus) },
+        h(Gone, { k: k, show: stage >= 2 && (s.showSearch || s.focus) && (s.searchPlace || 'with') === 'with' },
           h(Swap, { on: anim, id: s.searchStyle + s.searchSize + s.searchFace + s.align },
             h('div', { className: 'sface faced', style: faceStyle(s.searchFace) },
               h(Search, { q: q, setQ: setQ, inputRef: inputRef, engine: s.engine, look: s.searchStyle, size: s.searchSize, toast: toast, ripple: s.ripples, cycle: s.cycle, panel: s.searchPanel, sites: s.searchSites, pasteGo: s.pasteGo, find: { tabs: s.findTabs, hist: s.findHist, closed: s.findClosed, live: s.findLive } })))),
@@ -1773,6 +1774,11 @@
               }),
               h('div', { className: 'under', 'data-hug': '' }, h(D.Button, { variant: 'quiet', size: 'sm', onClick: function () { setEdit(!edit); } }, edit ? 'Done editing' : 'Edit shortcuts'))))))
       ),
+      (s.searchPlace || 'with') !== 'with' ? h('div', { className: 'sfloat at-' + s.searchPlace + ' a-' + (s.searchAlign || 'center') },
+          h(Gone, { k: k, show: stage >= 2 && (s.showSearch || s.focus) },
+          h(Swap, { on: anim, id: s.searchStyle + s.searchSize + s.searchFace + s.align },
+            h('div', { className: 'sface faced', style: faceStyle(s.searchFace) },
+              h(Search, { q: q, setQ: setQ, inputRef: inputRef, engine: s.engine, look: s.searchStyle, size: s.searchSize, toast: toast, ripple: s.ripples, cycle: s.cycle, panel: s.searchPanel, sites: s.searchSites, pasteGo: s.pasteGo, find: { tabs: s.findTabs, hist: s.findHist, closed: s.findClosed, live: s.findLive } }))))) : null,
       s.field === 'bare' ? h(Terminal, { s: s, now: now }) : null,
       h(Gone, { k: k, show: stage >= 4 && !s.focus, cls: 'wgg' }, h(Quiet, { hide: idle },
         h(window.DGWidgets.Grid, { s: s, set: set, now: now, faceStyle: faceStyle, toast: toast, done: function () { toast('Focus time is up'); } }))),
@@ -1818,6 +1824,8 @@
     if (['long', 'short', 'num', 'iso'].indexOf(s.dateFmt) < 0) s.dateFmt = 'long';
     if (['C', 'F'].indexOf(s.units) < 0) s.units = 'C';
     if (['move', 'still'].indexOf(s.battery) < 0) s.battery = 'move';
+    if (['with', 'top', 'center', 'bottom'].indexOf(s.searchPlace) < 0) s.searchPlace = 'with';
+    if (['left', 'center', 'right'].indexOf(s.searchAlign) < 0) s.searchAlign = 'center';
     if (['plain', 'brackets', 'cells', 'ledger', 'prompt', 'meters', 'tab'].indexOf(s.infoStyle) < 0) s.infoStyle = 'plain';
     ['clockWeight', 'greetWeight', 'logoWeight', 'widgetWeight'].forEach(function (k) { if (typeof s[k] !== 'number') s[k] = 0; });
     if ([15, 25, 50].indexOf(s.timerMin) < 0) s.timerMin = 25;

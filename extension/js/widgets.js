@@ -372,12 +372,12 @@
     function calName(v) { var m = /ical\/([^/]+)\//.exec(v); return m ? decodeURIComponent(m[1]) : v; }
     return [
       group('Widgets', [
-        row('Show widgets', 'They fill the space the clock and search leave free', p.tog('widgetsOn', 'Widgets')),
+        row('Show widgets', null, p.tog('widgetsOn', 'Widgets')),
         row('Layout', (s.widgets || []).length + ' on the page. Drag them around, add, resize', h('button', { type: 'button', className: 'sbtn', onClick: function () { p.close(); setTimeout(function () { dispatchEvent(new Event('dg-wedit')); }, 50); } }, 'Edit layout')),
-        row('Big type', 'Numbers and titles. Labels stay mono', p.pickFace('widgetFace')),
-        p.meter ? row('Big type weight', 'Auto uses the font\'s own weight', p.meter('widgetWeight', 0, 900, 50, function (v) { return v ? String(v) : 'Auto'; }, 'Big type weight')) : null,
+        row('Big type', null, p.pickFace('widgetFace')),
+        p.meter ? row('Big type weight', null, p.meter('widgetWeight', 0, 900, 50, function (v) { return v ? String(v) : 'Auto'; }, 'Big type weight')) : null,
         row('Hours', null, p.opt('widgetHours', [['follow', 'Follow'], ['12', '12 h'], ['24', '24 h']])),
-        row('Week starts', 'Calendar month grid', p.opt('weekStart', [['mon', 'Mon'], ['sun', 'Sun'], ['sat', 'Sat']]))
+        row('Week starts', null, p.opt('weekStart', [['mon', 'Mon'], ['sun', 'Sun'], ['sat', 'Sat']]))
       ]),
       group('Google Calendars', cals.map(function (v, i) {
         return row(calName(v), 'Events refresh every 15 minutes', h('button', { type: 'button', className: 'sbtn', onClick: function () { set({ icsUrls: cals.filter(function (_, j) { return j !== i; }), icsUrl: '' }); } }, 'Remove'));
