@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var D = window.Dithergrain, h = React.createElement;
-  var useState = React.useState, useEffect = React.useEffect, useRef = React.useRef, useMemo = React.useMemo;
+  var useState = React.useState, useEffect = React.useEffect, useLayoutEffect = React.useLayoutEffect, useRef = React.useRef, useMemo = React.useMemo;
   var isExt = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
 
   // ---- data ----------------------------------------------------------------
@@ -39,16 +39,16 @@
     { value: 'snow', title: 'Snow', text: 'Slow flakes, settling at the bottom.' }
   ];
   var DEFAULTS = {
-    v: 1, field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
+    v: 2, field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
     theme: 'dark', clock: 'sans', hours: '24 h', engine: 'Google',
-    intro: 'Warp', introWhen: 'First tab', motion: 1, effects: 'Full', idle: false, bloom: false, bloomAmount: 60, rotate: 'Never', greetClock: true,
+    intro: 'Match', introWhen: 'First tab', motion: 1, effects: 'Full', idle: false, bloom: false, bloomAmount: 60, rotate: 'Never', greetClock: true,
     shortcuts: true, focus: false, city: null,
     hero: 'clock', clockStyle: 'dither', seconds: false, heroSize: 100,
     logoKind: 'grain', logoText: 'Dithergrain', logoImage: null, logoGrain: 'coarse',
     align: 'left', valign: 'middle', gap: 'Tight', showDate: true, showSearch: true, hints: true, showName: true,
-    infoPlace: 'corner', infoTime: true, showWeather: true, infoFace: 'mono', greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
+    infoPlace: 'corner', infoBox: true, infoTime: true, showWeather: true, infoFace: 'mono', greetFace: 'sans', searchFace: 'sans', tileFace: 'sans',
     btnFocus: true, btnTheme: true, btnSettings: true, ripples: false, changeAnim: true,
-    searchStyle: 'Brackets', advanced: false, logoFace: 'pixel', logoWord: true, userName: '', greetLines: 'two', searchSize: 'M', tile: 'S', tileLabels: 'both', tileCols: 8,
+    searchStyle: 'Brackets', advanced: false, logoFace: 'pixel', logoWord: true, userName: '', greetLines: 'two', searchSize: 'M', tile: 'S', linksPlace: 'top',
     links: [
       { name: 'Mail', url: 'https://mail.google.com' },
       { name: 'Calendar', url: 'https://calendar.google.com' },
@@ -82,6 +82,40 @@
   }
 
   function domain(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
+  // only web addresses become links: no javascript:, data: or file: from an import or a bookmark
+  function safeUrl(u) {
+    try { var x = new URL(String(u)); return x.protocol === 'https:' || x.protocol === 'http:' ? x.href : null; } catch (e) { return null; }
+  }
+  function cleanLinks(list) {
+    var out = [];
+    (Array.isArray(list) ? list : []).forEach(function (l) {
+      if (!l || out.length >= 200) return;
+      if (l.folder === true && typeof l.fid === 'string' && /^[\w-]{1,40}$/.test(l.fid)) { out.push({ name: String(l.name || 'Folder').slice(0, 60), fid: l.fid, folder: true }); return; }
+      var url = safeUrl(l.url); if (!url) return;
+      var o = { name: String(l.name || domain(url)).slice(0, 60), url: url };
+      if (typeof l.bid === 'string' && /^[\w-]{1,40}$/.test(l.bid)) o.bid = l.bid;
+      out.push(o);
+    });
+    return out;
+  }
+  // settings from storage or an imported file: known keys only, each of the type it starts as
+  function clean(o) {
+    var s = Object.assign({}, DEFAULTS);
+    if (!o || typeof o !== 'object') return s;
+    Object.keys(DEFAULTS).forEach(function (k) {
+      if (!(k in o)) return;
+      var v = o[k], d = DEFAULTS[k];
+      if (k === 'links') s.links = cleanLinks(v);
+      else if (k === 'city') {
+        s.city = v && isFinite(v.lat) && isFinite(v.lon) && Math.abs(v.lat) <= 90 && Math.abs(v.lon) <= 180
+          ? { name: String(v.name || '').slice(0, 80), lat: +v.lat, lon: +v.lon } : null;
+      } else if (k === 'logoImage') {
+        s.logoImage = v && typeof v.src === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(v.src) && v.src.length < 2e6
+          && /^\d{1,4} \/ \d{1,4}$/.test(v.ratio) ? { src: v.src, ratio: v.ratio } : null;
+      } else if (typeof v === typeof d && (typeof v !== 'number' || isFinite(v))) s[k] = typeof v === 'string' ? v.slice(0, 200) : v;
+    });
+    return s;
+  }
   function go(url) {
     if (isExt || window.top === window) { location.href = url; return; }
     var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
@@ -97,34 +131,62 @@
   // ---- greetings: a line for the time of day, from the local clock only -------
   // {n} is where your name goes, when you give one: "Good morning, Zero."
   var GREET = {
-    night: ['Still up{n}?', 'The grain keeps you company.', 'Quiet hours{n}.', 'Nobody else is awake. Probably.', 'Night shift{n}.'],
-    early: ['Early start{n}.', 'Before the noise.', 'First light, first tab.', 'Up before the field is.'],
-    morning: ['Good morning{n}.', 'Morning{n}. One thing at a time.', 'Fresh field.', 'Coffee, then tabs.'],
-    afternoon: ['Good afternoon{n}.', 'Halfway there.', 'Afternoon{n}. Keep it simple.', 'Steady.'],
-    evening: ['Good evening{n}.', 'Winding down.', 'Evening{n}. Close a few tabs.', 'Nearly done.'],
-    late: ['Late again{n}.', 'One more tab, then sleep.', 'The day is done. Mostly.'],
-    monday: ['Monday. Again.', 'New week, same grain.'],
-    friday: ['Friday{n}.', 'Almost the weekend.'],
-    weekend: ['Weekend. No hurry.', 'Slow day{n}.'],
-    newYear: ['Happy new year{n}.', 'A new year of tabs.']
+    night: ['Still up{n}?', 'The grain keeps you company.', 'Quiet hours{n}.', 'Nobody else is awake. Probably.', 'Night shift{n}.',
+      'The world is on mute.', 'Just you and the stars{n}.', 'Late thoughts, early ideas.', 'Sleep is also a feature{n}.', 'The night is long. Tabs are short.',
+      'Owl mode{n}.', 'Everything is quieter now.', 'Low light, clear head.', 'Burning the midnight oil{n}?'],
+    early: ['Early start{n}.', 'Before the noise.', 'First light, first tab.', 'Up before the field is.', 'Rise and grind{n}. Gently.',
+      'The day is still blank.', 'Early bird{n}.', 'Quiet before the rush.', 'Sunrise mode.', 'A head start{n}.', 'Morning is loading.'],
+    morning: ['Good morning{n}.', 'Morning{n}. One thing at a time.', 'Fresh field.', 'Coffee, then tabs.', 'Morning{n}. What is first?',
+      'A clean slate.', 'Hello again{n}.', 'Start small{n}.', 'The day is yours.', 'Make it a good one{n}.', 'Fresh start, fresh tab.',
+      'Big things, small steps.', 'Rise and shine{n}.', 'Plenty of day left.'],
+    afternoon: ['Good afternoon{n}.', 'Halfway there.', 'Afternoon{n}. Keep it simple.', 'Steady.', 'Second wind{n}.',
+      'Post-lunch focus.', 'Still going{n}.', 'The long middle of the day.', 'Keep the momentum.', 'One more push{n}.',
+      'Water, then work.', 'Afternoon light.', 'Halfway through{n}.'],
+    evening: ['Good evening{n}.', 'Winding down.', 'Evening{n}. Close a few tabs.', 'Nearly done.', 'Golden hour{n}.',
+      'Time to slow down.', 'The day is almost wrapped.', 'Evening mode.', 'Done is better than perfect{n}.', 'Dim the lights.',
+      'Good work today{n}.', 'The field is settling.'],
+    late: ['Late again{n}.', 'One more tab, then sleep.', 'The day is done. Mostly.', 'Wrap it up{n}.', 'Tomorrow can wait.',
+      'Bedtime soon{n}?', 'Last call.', 'Let the day go.', 'Night is setting in{n}.', 'Save it for tomorrow.'],
+    monday: ['Monday. Again.', 'New week, same grain.', 'Monday{n}. Fresh week.', 'A new week begins.'],
+    tuesday: ['Tuesday{n}. Find the rhythm.', 'Tuesday. Getting going.'],
+    wednesday: ['Midweek{n}.', 'Wednesday. Over the hill soon.'],
+    thursday: ['Thursday{n}. Almost there.', 'Nearly Friday.'],
+    friday: ['Friday{n}.', 'Almost the weekend.', 'Friday. Finish strong{n}.', 'Weekend is in sight.'],
+    weekend: ['Weekend. No hurry.', 'Slow day{n}.', 'Weekend{n}. Rest counts too.', 'No alarms today, hopefully.', 'Lazy tab, lazy day.'],
+    newYear: ['Happy new year{n}.', 'A new year of tabs.', 'Fresh year, fresh field{n}.'],
+    newYearsEve: ['Last day of the year{n}.', 'One more sunset this year.'],
+    christmas: ['Merry Christmas{n}.', 'Quiet, cosy, Christmas.'],
+    halloween: ['Happy Halloween{n}.', 'Something is moving in the grain.'],
+    firstOfMonth: ['New month{n}.', 'A fresh page on the calendar.'],
+    friday13: ['Friday the 13th{n}. Stay lucky.']
   };
   function greetingFor(d, named) {
-    var hr = d.getHours(), dow = d.getDay(), pools = [];
+    var hr = d.getHours(), dow = d.getDay(), mo = d.getMonth(), day = d.getDate(), pools = [];
     pools.push(hr < 5 ? 'night' : hr < 8 ? 'early' : hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : hr < 22 ? 'evening' : 'late');
-    if (hr >= 5) { if (dow === 1) pools.push('monday'); if (dow === 5) pools.push('friday'); if (dow === 0 || dow === 6) pools.push('weekend'); }
-    if (d.getMonth() === 0 && d.getDate() === 1) pools = ['newYear'];
+    pools.push(pools[0]); // time of day comes up most often
+    if (hr >= 5) {
+      pools.push(['weekend', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'weekend'][dow]);
+      if (day === 1) pools.push('firstOfMonth');
+    }
+    if (dow === 5 && day === 13) pools = ['friday13', pools[0]];
+    if (mo === 9 && day === 31) pools = ['halloween', pools[0]];
+    if (mo === 11 && (day === 24 || day === 25)) pools = ['christmas', pools[0]];
+    if (mo === 11 && day === 31) pools = ['newYearsEve', pools[0]];
+    if (mo === 0 && day === 1) pools = ['newYear'];
     var pool = GREET[pools[Math.floor(Math.random() * pools.length)]];
     // with a name, lines that can carry it come up more often
-    if (named && Math.random() < 0.7) { var withName = pool.filter(function (l) { return l.indexOf('{n}') >= 0; }); if (withName.length) pool = withName; }
+    if (named && Math.random() < 0.6) { var withName = pool.filter(function (l) { return l.indexOf('{n}') >= 0; }); if (withName.length) pool = withName; }
     return pool[Math.floor(Math.random() * pool.length)];
   }
-  // kept for an hour, so a run of new tabs doesn't reroll it
+  // kept for an hour, so a run of new tabs doesn't reroll it, but never past a change of
+  // day or of time of day ("Good morning" is not kept into the afternoon)
+  function greetSlot(d) { var hr = d.getHours(); return d.toDateString() + (hr < 5 ? 0 : hr < 8 ? 1 : hr < 12 ? 2 : hr < 18 ? 3 : hr < 22 ? 4 : 5); }
   function heldGreeting(named) {
     try {
-      var o = JSON.parse(localStorage.getItem('dt-greet') || 'null');
-      if (o && o.until > Date.now() && !!o.named === !!named) return o.text;
-      var text = greetingFor(new Date(), named);
-      localStorage.setItem('dt-greet', JSON.stringify({ text: text, until: Date.now() + 3600000, named: !!named }));
+      var o = JSON.parse(localStorage.getItem('dt-greet') || 'null'), d = new Date();
+      if (o && typeof o.text === 'string' && o.until > Date.now() && !!o.named === !!named && o.slot === greetSlot(d)) return o.text;
+      var text = greetingFor(d, named);
+      localStorage.setItem('dt-greet', JSON.stringify({ text: text, until: Date.now() + 3600000, named: !!named, slot: greetSlot(d) }));
       return text;
     } catch (e) { return greetingFor(new Date(), named); }
   }
@@ -189,10 +251,11 @@
     var st = useState(null), w = st[0], set = st[1];
     useEffect(function () {
       if (!city) { set(null); return; }
-      var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + city.lat + '&longitude=' + city.lon + '&current=temperature_2m,weather_code&timezone=auto';
+      var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + (+city.lat).toFixed(4) + '&longitude=' + (+city.lon).toFixed(4) + '&current=temperature_2m,weather_code&timezone=auto';
       function load() {
-        fetch(url).then(function (r) { return r.json(); }).then(function (d) {
-          if (d && d.current) set({ temp: Math.round(d.current.temperature_2m), word: WMO[d.current.weather_code] || 'Unknown' });
+        fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+          var t = d && d.current && +d.current.temperature_2m;
+          if (isFinite(t)) set({ temp: Math.round(t), word: WMO[d.current.weather_code] || 'Unknown' }); else set({ error: true });
         }).catch(function () { set({ error: true }); });
       }
       load(); var id = setInterval(load, 30 * 60 * 1000); return function () { clearInterval(id); };
@@ -267,34 +330,306 @@
     );
   }
 
-  // ---- shortcuts ----------------------------------------------------------
+  // ---- shortcuts: the library's bracket buttons ---------------------------------
+  // Dithergrain's Button renders a <button>; a shortcut has to stay a real link (middle click,
+  // Ctrl click, copy address), so this is the same component, the same classes and the same
+  // hover (the brackets step apart through : - = #) on an <a>.
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  var STEP = [':', '-', '=', '#', '@'], NOISE = '01<>/*+';
+  function BracketLink(p) {
+    var ref = useRef(null), st = useRef({ k: 0, to: 0, id: 0 }), n = { sm: 2, md: 3, lg: 4 }[p.size] || 2;
+    function paint(noisy) {
+      var el = ref.current; if (!el) return;
+      var k = st.current.k, q = STEP.slice(5 - n).slice(0, k), ch = function (c) { return noisy ? NOISE[Math.random() * 7 | 0] : c; };
+      el.children[1].textContent = q.map(ch).join(''); el.children[3].textContent = q.slice().reverse().map(ch).join('');
+      el.style.setProperty('--k', k);
+    }
+    function step() {
+      var o = st.current; clearTimeout(o.id);
+      if (reduce.matches || o.k === o.to) { o.k = o.to; paint(false); return; }
+      o.k += Math.sign(o.to - o.k); paint(true); o.id = setTimeout(step, 40);
+    }
+    function to(on) { st.current.to = on ? n : 0; step(); }
+    useEffect(function () { var o = st.current; return function () { clearTimeout(o.id); }; }, []);
+    var props = {
+      ref: ref, className: 'd-btn d-btn-' + (p.variant || 'secondary') + ' d-btn-' + (p.size || 'sm') + ' bl', style: { '--n': n },
+      onPointerEnter: function () { to(true); }, onPointerLeave: function () { to(false); },
+      onFocus: function (e) { if (e.target.matches(':focus-visible')) to(true); }, onBlur: function () { to(false); },
+      title: p.title, 'aria-expanded': p.expanded
+    };
+    var inner = [h('i', { key: 1, 'aria-hidden': true }, '['), h('s', { key: 2, 'aria-hidden': true }), h('span', { key: 3 }, p.children), h('s', { key: 4, 'aria-hidden': true }), h('i', { key: 5, 'aria-hidden': true }, ']')];
+    return p.href ? h('a', Object.assign(props, { href: p.href, rel: 'noreferrer' }), inner) : h('button', Object.assign(props, { type: 'button', onClick: p.onClick }), inner);
+  }
+  var SIZE = { S: 'sm', M: 'md', L: 'lg' };
   function Shortcuts(p) {
-    var drag = useRef(null), n = Math.min(p.cols || 6, p.links.length + 1);
-    return h('div', { className: 'grid t-' + (p.tile || 'M') + (p.labels === 'name' ? ' no-dom' : '') + (p.edit ? ' edit' : ''), style: { '--n': n }, 'data-object': '', role: 'list', 'aria-label': 'Shortcuts' },
+    var drag = useRef(null), size = SIZE[p.tile] || 'sm';
+    return h('div', { className: 'brk z-' + size + (p.edit ? ' edit' : ''), 'data-object': '', role: 'list', 'aria-label': 'Shortcuts' },
       p.links.map(function (l, i) {
-        var body = [
-          h('span', { key: 'n', className: 'idx' }, pad(i + 1)),
-          h('span', { key: 't', className: 'nm' }, l.name),
-          h('span', { key: 'd', className: 'dom' }, domain(l.url))
-        ];
+        if (isFolder(l)) return null; // folder buttons live in the top row
         if (p.edit) {
           return h('div', {
-            key: l.url + i, className: 'sc', role: 'listitem', draggable: true,
-            onDragStart: function () { drag.current = i; },
+            key: l.url + i, className: 'bi', role: 'listitem', draggable: true,
+            onDragStart: function (e) { drag.current = i; e.dataTransfer.effectAllowed = 'move'; },
             onDragOver: function (e) { e.preventDefault(); },
-            onDrop: function () { if (drag.current != null && drag.current !== i) p.move(drag.current, i); drag.current = null; }
-          }, body, h('div', { className: 'rm' }, h(D.RemoveButton, { dither: false, onRemove: function () { p.remove(i); } }, 'Remove')));
+            onDrop: function (e) { e.preventDefault(); if (drag.current != null && drag.current !== i) p.move(drag.current, i); drag.current = null; }
+          }, h('span', { className: 'd-btn d-btn-secondary d-btn-' + size + ' bl still', style: { '--n': 0 } }, h('i', null, '['), h('span', null, l.name), h('i', null, ']')),
+            h(D.RemoveButton, { dither: false, onRemove: function () { p.remove(i); } }, 'Remove'));
         }
-        return h('a', { key: l.url + i, className: 'sc', href: l.url, role: 'listitem' }, body);
+        return h('div', { key: l.url + i, role: 'listitem', className: 'bi' }, h(BracketLink, { href: l.url, size: size, title: domain(l.url) }, l.name));
       }),
-      h('button', { className: 'sc add', type: 'button', onClick: p.onAdd }, h('span', { className: 'idx' }, '+'), h('span', { className: 'nm' }, 'Add'), h('span', { className: 'dom' }, 'a shortcut'))
+      h('div', { key: 'add', role: 'listitem', className: 'bi' }, h(BracketLink, { size: size, variant: 'quiet', onClick: p.onAdd }, '+ Add'))
     );
+  }
+
+  // ---- bookmarks: pick which ones are shortcuts ---------------------------------
+  var hasBookmarksApi = function () { return !!(isExt && chrome.bookmarks && chrome.bookmarks.getTree); };
+  // items: every bookmark with a web address, with its folder (pid) and all folders above it (anc).
+  // folders: every named folder by id, with its node so a folder button can list what's inside.
+  function flatBookmarks(tree) {
+    var items = [], folders = {};
+    (function walk(nodes, path, anc) {
+      (nodes || []).forEach(function (n) {
+        if (n.url) { var u = safeUrl(n.url); if (u) items.push({ id: String(n.id), name: (n.title || domain(u)).slice(0, 60), url: u, path: path.join(' / '), pid: anc[anc.length - 1] || '', anc: anc }); }
+        if (n.children) {
+          var named = !!n.title, a = named ? anc.concat(String(n.id)) : anc;
+          if (named) folders[String(n.id)] = { id: String(n.id), name: n.title.slice(0, 60), path: path.join(' / '), node: n };
+          walk(n.children, named ? path.concat(n.title) : path, a);
+        }
+      });
+    })(tree, [], []);
+    return { items: items, folders: folders };
+  }
+  // what a folder holds, as sections: its own links first, then each folder inside it
+  function folderSections(f, max) {
+    var out = [], count = 0;
+    (function walk(node, rel) {
+      var links = [];
+      (node.children || []).forEach(function (n) { if (n.url && count < max) { var u = safeUrl(n.url); if (u) { links.push({ id: String(n.id), name: (n.title || domain(u)).slice(0, 60), url: u }); count++; } } });
+      if (links.length) out.push({ title: rel, links: links });
+      (node.children || []).forEach(function (n) { if (n.children && n.title) walk(n, rel ? rel + ' / ' + n.title : n.title); });
+    })(f.node, '');
+    return { sections: out, full: count >= max };
+  }
+  var isFolder = function (l) { return !!(l && l.folder); };
+  var linkKey = function (l, i) { return (l.folder ? 'f' + l.fid : l.url) + i; };
+  function useBookmarks(on) {
+    var st = useState(null), list = st[0], setList = st[1];
+    useEffect(function () {
+      if (!on || !hasBookmarksApi()) return;
+      var live = true;
+      function load() { chrome.bookmarks.getTree().then(function (t) { if (live) setList(flatBookmarks(t)); }, function () { if (live) setList({ items: [], folders: {} }); }); }
+      load();
+      return function () { live = false; };
+    }, [on]);
+    return list;
+  }
+  var SHOW_MAX = 60;
+  function askBookmarks(toast, ok) {
+    if (!isExt || !chrome.permissions) { toast('Bookmarks work in the installed extension'); return; }
+    chrome.permissions.request({ permissions: ['bookmarks'] }).then(function (yes) {
+      if (!yes) { toast('Bookmarks not allowed'); return; }
+      if (hasBookmarksApi()) ok(); else location.reload(); // some browsers add the API only on a fresh page
+    }, function () { toast('Bookmarks not allowed'); });
+  }
+
+  // ---- the top row: shortcuts as a bookmarks bar ------------------------------
+  // Word-only bracket buttons along the top. What doesn't fit, and every bookmark that isn't
+  // in the row, sits behind [ More ].
+  function TopBar(p) {
+    var size = SIZE[p.tile] || 'sm', MIN = { sm: 118, md: 134, lg: 168 }[size];
+    var wrap = useRef(null), row = useRef(null), more = useRef(null), drag = useRef(null);
+    var ws = useState(null), widths = ws[0], setWidths = ws[1];
+    var as = useState(0), avail = as[0], setAvail = as[1];
+    // menu: null, 'more', or { fid, left } for a folder's menu
+    var ms = useState(null), menu = ms[0], setMenu = ms[1];
+    var sig = p.links.map(function (l) { return l.name + (l.folder ? '/' : ''); }).join('\n') + size + (p.edit ? 'e' : '');
+    var lastSig = useRef('');
+    if (lastSig.current !== sig) { lastSig.current = sig; if (widths) setWidths(null); }
+    // measure each button once at its natural width, then fit
+    useLayoutEffect(function () {
+      if (widths || !row.current) return;
+      setWidths(Array.prototype.map.call(row.current.children, function (c) { return c.getBoundingClientRect().width; }));
+    });
+    useEffect(function () {
+      var el = wrap.current; if (!el || !window.ResizeObserver) return;
+      var ro = new ResizeObserver(function () { setAvail(el.clientWidth); }); ro.observe(el); setAvail(el.clientWidth);
+      return function () { ro.disconnect(); };
+    }, []);
+    // 1. everything fits: natural widths. 2. everything fits once long names shrink: the widest
+    // cap that still fits. 3. not even then: names at the smallest size, the rest go into More.
+    var fit = p.links.length, cap = null, GAP = 2;
+    if (widths && !p.edit) {
+      var room = avail - 24 - (more.current ? more.current.firstChild.getBoundingClientRect().width : 90) - 8;
+      var total = function (c, k) { var t = 0; for (var i = 0; i < k; i++) t += Math.min(widths[i], c) + GAP; return t; };
+      var n = widths.length;
+      if (total(Infinity, n) <= room) fit = n;
+      else if (total(MIN, n) <= room) {
+        var lo = MIN, hi = Math.max.apply(null, widths);
+        while (hi - lo > 1) { var mid = (lo + hi) / 2; if (total(mid, n) <= room) lo = mid; else hi = mid; }
+        cap = Math.floor(lo); fit = n;
+      } else {
+        cap = MIN; fit = 0; var used = 0;
+        while (fit < n && used + Math.min(widths[fit], MIN) <= room) { used += Math.min(widths[fit], MIN) + GAP; fit++; }
+      }
+    }
+    var shown = p.links.slice(0, fit), spill = p.links.slice(fit);
+    useEffect(function () {
+      if (!menu) return;
+      function key(e) { if (e.key === 'Escape') { setMenu(null); } }
+      function down(e) { if (wrap.current && !wrap.current.contains(e.target)) setMenu(null); }
+      addEventListener('keydown', key); addEventListener('pointerdown', down);
+      return function () { removeEventListener('keydown', key); removeEventListener('pointerdown', down); };
+    }, [menu]);
+    function openFolder(l, e) {
+      if (menu && menu.fid === l.fid) { setMenu(null); return; }
+      var b = e.currentTarget.getBoundingClientRect(), w = wrap.current.getBoundingClientRect();
+      setMenu({ fid: l.fid, name: l.name, left: Math.max(0, Math.min(b.left - w.left, w.width - 340)) });
+    }
+    var items = shown.map(function (l, i) {
+      var label = l.folder ? l.name + '/' : l.name;
+      if (p.edit) {
+        return h('div', {
+          key: linkKey(l, i), className: 'bi', role: 'listitem', draggable: true,
+          onDragStart: function (e) { drag.current = i; e.dataTransfer.effectAllowed = 'move'; },
+          onDragOver: function (e) { e.preventDefault(); },
+          onDrop: function (e) { e.preventDefault(); if (drag.current != null && drag.current !== i) p.move(drag.current, i); drag.current = null; }
+        }, h('span', { className: 'd-btn d-btn-secondary d-btn-' + size + ' bl still', style: { '--n': 0 } }, h('i', null, '['), h('span', null, label), h('i', null, ']')),
+          h(D.RemoveButton, { dither: false, onRemove: function () { p.remove(i); } }, 'Remove'));
+      }
+      if (l.folder) {
+        return h('div', { key: linkKey(l, i), role: 'listitem', className: 'bi' },
+          h(BracketLink, { size: size, title: l.name + ' (folder)', expanded: !!(menu && menu.fid === l.fid), onClick: function (e) { openFolder(l, e); } }, label));
+      }
+      return h('div', { key: linkKey(l, i), role: 'listitem', className: 'bi' }, h(BracketLink, { href: l.url, size: size, title: l.name + ' (' + domain(l.url) + ')' }, label));
+    });
+    var close = function () { setMenu(null); };
+    return h('div', { className: 'tb-wrap', ref: wrap }, h('nav', { className: 'tb z-' + size + (p.edit ? ' edit' : ''), 'aria-label': 'Shortcuts', 'data-object': '' },
+      h('div', { className: 'tb-row' + (widths ? '' : ' measuring'), ref: row, role: 'list', style: cap ? { '--cap': cap + 'px' } : null }, items),
+      h('div', { className: 'tb-end', ref: more },
+        p.edit ? h(BracketLink, { size: size, variant: 'primary', onClick: function () { p.setEdit(false); } }, 'Done')
+          : h(BracketLink, { size: size, onClick: function () { setMenu(menu === 'more' ? null : 'more'); }, expanded: menu === 'more' }, spill.length ? 'More ' + spill.length : 'More'),
+        menu === 'more' ? h(MoreMenu, { spill: spill, links: p.links, setLinks: p.setLinks, toast: p.toast, onEdit: function () { close(); p.setEdit(true); }, onAdd: function () { close(); p.onAdd(); } }) : null)),
+      menu && menu.fid ? h(FolderMenu, { fid: menu.fid, name: menu.name, left: menu.left, toast: p.toast }) : null);
+  }
+  function menuEntry(key, name, url, pin) {
+    return h('li', { key: key },
+      h('a', { href: url, rel: 'noreferrer', title: url }, h('b', null, name), h('small', null, domain(url))),
+      pin ? h('button', { type: 'button', className: 'pin', onClick: pin, 'aria-label': 'Add ' + name + ' to the row' }, '+ Row') : null);
+  }
+  function NeedBookmarks(p) {
+    return h('section', null,
+      h('p', { className: 'hint' }, p.text || 'Show your other bookmarks here. The browser asks you once; nothing leaves this page.'),
+      h('div', { className: 'row' }, h(D.Button, { variant: 'secondary', size: 'sm', onClick: function () { askBookmarks(p.toast, p.ok); } }, 'Use bookmarks')));
+  }
+  // a folder button's menu: what's in the folder right now, its subfolders as sections
+  function FolderMenu(p) {
+    var ps = useState(hasBookmarksApi()), allowed = ps[0], setAllowed = ps[1];
+    var data = useBookmarks(allowed), f = data && data.folders[p.fid];
+    var got = f ? folderSections(f, 300) : null;
+    return h('div', { className: 'tb-menu fm', role: 'dialog', 'aria-label': p.name + ' folder', style: { left: p.left + 'px' } },
+      h('h5', { className: 'fm-t' }, p.name + '/'),
+      !allowed ? h(NeedBookmarks, { toast: p.toast, ok: function () { setAllowed(true); }, text: 'This button opens a bookmark folder. Allow reading bookmarks to see what is inside.' })
+        : !data ? h('p', { className: 'hint' }, 'Reading bookmarks...')
+        : !f ? h('p', { className: 'hint' }, 'This folder is gone from your bookmarks.')
+        : !got.sections.length ? h('p', { className: 'hint' }, 'Nothing in this folder yet.')
+        : got.sections.map(function (sct, k) {
+          return h('section', { key: k }, sct.title ? h('h5', null, sct.title) : null,
+            h('ul', null, sct.links.map(function (b) { return menuEntry(b.id, b.name, b.url, null); })));
+        }),
+      got && got.full ? h('p', { className: 'hint' }, 'Showing the first 300.') : null);
+  }
+  function MoreMenu(p) {
+    var ps = useState(hasBookmarksApi()), allowed = ps[0], setAllowed = ps[1];
+    var qs = useState(''), q = qs[0], setQ = qs[1];
+    var data = useBookmarks(allowed), list = data && data.items;
+    var inRow = {}, inFolder = {};
+    p.links.forEach(function (l) { if (l.folder) inFolder[l.fid] = true; else { if (l.bid) inRow[l.bid] = true; inRow['u:' + l.url] = true; } });
+    var needle = q.trim().toLowerCase();
+    var rest = (list || []).filter(function (b) { return !inRow[b.id] && !inRow['u:' + b.url] && !b.anc.some(function (a) { return inFolder[a]; }); });
+    if (needle) rest = rest.filter(function (b) { return (b.name + ' ' + b.url + ' ' + b.path).toLowerCase().indexOf(needle) >= 0; });
+    var extra = rest.length - SHOW_MAX; rest = rest.slice(0, SHOW_MAX);
+    var groups = [], byPath = {};
+    rest.forEach(function (b) { if (!byPath[b.path]) { byPath[b.path] = []; groups.push(b.path); } byPath[b.path].push(b); });
+    var spillLinks = p.spill.filter(function (l) { return !l.folder; }), spillFolders = p.spill.filter(isFolder);
+    return h('div', { className: 'tb-menu', role: 'dialog', 'aria-label': 'More bookmarks' },
+      spillLinks.length ? h('section', null, h('h5', null, 'In the row, no room'), h('ul', null, spillLinks.map(function (l, i) { return menuEntry('s' + i, l.name, l.url, null); }))) : null,
+      spillFolders.map(function (l) {
+        var f = data && data.folders[l.fid], got = f ? folderSections(f, 60) : null;
+        return h('section', { key: 'f' + l.fid }, h('h5', null, l.name + '/'),
+          !got ? h('p', { className: 'hint' }, allowed ? (data ? 'This folder is gone from your bookmarks.' : 'Reading bookmarks...') : 'Allow bookmarks below to open this folder.')
+            : !got.sections.length ? h('p', { className: 'hint' }, 'Nothing in this folder yet.')
+            : got.sections.map(function (sct, k) {
+              return h('div', { key: k }, sct.title ? h('h5', null, sct.title) : null, h('ul', null, sct.links.map(function (b) { return menuEntry(l.fid + b.id, b.name, b.url, null); })));
+            }));
+      }),
+      !allowed ? h(NeedBookmarks, { toast: p.toast, ok: function () { setAllowed(true); } })
+        : !list ? h('p', { className: 'hint' }, 'Reading bookmarks...')
+        : h('section', null,
+          h('input', { className: 'tin wide', value: q, autoFocus: true, placeholder: 'Search bookmarks', 'aria-label': 'Search bookmarks', onChange: function (e) { setQ(e.target.value); } }),
+          groups.length ? null : h('p', { className: 'hint' }, needle ? 'Nothing matches.' : 'Every bookmark is already in the row.'),
+          groups.map(function (g) {
+            return h('div', { key: g || '-' }, h('h5', null, g || 'Bookmarks'),
+              h('ul', null, byPath[g].map(function (b) { return menuEntry(b.id, b.name, b.url, function () { p.setLinks(p.links.concat([{ name: b.name, url: b.url, bid: b.id }])); p.toast('Added ' + b.name); }); })));
+          }),
+          extra > 0 ? h('p', { className: 'hint' }, extra + ' more. Search to find them.') : null),
+      h('div', { className: 'row mfoot' },
+        h(D.Button, { variant: 'quiet', size: 'sm', onClick: p.onAdd }, '+ Add'),
+        p.links.length ? h(D.Button, { variant: 'quiet', size: 'sm', onClick: p.onEdit }, 'Edit row') : null));
+  }
+  function BookmarkPicker(p) {
+    var ps = useState(hasBookmarksApi()), allowed = ps[0], setAllowed = ps[1];
+    var qs = useState(''), q = qs[0], setQ = qs[1];
+    var data = useBookmarks(allowed), list = data && data.items;
+    var picked = {}, pickedF = {};
+    p.links.forEach(function (l) { if (l.folder) pickedF[l.fid] = true; else if (l.bid) picked[l.bid] = true; });
+    function ask() { askBookmarks(p.toast, function () { setAllowed(true); }); }
+    function forget() {
+      chrome.permissions.remove({ permissions: ['bookmarks'] }).then(function () { setAllowed(false); p.toast('Bookmark access removed. Your shortcuts stay.'); });
+    }
+    if (!allowed) {
+      return h('div', { className: 'bmk' }, h('p', { className: 'hint' }, 'Pick shortcuts and folders from your bookmarks. The browser asks you once to allow reading them; nothing leaves this page.'),
+        h('div', { className: 'row' }, h(D.Button, { variant: 'secondary', size: 'sm', onClick: ask }, 'Use bookmarks')));
+    }
+    if (!list) return h('p', { className: 'hint' }, 'Reading bookmarks...');
+    var needle = q.trim().toLowerCase();
+    var shown = needle ? list.filter(function (b) { return (b.name + ' ' + b.url + ' ' + b.path).toLowerCase().indexOf(needle) >= 0; }) : list;
+    var more = shown.length - SHOW_MAX; shown = shown.slice(0, SHOW_MAX);
+    var groups = [], byPath = {}, pidOf = {};
+    shown.forEach(function (b) { if (!byPath[b.path]) { byPath[b.path] = []; groups.push(b.path); pidOf[b.path] = b.pid; } byPath[b.path].push(b); });
+    function toggle(b, on) {
+      if (on) p.setLinks(p.links.concat([{ name: b.name, url: b.url, bid: b.id }]));
+      else p.setLinks(p.links.filter(function (l) { return l.bid !== b.id; }));
+    }
+    function toggleF(f, on) {
+      if (on) p.setLinks(p.links.concat([{ name: f.name, fid: f.id, folder: true }]));
+      else p.setLinks(p.links.filter(function (l) { return !(l.folder && l.fid === f.id); }));
+    }
+    var count = Object.keys(picked).length + Object.keys(pickedF).length;
+    return h('div', { className: 'bmk' },
+      h('div', { className: 'bmk-top' },
+        h('input', { className: 'tin wide', value: q, placeholder: 'Search ' + list.length + ' bookmarks', 'aria-label': 'Search bookmarks', onChange: function (e) { setQ(e.target.value); } }),
+        h('small', null, count + ' on the page')),
+      list.length ? null : h('p', { className: 'hint' }, 'No bookmarks with a web address yet.'),
+      groups.map(function (g) {
+        var f = data.folders[pidOf[g]];
+        return h('div', { key: g || '-', className: 'bmk-g' },
+          h('div', { className: 'bmk-h' }, h('h5', null, g || 'Bookmarks'),
+            f ? h(D.Check, { checked: !!pickedF[f.id], onChange: function (e) { toggleF(f, e.target.checked); } }, h('small', null, 'Folder button')) : null),
+          byPath[g].map(function (b) {
+            return h(D.Check, { key: b.id, checked: !!picked[b.id], onChange: function (e) { toggle(b, e.target.checked); } },
+              h('span', { className: 'bmk-n' }, h('b', null, b.name), h('small', null, domain(b.url))));
+          }));
+      }),
+      more > 0 ? h('p', { className: 'hint' }, more + ' more. Search to find them.') : null,
+      h('div', { className: 'row' }, count ? h(D.Button, { variant: 'quiet', size: 'sm', onClick: function () { p.setLinks(p.links.filter(function (l) { return !l.bid && !l.folder; })); } }, 'Clear picked') : null,
+        h(D.Button, { variant: 'quiet', size: 'sm', onClick: forget }, 'Stop reading bookmarks')));
   }
 
   // ---- settings data --------------------------------------------------------
   var SEARCH_STYLES = ['Brackets', 'Outline', 'Filled', 'Line', 'Pill', 'Bare'];
-  var INTROS = ['Warp', 'Bloom', 'Drop', 'Scatter', 'Sweep', 'None'];
+  var INTROS = ['Match', 'Warp', 'Bloom', 'Drop', 'Scatter', 'Sweep', 'None'];
   var INTRO_TEXT = {
+    Match: 'Each background has its own: stars light up and shoot across on Night, rain pours down on Rain, the sea rises on Tide, snow settles on Snow, the map draws itself on Contour, fog rolls in on Drift.',
     Warp: 'Streaks fly out of the middle and brake. The field fills in behind them, then the page arrives piece by piece.',
     Bloom: 'The field seeps in as growing blobs from the middle, then the page arrives piece by piece.',
     Drop: 'Bands of grain fall from the top, middle bands first, then the page arrives piece by piece.',
@@ -323,6 +658,7 @@
   }
 
   // ---- settings panel: floating, one section at a time -----------------------
+  var SW = 18; // switch height in px: the switch draws its knob for this size, so the CSS must not resize it
   function Settings(p) {
     var s = p.s, set = p.set;
     var tab = useState('Look'), cur = tab[0], setCur = tab[1];
@@ -336,7 +672,7 @@
       var to = map || {}, from = {}; Object.keys(to).forEach(function (k) { from[to[k]] = k; });
       return h(D.Segmented, { label: key, options: opts, value: from[s[key]] || s[key], onChange: function (v) { var o = {}; o[key] = to[v] || v; set(o); } });
     }
-    function sw(key, label) { return h(D.Check, { type: 'switch', size: 26, checked: !!s[key], 'aria-label': label, onChange: function (e) { var o = {}; o[key] = e.target.checked; set(o); } }); }
+    function sw(key, label) { return h(D.Check, { type: 'switch', size: SW, checked: !!s[key], 'aria-label': label, onChange: function (e) { var o = {}; o[key] = e.target.checked; set(o); } }); }
     function sel(key, opts, map) {
       var to = map || {}, from = {}; Object.keys(to).forEach(function (k) { from[to[k]] = k; });
       return h(D.Select, { label: '', options: opts, value: from[s[key]] || s[key], onChange: function (v) { var o = {}; o[key] = to[v] || v; set(o); } });
@@ -347,12 +683,13 @@
     function findCity() {
       if (!city.trim()) return;
       setBusy(true);
-      fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(city.trim()))
-        .then(function (r) { return r.json(); })
+      fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(city.trim().slice(0, 80)), { credentials: 'omit', referrerPolicy: 'no-referrer' })
+        .then(function (r) { if (!r.ok) throw 0; return r.json(); })
         .then(function (d) {
-          var r = d.results && d.results[0];
-          if (!r) { p.toast('No place called ' + city.trim()); return; }
-          set({ city: { name: r.name, lat: r.latitude, lon: r.longitude }, showWeather: true }); setCity(''); p.toast('Weather set to ' + r.name);
+          var r = d && d.results && d.results[0];
+          if (!r || !isFinite(r.latitude) || !isFinite(r.longitude)) { p.toast('No place called ' + city.trim()); return; }
+          var name = String(r.name || city.trim()).slice(0, 80);
+          set({ city: { name: name, lat: +r.latitude, lon: +r.longitude }, showWeather: true }); setCity(''); p.toast('Weather set to ' + name);
         })
         .catch(function () { p.toast('Weather service unreachable'); })
         .then(function () { setBusy(false); });
@@ -363,7 +700,8 @@
     }
     function importAll(e) {
       var f = e.target.files[0]; if (!f) return;
-      f.text().then(function (t) { var o = JSON.parse(t); set(Object.assign({}, DEFAULTS, o)); p.toast('Settings imported'); })
+      if (f.size > 4e6) { p.toast('That file is too big for a settings file'); e.target.value = ''; return; }
+      f.text().then(function (t) { var o = JSON.parse(t); if (!o || typeof o !== 'object' || Array.isArray(o)) throw 0; set(migrate(clean(o))); p.toast('Settings imported'); })
         .catch(function () { p.toast('That file is not a settings file'); });
       e.target.value = '';
     }
@@ -399,7 +737,7 @@
           s.hero === 'clock' ? group('Clock', [
             row('Font', null, face('clock')),
             row('Change', s.clockStyle === 'dither' ? 'A changing digit passes through dither' : s.clockStyle === 'roll' ? 'Digits roll over' : 'Digits swap at once', seg('clockStyle', ['Dither', 'Roll', 'None'], { Dither: 'dither', Roll: 'roll', None: 'plain' })),
-            row('24-hour', null, h(D.Check, { type: 'switch', size: 26, checked: s.hours === '24 h', 'aria-label': '24-hour', onChange: function (e) { set({ hours: e.target.checked ? '24 h' : '12 h' }); } })),
+            row('24-hour', null, h(D.Check, { type: 'switch', size: SW, checked: s.hours === '24 h', 'aria-label': '24-hour', onChange: function (e) { set({ hours: e.target.checked ? '24 h' : '12 h' }); } })),
             row('Seconds', null, sw('seconds', 'Seconds')),
             row('Size', null, num('heroSize', 40, 160, 5, '%'))
           ]) : null,
@@ -422,19 +760,20 @@
           ]) : null
         ];
       },
-      Tiles: function () {
+      Shortcuts: function () {
         return [
           group('', [
-            row('Show shortcuts', 'Edit to remove, drag to move', sw('shortcuts', 'Show shortcuts')),
-            row('Address under names', null, h(D.Check, { type: 'switch', size: 26, checked: s.tileLabels === 'both', 'aria-label': 'Address under names', onChange: function (e) { set({ tileLabels: e.target.checked ? 'both' : 'name' }); } })),
-            row('Tile size', null, seg('tile', ['S', 'M', 'L'])),
-            adv ? row('Per row', null, num('tileCols', 2, 8, 1, '')) : null,
+            row('Show shortcuts', 'Edit on the page to remove or drag', sw('shortcuts', 'Show shortcuts')),
+            row('Place', 'Top is a bookmarks row; More holds the rest', seg('linksPlace', ['Top', 'Center'], { Top: 'top', Center: 'center' })),
+            row('Size', null, seg('tile', ['S', 'M', 'L'])),
             adv ? row('Font', null, face('tileFace')) : null,
-            row('Add shortcut', null, btn('Add', function () { p.onClose(); p.onAdd(); }))
-          ])
+            row('Add your own', null, btn('Add', function () { p.onClose(); p.onAdd(); }))
+          ]),
+          h('section', { className: 'grp', key: 'bm' }, h('h4', null, 'From bookmarks'),
+            h('div', { className: 'card pad' }, h(BookmarkPicker, { links: s.links, setLinks: function (l) { set({ links: l }); }, toast: p.toast })))
         ];
       },
-      Widgets: function () {
+      Info: function () {
         return [
           group('', [
             row('Date', null, sw('showDate', 'Date')),
@@ -444,6 +783,7 @@
               h('input', { className: 'tin', value: city, placeholder: 'City', 'aria-label': 'City', onChange: function (e) { setCity(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') findCity(); } }),
               h(D.Button, { variant: 'secondary', size: 'sm', loading: busy, onClick: findCity }, 'Set'))) : null,
             row('Place', null, seg('infoPlace', ['Corner', 'Center'], { Corner: 'corner', Center: 'center' })),
+            row('Box behind it', 'Keeps it readable over the field', sw('infoBox', 'Box behind it')),
             adv ? row('Font', null, face('infoFace')) : null
           ]),
           group('Corners', [
@@ -470,7 +810,7 @@
       Motion: function () {
         return [
           group('Intro', [
-            row('Entrance', INTRO_TEXT[s.intro], sel('intro', INTROS)),
+            row('Entrance', INTRO_TEXT[s.intro], sel('intro', ['Match field'].concat(INTROS.slice(1)), { 'Match field': 'Match' })),
             adv ? row('Play on', null, seg('introWhen', ['First tab', 'Every tab', 'Never'])) : null,
             adv ? row('Animation speed', null, num('motion', 0.5, 2, 0.25, '×')) : null,
             row('Play intro', 'Plays behind this panel', btn('Play', function () { p.replay(); }))
@@ -515,8 +855,9 @@
     var a = useState(''), b = useState('');
     function add() {
       var url = b[0].trim(); if (!url) return;
-      if (!/^https?:\/\//.test(url)) url = 'https://' + url;
-      p.add({ name: a[0].trim() || domain(url), url: url }); a[1](''); b[1](''); p.onClose();
+      if (!/^[a-z][\w+.-]*:/i.test(url)) url = 'https://' + url;
+      url = safeUrl(url); if (!url) return; // web addresses only: no javascript:, data: or file: links
+      p.add({ name: (a[0].trim() || domain(url)).slice(0, 60), url: url }); a[1](''); b[1](''); p.onClose();
     }
     return h(D.Dialog, {
       open: p.open, onClose: p.onClose, title: 'Add a shortcut',
@@ -612,7 +953,9 @@
     }
     if (!parts.length) return null;
     var out = []; parts.forEach(function (x, i) { if (i) out.push(h('span', { key: 's' + i, className: 'sep' }, '/')); out.push(x); });
-    return h('div', { className: 'meta at-' + p.place, 'data-hug': '', style: faceStyle(s.infoFace) }, out);
+    // the box gives the text a plain backing; the field flows around it instead of through it
+    var box = s.infoBox !== false;
+    return h('div', Object.assign({ className: 'meta at-' + p.place + (box ? ' box' : ''), style: faceStyle(s.infoFace) }, box ? { 'data-object': '' } : { 'data-hug': '' }), out);
   }
 
   // Unloads through the dither, then leaves the page so the field can fill the space.
@@ -697,10 +1040,10 @@
     function runIntro(kind, kk) {
       timers.current.forEach(clearTimeout); timers.current = [];
       if (!kind || kind === 'None' || kind === 'Sweep') { setStage(9); return; }
-      var ms = window.Grain ? Grain.intro(kind.toLowerCase()) : 0;
+      var ms = window.Grain ? Grain.intro(kind === 'Match' ? 'match' : kind.toLowerCase()) : 0;
       if (!ms) { setStage(9); return; }
       setStage(0);
-      var at = ms * (kind === 'Warp' ? 0.5 : 0.4);
+      var at = ms * (kind === 'Warp' ? 0.5 : kind === 'Match' ? 0.45 : 0.4);
       [1, 2, 3, 4].forEach(function (n) { timers.current.push(setTimeout(function () { setStage(n); }, at + (n - 1) * 110 * kk)); });
     }
     useEffect(function () { if (p.intro) runIntro(p.intro, k); }, []);
@@ -715,6 +1058,31 @@
     }, []);
 
     function set(patch) { setS(function (prev) { var n = Object.assign({}, prev, patch); store.set(n); return n; }); }
+
+    // shortcuts picked from bookmarks follow renames and moves, and go when the bookmark is deleted
+    useEffect(function () {
+      if (!hasBookmarksApi() || !s.links.some(function (l) { return l.bid || l.folder; })) return;
+      chrome.bookmarks.getTree().then(function (tree) {
+        var all = flatBookmarks(tree), byId = {}; all.items.forEach(function (b) { byId[b.id] = b; });
+        setS(function (prev) {
+          var changed = false, links = [];
+          prev.links.forEach(function (l) {
+            if (l.folder) {
+              var f = all.folders[l.fid];
+              if (!f) { changed = true; return; }
+              if (f.name !== l.name) { changed = true; links.push({ name: f.name, fid: l.fid, folder: true }); } else links.push(l);
+              return;
+            }
+            if (!l.bid) { links.push(l); return; }
+            var b = byId[l.bid];
+            if (!b) { changed = true; return; }
+            if (b.url !== l.url || b.name !== l.name) { changed = true; links.push({ name: b.name, url: b.url, bid: l.bid }); } else links.push(l);
+          });
+          if (!changed) return prev;
+          var n = Object.assign({}, prev, { links: links }); store.set(n); return n;
+        });
+      }, function () {});
+    }, []);
 
     useEffect(function () {
       var de = document.documentElement;
@@ -748,7 +1116,7 @@
         { label: edit ? 'Stop editing shortcuts' : 'Edit shortcuts' },
         { label: 'Play intro' }
       ].concat(FIELDS.map(function (f) { return { label: 'Field: ' + f.title }; }))
-        .concat(s.links.map(function (l) { return { label: 'Open ' + l.name }; }));
+        .concat(s.links.filter(function (l) { return !l.folder; }).map(function (l) { return { label: 'Open ' + l.name }; }));
     }, [s.focus, s.theme, s.links, edit, s.intro, s.motion]);
     function pick(label) {
       setCmd(false);
@@ -759,13 +1127,21 @@
       else if (/editing|Edit shortcuts/.test(label)) setEdit(!edit);
       else if (label === 'Play intro') replay();
       else if (label.indexOf('Field: ') === 0) set({ field: FIELDS.find(function (f) { return f.title === label.slice(7); }).value });
-      else if (label.indexOf('Open ') === 0) { var l = s.links.find(function (x) { return 'Open ' + x.name === label; }); l && go(l.url); }
+      else if (label.indexOf('Open ') === 0) { var l = s.links.find(function (x) { return !x.folder && 'Open ' + x.name === label; }); l && go(l.url); }
     }
 
     var anim = s.changeAnim !== false;
+    var topLinks = !s.focus && s.shortcuts && s.linksPlace === 'top';
+    function removeLink(i) { var before = s.links, gone = s.links[i]; set({ links: s.links.filter(function (_, j) { return j !== i; }) }); offerUndo('Removed ' + gone.name, function () { set({ links: before }); }); }
+    function moveLink(a, b) { var l = s.links.slice(), x = l.splice(a, 1)[0]; l.splice(b, 0, x); set({ links: l }); }
     var info = h(Info, { s: s, now: now, weather: weather, place: s.infoPlace });
     var page = h('div', { className: 'page g-' + (s.gap || 'Tight').toLowerCase() },
-      h('header', { className: 'top' },
+      h('header', { className: 'top' + (topLinks ? ' has-bar' : '') },
+        h(Gone, { k: k, show: stage >= 3 && topLinks, cls: 'barg' }, h(Quiet, { hide: idle && !edit },
+          h(TopBar, {
+            links: s.links, tile: s.tile, edit: edit, setEdit: setEdit, onAdd: function () { setAdd(true); }, toast: toast,
+            setLinks: function (l) { set({ links: l }); }, remove: removeLink, move: moveLink
+          }))),
         h(Gone, { k: k, show: stage >= 4 && !s.focus && s.infoPlace === 'corner' }, h(Quiet, { hide: idle }, info))),
       h('main', { className: 'main a-' + s.align + ' v-' + s.valign },
         h(Gone, { k: k, show: stage >= 1 && !s.focus && s.hero !== 'minimal' },
@@ -775,13 +1151,12 @@
           h(Swap, { on: anim, id: s.searchStyle + s.searchSize + s.searchFace + s.align },
             h('div', { className: 'sface', style: faceStyle(s.searchFace) },
               h(Search, { q: q, setQ: setQ, inputRef: inputRef, engine: s.engine, look: s.searchStyle, size: s.searchSize, toast: toast, ripple: s.ripples })))),
-        h(Gone, { k: k, show: stage >= 3 && !s.focus && s.shortcuts }, h(Quiet, { hide: idle && !edit },
-          h(Swap, { on: anim, id: s.tile + s.tileLabels + s.tileCols + s.tileFace + s.align },
+        h(Gone, { k: k, show: stage >= 3 && !s.focus && s.shortcuts && s.linksPlace === 'center' }, h(Quiet, { hide: idle && !edit },
+          h(Swap, { on: anim, id: s.tile + s.tileFace + s.align },
             h('div', { className: 'links', style: faceStyle(s.tileFace) },
               h(Shortcuts, {
-                links: s.links, edit: edit, tile: s.tile, labels: s.tileLabels, cols: s.tileCols, onAdd: function () { setAdd(true); },
-                remove: function (i) { var before = s.links, gone = s.links[i]; set({ links: s.links.filter(function (_, j) { return j !== i; }) }); offerUndo('Removed ' + gone.name, function () { set({ links: before }); }); },
-                move: function (a, b) { var l = s.links.slice(), x = l.splice(a, 1)[0]; l.splice(b, 0, x); set({ links: l }); }
+                links: s.links, edit: edit, tile: s.tile, onAdd: function () { setAdd(true); },
+                remove: removeLink, move: moveLink
               }),
               h('div', { className: 'under', 'data-hug': '' }, h(D.Button, { variant: 'quiet', size: 'sm', onClick: function () { setEdit(!edit); } }, edit ? 'Done editing' : 'Edit shortcuts'))))))
       ),
@@ -803,6 +1178,22 @@
     return h(D.DitherGroup, { off: true }, page);
   }
 
+  // older settings, and values that are no longer offered
+  function migrate(s, raw) {
+    raw = raw || s;
+    if (s.clockStyle === 'grain') s.clockStyle = 'dither';
+    if (s.clockStyle === 'type') s.clockStyle = 'roll';
+    if (SEARCH_STYLES.indexOf(s.searchStyle) < 0) s.searchStyle = 'Brackets';
+    if (['grain', 'helium', 'chrome', 'word', 'image'].indexOf(s.logoKind) < 0) s.logoKind = 'grain';
+    if (FIELDS.every(function (f) { return f.value !== s.field; })) s.field = DEFAULTS.field;
+    // 0.6: the intro that was the default becomes the one that matches the field
+    if ((raw.v || 1) < 2 && s.intro === 'Warp') s.intro = 'Match';
+    if (INTROS.indexOf(s.intro) < 0) s.intro = 'Match';
+    if (['S', 'M', 'L'].indexOf(s.tile) < 0) s.tile = 'S';
+    if (['top', 'center'].indexOf(s.linksPlace) < 0) s.linksPlace = 'top';
+    s.v = DEFAULTS.v;
+    return s;
+  }
   // Change field: each tab, hourly or daily, never the same one twice in a row for each tab
   function rotated(s) {
     var list = FIELDS.map(function (f) { return f.value; }), i = list.indexOf(s.field);
@@ -814,13 +1205,10 @@
 
   // ---- start --------------------------------------------------------------
   Promise.all([store.get(), firstTabOfSession()]).then(function (r) {
-    var s = Object.assign({}, DEFAULTS, r[0] || {});
-    // older settings: the load effect became the Sweep intro; the cell clock became the dither change
-    if (s.sweep) { s.introWhen = s.sweep; s.intro = 'Sweep'; delete s.sweep; }
-    if (s.clockStyle === 'grain') s.clockStyle = 'dither';
-    if (SEARCH_STYLES.indexOf(s.searchStyle) < 0) s.searchStyle = 'Brackets';
-    if (['grain', 'helium', 'chrome', 'word', 'image'].indexOf(s.logoKind) < 0) s.logoKind = 'grain';
-    if (s.clockStyle === 'type') s.clockStyle = 'roll';
+    var raw = r[0] || {}, s = clean(raw);
+    // older settings: the load effect became the Sweep intro
+    if (raw.sweep && typeof raw.sweep === 'string') { s.introWhen = raw.sweep; s.intro = 'Sweep'; }
+    s = migrate(s, raw);
     s.field = rotated(s);
     document.documentElement.dataset.theme = s.theme;
     Grain.set({ style: s.field, cell: s.cell, speed: s.speed, density: s.density / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: CAPS[s.effects], ripple: !!s.ripples, bloom: s.bloom && s.theme === 'dark' ? s.bloomAmount / 100 : 0 });
