@@ -2,6 +2,20 @@
 
 All versions of Dithergrain Tab. Each has a release on GitHub; versions marked "Build not preserved" have notes but no download.
 
+## [0.4.0] - 2026-12-16
+
+> Build not preserved. Only these notes remain.
+
+Polish pass, measured against Shimmer Tab.
+- Settings: a compact 372 px popover above the corner buttons, with a Simple/Advanced switch, grouped rows and tabs along the bottom. Background styles picked from thumbnails.
+- Pill reduced to round icon buttons.
+- No black boxes: the field clears only the cells under each letter, with a lit edge one cell wide.
+- Logos: Helium and Chrome from their official vector shapes, drawn by the field itself. No separate shimmer.
+- Smaller pieces: the clock is about a third smaller; the word logo is plain type.
+- Search: Dither and Halftone styles removed; Brackets is the default.
+- Digits take the width of the font's widest digit, so am/pm no longer moves in Sans, Pixel or Serif.
+- Bloom applied as one glow over each piece.
+
 ## [0.3.0] - 2026-12-16
 
 > Build not preserved. Only these notes remain.

@@ -15,6 +15,7 @@ Every version is a release with its own changelog. The full history is in [CHANG
 
 | Version | Highlights | Build |
 |---|---|---|
+| [0.4.0](../../releases/tag/v0.4.0) | Compact popover settings, field flows around text, Helium and Chrome logos | notes only |
 | [0.3.0](../../releases/tag/v0.3.0) | Digits change through ASCII dither, logo center piece, floating pill with sectioned settings | notes only |
 | [0.2.0](../../releases/tag/v0.2.0) | Intros, greeting, quick sums, undo, idle quiet, optional CRT bloom | notes only |
 | [0.1.0](../../releases/tag/v0.1.0) | First build: grain field in six styles, clock, search with bangs, shortcuts, focus mode | notes only |
