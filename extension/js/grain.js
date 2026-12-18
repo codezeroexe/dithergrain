@@ -320,7 +320,7 @@
 
     // ---- size ------------------------------------------------------------------
     F.resize = function (w, h) {
-      F.dpr = Math.min(2, window.devicePixelRatio || 1);
+      F.dpr = F.opt.pdpr || Math.min(2, window.devicePixelRatio || 1);
       F.W = w; F.H = h; F.c = F.opt.cell; F.U = 12 / F.c;
       canvas.width = Math.max(1, Math.round(w * F.dpr)); canvas.height = Math.max(1, Math.round(h * F.dpr));
       if (main) { canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; }
@@ -1959,15 +1959,20 @@
   function preview(cv, style, o) {
     var P = new Field(cv, false), r = cv.getBoundingClientRect(), alive = true, lastT = 0;
     Object.assign(P.opt, { cell: 6 }, o || {}, { style: style, pointer: false });
-    P.resize(Math.max(40, r.width || cv.width), Math.max(30, r.height || cv.height));
+    if (o && o.page) {
+      // the whole page, drawn at thumbnail size: same cells, same layout, just smaller
+      var pw = Math.max(320, innerWidth), ph = Math.max(240, innerHeight), tw = Math.max(40, r.width || cv.width);
+      P.opt.pdpr = tw / pw * Math.min(2, window.devicePixelRatio || 1);
+      P.resize(pw, ph);
+    } else P.resize(Math.max(40, r.width || cv.width), Math.max(30, r.height || cv.height));
     P.useScene(style);
     P.t = 40 + Math.random() * 20; // already under way
     P.ent = 1;
-    try { var w0 = performance.now(); for (var wi = 0; wi < 72; wi++) P.frame(w0 + wi * 42, 1 / 24); } catch (_) {} // warm up: snow lands, curtains unfold
+    try { var w0 = performance.now(); for (var wi = 0; wi < 36; wi++) P.frame(w0 + wi * 42, 1 / 24); } catch (_) {} // warm up: snow lands, curtains unfold
     var handle = { stop: function () { alive = false; previews = previews.filter(function (x) { return x !== handle; }); }, field: P, frame: function (now) {
       if (!alive) return;
       if (!cv.isConnected) { handle.stop(); return; }
-      if (now - lastT < 1000 / 24) return;
+      if (now - lastT < 1000 / (P.opt.page ? 15 : 24)) return;
       var dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 1 / 24; lastT = now;
       P.frame(now, reduced.matches ? 0 : dt);
     } };

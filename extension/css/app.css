@@ -1041,3 +1041,7 @@ input, textarea, [contenteditable], .panel input, .panel textarea { -webkit-user
 .tp.tp-bare { display: flex; align-items: flex-end; padding: 6px 8px; box-sizing: border-box; }
 .tp.tp-bare pre { margin: 0; font: 400 9px/12px var(--font-mono); color: var(--gray-900); }
 .wg.S .ev.city .cn .m { font-size: 11px; letter-spacing: -0.02em; }
+/* 3.0.3 previews: two per row, page-shaped, same scale as the page */
+.sheet .thumbs { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.thumb .tp { aspect-ratio: var(--vw-ar, 16 / 10); }
+.panel .thumb .tp { height: auto; aspect-ratio: var(--vw-ar, 16 / 10); }

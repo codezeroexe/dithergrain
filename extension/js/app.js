@@ -1026,7 +1026,7 @@
               return h('button', {
                 key: f.value, type: 'button', role: 'radio', 'aria-checked': on, className: 'thumb' + (on ? ' on' : ''), title: f.text,
                 onClick: function () { if (s.rotate !== 'Never' && s.rotate) { set({ field: f.value, rotate: 'Never' }); p.toast('Automatic change turned off'); } else set({ field: f.value }); }
-              }, h(LiveThumb, { field: f.value, color: colorOf(s, f.value) === 'color' }), h('span', { className: 'tn' }, f.title));
+              }, h(LiveThumb, { field: f.value, color: colorOf(s, f.value) === 'color', cell: s.cell, amount: amountOf(s, f.value), align: s.align }), h('span', { className: 'tn' }, f.title));
             })),
             h('p', { className: 'hint' }, (FIELDS.find(function (f) { return f.value === s.field; }) || FIELDS[0]).text)),
           group('Look', [
@@ -1236,12 +1236,14 @@
     useEffect(function () {
       if (!ref.current || !window.Grain || !Grain.preview) return;
       if (p.field === 'bare') return;
-      var dim = { drift: 1, night: 1, snow: 1, aurora: 1, contour: 1 }[p.field], ball = /^ball/.test(p.field);
-      var hd = Grain.preview(ref.current, p.field, { color: p.color, cell: ball ? 3 : dim ? 4 : 5, density: dim ? 1 : 0.6, speed: 5 });
+      document.documentElement.style.setProperty('--vw-ar', innerWidth + ' / ' + innerHeight);
+      // a true miniature of the page: same aspect, cells scaled by the same factor as everything else
+      var tw = ref.current.getBoundingClientRect().width || 190, k = tw / Math.max(320, innerWidth);
+      var hd = Grain.preview(ref.current, p.field, { color: p.color, page: true, cell: p.cell || 12, density: (p.amount == null ? 50 : p.amount) / 100, speed: 5, align: p.align, clear: 0 });
       return function () { hd.stop(); };
-    }, [p.field, p.color]);
+    }, [p.field, p.color, p.cell, p.amount, p.align]);
     if (p.field === 'bare') return h('span', { className: 'tp tp-bare', 'aria-hidden': true }, h('pre', null, '> open\n> search cats\n> \u2588'));
-    return h('span', { className: 'tp' + ({ drift: 1, night: 1, snow: 1, aurora: 1, contour: 1 }[p.field] ? ' tp-lift' : ''), 'aria-hidden': true }, h('canvas', { ref: ref }));
+    return h('span', { className: 'tp', 'aria-hidden': true }, h('canvas', { ref: ref }));
   }
   // small previews of each field, in its own characters
   var THUMB = { drift: ' .:-=+:. \n.:=+*+=:.\n :-=+=-: ', night: ' .  *   .\n   .   + \n*    .   ', rain: ' | :  | :\n : |  : |\n |  : |  ', tide: '         \n.-=*=-.  \n=*#%#*=-.', contour: ' .-=-.   \n-=   =-. \n .-=-.  =', snow: ' *  .  * \n.  *  .  \n=-=-=-=-=', koi: ' ~  ><>  \n  (@) ~  \n<><   o ~', embers: '  .  *   \n . +  . * \n=*#%@%#*=', orbit: ' .  -=-  .\n  (  @  o\n .  -=-   ', aurora: ' :=+*+=:  \n  .:=+=:. \n.-=-.._.-' };
