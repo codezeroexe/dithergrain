@@ -103,7 +103,7 @@
     if (c.d === 'B') {
       var wk = D.time.slice(1, 8).map(function (t, i) { var d = new Date(t + 'T12:00'); return [DN[d.getDay()], D.temperature_2m_max[i + 1], D.temperature_2m_min[i + 1], WMO[D.weather_code[i + 1]] || '']; });
       if (z === 'S') return '<div class="hd"><span>week</span><span>' + city + '</span></div><div class="fill"><div class="cells v" style="grid-auto-rows:1fr;flex:1">' + wk.slice(0, 4).map(function (d) { return '<div><span class="mi">' + d[0] + '</span><span class="m">' + T(s, d[1]) + '/' + T(s, d[2]) + '</span></div>'; }).join('') + '</div></div>';
-      if (z === 'M') return '<div class="hd"><span>next 7 days</span><span>' + city + '</span></div><div class="fill" style="justify-content:stretch"><div class="cells" style="flex:1;grid-auto-rows:1fr">' + wk.map(function (d) { return '<div><b>' + T(s, d[1]) + '</b>' + T(s, d[2]) + '<br>' + d[0] + '</div>'; }).join('') + '</div></div>';
+      if (z === 'M') return '<div class="hd"><span>next 7 days</span><span>' + city + '</span></div><div class="fill" style="justify-content:stretch"><div class="cells" style="flex:1;grid-auto-rows:1fr">' + wk.map(function (d) { return '<div style="display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px"><b>' + T(s, d[1]) + '</b><span>' + T(s, d[2]) + '</span><span>' + d[0] + '</span></div>'; }).join('') + '</div></div>';
       var lo = Math.min.apply(0, wk.map(function (d) { return d[2]; })) - 1, hi = Math.max.apply(0, wk.map(function (d) { return d[1]; })) + 1;
       return '<div class="hd"><span>next 7 days</span><span>' + city + '</span></div><div class="fill" style="justify-content:stretch"><div class="cells v" style="grid-auto-rows:1fr;flex:1">' + wk.map(function (d) { return '<div style="gap:10px"><span class="mi" style="width:30px">' + d[0] + '</span><span class="m" style="width:58px">' + d[3] + '</span><span class="m">' + T(s, d[2]) + '</span><div class="bar"><i style="left:' + ((d[2] - lo) / (hi - lo) * 100) + '%;right:' + (100 - (d[1] - lo) / (hi - lo) * 100) + '%"></i></div><span class="mi">' + T(s, d[1]) + '</span></div>'; }).join('') + '</div></div>';
     }
@@ -116,11 +116,11 @@
     return '<div class="hd"><span>' + city + ' · today</span><span>' + word + '</span></div><div style="display:flex;gap:14px;align-items:end">' + big + '<div class="m">feels ' + T(s, cur.apparent_temperature) + '<br>high ' + T(s, D.temperature_2m_max[0]) + ' · low ' + T(s, D.temperature_2m_min[0]) + '<br>rain ' + (D.precipitation_probability_max[0] || 0) + '% · wind ' + Math.round(cur.wind_speed_10m) + ' km/h</div></div><div class="fill"><div class="cells v" style="grid-auto-rows:1fr;flex:1;margin-top:10px">' + hrs.slice(0, 6).map(function (h) { return '<div style="justify-content:flex-start"><span class="mi" style="width:56px">' + h[0] + '</span><span class="m" style="flex:1">' + h[2] + '</span><b class="mi" style="width:40px;text-align:right">' + T(s, h[1]) + '</b></div>'; }).join('') + '</div></div>';
   };
   R.todo = function (s, z, c) {
-    var N = { S: 3, M: 3, L: 7 }[z], list = (s.todos || []).slice(0, N), left = (s.todos || []).filter(function (t) { return !t.d; }).length;
+    var N = { S: 3, M: 3, L: 7 }[z], all = s.todos || [], more = all.length > N ? all.length - (N - 1) : 0, list = all.slice(0, more ? N - 1 : N), left = (s.todos || []).filter(function (t) { return !t.d; }).length;
     var add = '<input class="tadd" data-act="todo-add" placeholder="' + (c.d === 'B' ? '$ add' : '+ add') + '" maxlength="80">';
     var gap = z === 'L' ? Math.max(0, N - list.length) : 0, fillB = '', fillA = ''; for (var g = 0; g < gap; g++) { fillB += '<div class="m blank">~</div>'; fillA += '<li class="blank" aria-hidden="true"></li>'; }
-    if (c.d === 'B') return '<div class="hd"><span>todo</span><span>' + left + ' left</span></div><div class="wterm">' + list.map(function (t, i) { return '<div data-act="todo:' + i + '">' + (t.d ? '[x]' : '[ ]') + ' <b>' + esc(t.t) + '</b></div>'; }).join('') + fillB + '<div style="margin-top:auto">' + add + '</div></div>';
-    return '<div class="hd"><span>to-do</span><span>' + left + ' left</span></div><ul class="td">' + list.map(function (t, i) { return '<li data-act="todo:' + i + '" class="' + (t.d ? 'd' : '') + '"><i>' + (t.d ? '×' : '') + '</i><span>' + esc(t.t) + '</span><em data-act="todo-del:' + i + '">−</em></li>'; }).join('') + fillA + '<li class="add">' + add + '</li></ul>';
+    if (c.d === 'B') return '<div class="hd"><span>todo</span><span>' + left + ' left</span></div><div class="wterm">' + list.map(function (t, i) { return '<div data-act="todo:' + i + '">' + (t.d ? '[x]' : '[ ]') + ' <b>' + esc(t.t) + '</b></div>'; }).join('') + fillB + (more ? '<div class="m">+ ' + more + ' more</div>' : '') + '<div style="margin-top:auto">' + add + '</div></div>';
+    return '<div class="hd"><span>to-do</span><span>' + left + ' left</span></div><ul class="td">' + list.map(function (t, i) { return '<li data-act="todo:' + i + '" class="' + (t.d ? 'd' : '') + '"><i>' + (t.d ? '×' : '') + '</i><span>' + esc(t.t) + '</span><em data-act="todo-del:' + i + '">−</em></li>'; }).join('') + fillA + (more ? '<li class="blank m">+ ' + more + ' more</li>' : '') + '<li class="add">' + add + '</li></ul>';
   };
   function timerLeft(t, now) { return t.end ? Math.max(0, t.end - now) : (t.left || t.min * 60000); }
   function mmss(ms) { var x = Math.ceil(ms / 1000); return pad(Math.floor(x / 60)) + ':' + pad(x % 60); }
@@ -356,7 +356,8 @@
       t.tm = setTimeout(function () {
         try { prep(t); } catch (e) { t.p = dir > 0 ? 1 : 0; t.body.style.clipPath = dir > 0 ? '' : NONE; if (t.pane) t.pane.style.clipPath = t.body.style.clipPath || 'none'; t.onPane && t.onPane(dir > 0); done && done(); return; }
         var t0 = null, p0 = t.p, dur = t.dur || DUR;
-        var tick = function (now) {
+        var tick = function () {
+          var now = performance.now();
           if (t0 === null) t0 = now;
           t.p = Math.min(1, Math.max(0, p0 + dir * (now - t0) / dur));
           draw(t, now);
