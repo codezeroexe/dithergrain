@@ -104,7 +104,7 @@
     if (c.d === 'B') {
       var wk = D.time.slice(1, 8).map(function (t, i) { var d = new Date(t + 'T12:00'); return [DN[d.getDay()], D.temperature_2m_max[i + 1], D.temperature_2m_min[i + 1], WMO[D.weather_code[i + 1]] || '']; });
       if (z === 'S') return '<div class="hd"><span>week</span><span>' + city + '</span></div><div class="fill"><div class="cells v" style="grid-auto-rows:1fr;flex:1">' + wk.slice(0, 4).map(function (d) { return '<div><span class="mi">' + d[0] + '</span><span class="m">' + T(s, d[1]) + '/' + T(s, d[2]) + '</span></div>'; }).join('') + '</div></div>';
-      if (z === 'M') return '<div class="hd"><span>next 7 days</span><span>' + city + '</span></div><div class="fill"><div class="cells">' + wk.map(function (d) { return '<div><b>' + T(s, d[1]) + '</b>' + T(s, d[2]) + '<br>' + d[0] + '</div>'; }).join('') + '</div></div>';
+      if (z === 'M') return '<div class="hd"><span>next 7 days</span><span>' + city + '</span></div><div class="fill" style="justify-content:stretch"><div class="cells" style="flex:1;grid-auto-rows:1fr">' + wk.map(function (d) { return '<div><b>' + T(s, d[1]) + '</b>' + T(s, d[2]) + '<br>' + d[0] + '</div>'; }).join('') + '</div></div>';
       var lo = Math.min.apply(0, wk.map(function (d) { return d[2]; })) - 1, hi = Math.max.apply(0, wk.map(function (d) { return d[1]; })) + 1;
       return '<div class="hd"><span>next 7 days</span><span>' + city + '</span></div><div class="fill" style="justify-content:stretch"><div class="cells v" style="grid-auto-rows:1fr;flex:1">' + wk.map(function (d) { return '<div style="gap:10px"><span class="mi" style="width:30px">' + d[0] + '</span><span class="m" style="width:58px">' + d[3] + '</span><span class="m">' + T(s, d[2]) + '</span><div class="bar"><i style="left:' + ((d[2] - lo) / (hi - lo) * 100) + '%;right:' + (100 - (d[1] - lo) / (hi - lo) * 100) + '%"></i></div><span class="mi">' + T(s, d[1]) + '</span></div>'; }).join('') + '</div></div>';
     }
@@ -133,7 +133,7 @@
       return '<div class="hd"><span>' + (z === 'S' ? 'focus' : 'focus · ' + t.min + ' min') + '</span><span class="mi">' + mmss(left) + '</span></div><div class="fill" style="justify-content:stretch;gap:8px"><div class="dots sand" data-act="t:go" style="flex:1;grid-template-columns:repeat(' + cols + ',1fr);grid-template-rows:repeat(' + rows + ',1fr);gap:' + (z === 'L' ? 6 : 3) + 'px">' + cells + '</div>' + (z !== 'S' ? tb : '') + '</div>';
     }
     var ends = run ? 'ends ' + hm(s, new Date(t.end)) : t.min + ' min';
-    return '<div class="hd"><span>focus</span><span>' + state + '</span></div><div class="big wf" style="font-size:' + (z === 'L' ? 110 : z === 'M' ? 64 : 42) + 'px">' + mmss(left) + '</div><div class="fill">' + (z === 'L' ? '<div class="m" style="margin-bottom:6px;display:flex;justify-content:space-between"><span>' + ends + '</span><span>' + Math.round(100 - left / (t.min * 600)) + '%</span></div><div class="bar" style="flex:none;margin-bottom:12px"><i style="left:0;width:' + (100 - left / (t.min * 600)) + '%"></i></div>' : '') + tb + '</div>';
+    return '<div class="hd"><span>focus</span><span>' + state + '</span></div><div class="big wf" style="font-size:' + (z === 'L' ? 92 : z === 'M' ? 64 : 42) + 'px">' + mmss(left) + '</div><div class="fill">' + (z === 'L' ? '<div class="m" style="margin-bottom:6px;display:flex;justify-content:space-between"><span>' + ends + '</span><span>' + Math.round(100 - left / (t.min * 600)) + '%</span></div><div class="bar" style="flex:none;margin-bottom:12px"><i style="left:0;width:' + (100 - left / (t.min * 600)) + '%"></i></div>' : '') + tb + '</div>';
   };
   R.day = function (s, z, c) {
     var now = c.now, hr = now.getHours(), mins = hr * 60 + now.getMinutes(), pct = Math.floor(mins / 14.4), leftM = 1440 - mins;
@@ -190,6 +190,7 @@
     if (c.d === 'D') {
       var wd = words(now), lit = function (i) { return wd.on.some(function (r) { return i >= r[0] && i < r[1]; }); };
       var grid = '<div class="wc"' + (z === 'M' ? ' style="width:120px;flex:none"' : '') + '>' + WG.split('').map(function (ch, i) { return lit(i) ? '<b>' + ch + '</b>' : '<span>' + ch + '</span>'; }).join('') + '</div>';
+      if (z === 'S') return '<div class="hd"><span>' + here + '</span><span>' + hm(s, now) + '</span></div><div class="fill" style="justify-content:flex-end"><div class="wf" style="font-size:22px;line-height:1.15">' + wd.txt.replace(/^it is /, '') + '</div></div>';
       if (z === 'M') return '<div style="display:flex;gap:18px;flex:1">' + grid + '<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between"><div class="hd"><span>' + here + '</span><span>' + DN[now.getDay()] + ' ' + now.getDate() + '</span></div><div class="wf" style="font-size:22px;line-height:1.15">' + wd.txt.replace(/^it is /, '') + '</div><div class="m">' + hm(s, now) + '</div></div></div>';
       return grid + (z === 'L' ? '<div class="m" style="margin-top:6px;display:flex;justify-content:space-between"><span>' + wd.txt + '</span><span>' + hm(s, now) + '</span></div>' : '');
     }
@@ -229,11 +230,21 @@
   function widgetHTML(w, s, now, fc, ics) {
     try { return R[w.k](withHours(s), w.z, { d: w.d, now: now, fc: fc, ics: ics }); } catch (e) { return '<div class="m">' + esc(KINDS[w.k] ? KINDS[w.k].n : w.k) + ' could not draw</div>'; }
   }
+  // how each design enters: one ordered pass per design (rows in reading order, typed lines,
+  // centre-out digits, rising piles), the same 820 ms and the same glyph ramp as the page
+  function wmode(w) {
+    var m = { weather: { A: 'scan', B: 'print' }, todo: { A: 'scan', B: 'print' }, timer: { A: 'burst', B: 'rain' }, day: { A: 'print', B: 'print' }, clock: { A: 'burst', B: 'burst', C: 'scan', D: 'rain' }, cal: { A: 'print', B: 'print', C: 'print' } };
+    return (m[w.k] && m[w.k][w.d]) || 'scan';
+  }
   function Widget(p) {
     var w = p.w, des = KINDS[w.k].d;
-    return h('div', { className: 'wg ' + w.z + ' k-' + w.k + (p.edit ? ' editing' : '') + (p.over ? ' over' : '') + (p.lift ? ' lifted' : ''), 'data-object': '', 'data-id': w.id, 'data-idx': p.i,
+    var sg = useState(false), staged = sg[0];
+    useEffect(function () { if (p.show === false) { sg[1](false); return; } var t = setTimeout(function () { sg[1](true); }, (p.i || 0) * 60); return function () { clearTimeout(t); }; }, [p.show]);
+    var gs = useState(p.show === false), gone = gs[0] && p.show === false && !p.edit;
+    useEffect(function () { if (p.show !== false) gs[1](false); }, [p.show]);
+    return h('div', { className: 'wg ' + w.z + ' k-' + w.k + (p.edit ? ' editing' : '') + (p.over ? ' over' : '') + (p.lift ? ' lifted' : '') + (p.show === false && !p.edit ? ' hid' : ''), 'data-object': gone ? null : '', 'data-id': w.id, 'data-idx': p.i,
       onPointerDown: p.edit ? function (e) { if (e.button || e.target.closest('.wedit')) return; p.grab(e, 'move:' + p.i); } : null },
-      h('div', { className: 'wgi', dangerouslySetInnerHTML: { __html: widgetHTML(w, p.s, p.now, p.fc, p.ics) } }),
+      h(window.Dithergrain.Dither, { show: p.edit || (p.show !== false && staged), mode: wmode(w), origin: [0.5, 0.5], appear: true, whenSeen: false, duration: p.dur || 820, className: 'wgd', onDone: function (shown) { if (!shown) gs[1](true); } }, h('div', { className: 'wgi', dangerouslySetInnerHTML: { __html: widgetHTML(w, p.s, p.now, p.fc, p.ics) } })),
       p.adding ? h(CitySearch, { close: p.closeAdd, pick: p.pickCity }) : null,
       p.edit ? h('div', { className: 'wedit' },
         h('button', { type: 'button', className: 'wd-des', title: 'Next design', onClick: p.cycleD }, h('span', null, des.find(function (d) { return d[0] === w.d; })[1]), h('i', null, des.length > 1 ? '\u203a' : '')),
@@ -309,13 +320,19 @@
       addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
     }
     var lf = useState(-1), lift = lf[0], setLift = lf[1];
+    var rt = useState(0), bump = rt[1];
+    useEffect(function () { var f = function () { bump(function (n) { return n + 1; }); }; addEventListener('resize', f); var t1 = setTimeout(f, 60), t2 = setTimeout(f, 1600), t3 = setTimeout(f, 4000); var ro = window.ResizeObserver && document.querySelector('main.main') ? new ResizeObserver(f) : null; ro && ro.observe(document.querySelector('main.main')); return function () { removeEventListener('resize', f); clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); ro && ro.disconnect(); }; }, []);
     // fit: the grid scales down so every square shows, beside the clock block and above the panel
-    var shW = p.sheet ? Math.min(440, innerWidth) : 0, aa0 = area(s), shR = p.sheet === 'r' && (aa0 === 'right' || aa0 === 'sides'), shL = p.sheet === 'l' && (aa0 === 'left' || aa0 === 'sides');
-    var vw = innerWidth - (shR || shL ? shW : 0), vh = innerHeight, aa = vw < 1100 && (aa0 === 'right' || aa0 === 'left') ? 'below' : aa0, trayH = editing ? 250 : 0, wide = aa === 'below' || aa === 'above';
+    // room: everything right of (or left of, or under) the clock block, measured, so the grid never covers it
+    var Z = window.DG_Z || 1, vw = innerWidth / Z, vh = innerHeight / Z, aa0 = area(s);
+    var hb = (function () { var m = document.querySelector('main.main'); if (!m) return null; var L = 1e9, R = -1e9, T = 1e9, B = -1e9; Array.prototype.forEach.call(m.querySelectorAll('.gone *'), function (g) { if (g.children.length && g.tagName !== 'INPUT' || g.tagName === 'CANVAS') return; var r = g.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.width > innerWidth * 0.9) return; if (g.tagName === 'INPUT') { var sb = g.closest('.search'); if (sb) r = sb.getBoundingClientRect(); } L = Math.min(L, r.left / Z); R = Math.max(R, r.right / Z); T = Math.min(T, r.top / Z); B = Math.max(B, r.bottom / Z); }); return R > L ? { l: L, r: R, t: T, b: B } : null; })();
+    var sideRoom = hb ? (aa0 === 'right' ? vw - hb.r - 64 : aa0 === 'left' ? hb.l - 64 : Math.min(hb.l, vw - hb.r) - 48) : vw * 0.5 - 64;
+    var aa = (aa0 === 'right' || aa0 === 'left' || aa0 === 'sides') && sideRoom < (aa0 === 'sides' ? 150 : 318) * 0.7 ? 'below' : aa0, trayH = editing ? 250 : 0, wide = aa === 'below' || aa === 'above';
     var gc = wide ? 6 : aa === 'sides' ? 2 : (vw >= 1400 ? 4 : 2), gr = wide ? 2 : 4;
-    var needW = gc * 150 + (gc - 1) * 18, needH = gr * 150 + (gr - 1) * 18;
-    var roomW = wide ? vw - 64 : aa === 'sides' ? vw * 0.25 - 40 : vw * 0.5 - 64, roomH = wide ? vh * 0.42 - trayH * 0.5 : vh - 150 - trayH;
-    var fit = Math.max(0.45, Math.min(1, roomW / needW, roomH / needH));
+    var cellsUsed = list.reduce(function (n, w) { return n + ({ S: 1, M: 2, L: 4 }[w.z] || 1); }, 0), rowsUsed = wide ? gr : Math.max(1, Math.ceil(cellsUsed / gc) + (list.some(function (w) { return w.z === 'L'; }) && gc === 2 ? 0 : 0));
+    var needW = gc * 150 + (gc - 1) * 18, needH = Math.max(gr, rowsUsed) * 150 + (Math.max(gr, rowsUsed) - 1) * 18;
+    var roomW = wide ? vw - 64 : sideRoom, roomH = wide ? (hb ? (aa === 'below' ? vh - hb.b - 110 : hb.t - 110) : vh * 0.42) - trayH * 0.5 : vh - 150 - trayH;
+    var fit = Math.max(0.35, Math.min(1, roomW / needW, roomH / needH));
     function act(e) {
       if (editing) return;
       var el = e.target.closest('[data-act]'); if (!el) return; var a = el.getAttribute('data-act');
@@ -338,7 +355,7 @@
     var a = aa, face = s.widgetFace === 'main' || !s.widgetFace ? s.clock : s.widgetFace;
     var ZS = ['S', 'M', 'L'];
     function item(w, i) {
-      return h(Widget, { key: w.id, w: w, i: i, s: s, now: now, fc: fc, ics: ics, edit: editing, over: over === i, lift: lift === i, grab: grab,
+      return h(Widget, { key: w.id, show: p.show, dur: p.dur, w: w, i: i, s: s, now: now, fc: fc, ics: ics, edit: editing, over: over === i, lift: lift === i, grab: grab,
         adding: adding === w.id, closeAdd: function () { setAdding(null); },
         pickCity: function (z) { set({ cities: (String(s.cities || '').trim() ? String(s.cities).trim() + '\n' : '') + z.n + ', ' + z.tz }); setAdding(null); },
         cycleD: function () { var ds = KINDS[w.k].d.map(function (d) { return d[0]; }), l = list.slice(); l[i] = Object.assign({}, w, { d: ds[(ds.indexOf(w.d) + 1) % ds.length] }); put(l); },
@@ -354,7 +371,7 @@
     var idx = list.map(function (w, i) { return [w, i]; });
     var body = a === 'sides' ? [cols(idx.filter(function (x) { return x[1] % 2 === 0; })), cols(idx.filter(function (x) { return x[1] % 2 === 1; }))] : [cols(idx)];
     return h(React.Fragment, null,
-      h('div', { className: 'wgrid at-' + a + (editing ? ' is-edit' : ''), style: Object.assign({ zoom: fit }, shR ? { right: (shW + 32) / fit + 'px' } : null, shL ? { left: (shW + 32) / fit + 'px' } : null, editing ? (wide ? (a === 'below' ? { bottom: 270 / fit + 'px' } : { top: 84 / fit + 'px' }) : { top: ((vh - trayH) / 2 + 30) / fit + 'px' }) : null, p.faceStyle ? p.faceStyle(face) : null), onClick: act, onKeyDown: key }, body.map(function (b, i) { return h(React.Fragment, { key: i }, b); })),
+      h('div', { className: 'wgrid at-' + a + (editing ? ' is-edit' : ''), style: Object.assign({ zoom: fit }, editing ? (wide ? (a === 'below' ? { bottom: 270 / fit + 'px' } : { top: 84 / fit + 'px' }) : { top: ((vh - trayH) / 2 + 30) / fit + 'px' }) : null, p.faceStyle ? p.faceStyle(face) : null), onClick: act, onKeyDown: key }, body.map(function (b, i) { return h(React.Fragment, { key: i }, b); })),
       editing ? h('div', { className: 'wgrid-tray', style: p.faceStyle ? p.faceStyle(face) : null }, h(Tray, { s: s, now: now, fc: fc, ics: ics, grab: grab,
         add: function (k, d) { put(list.concat([{ id: 'w' + Date.now(), k: k, d: d, z: 'S' }])); },
         cancel: function () { setDraft(null); }, save: function () { set({ widgets: list, widgetsOn: true }); setDraft(null); p.toast && p.toast('Layout saved'); } })) : null);

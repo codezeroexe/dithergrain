@@ -583,7 +583,9 @@
     var as = useState(0), avail = as[0], setAvail = as[1];
     // menu: null, 'more', or { fid, left } for a folder's menu
     var ms = useState(null), menu = ms[0], setMenu = ms[1];
-    var sig = p.links.map(function (l) { return l.name + (l.folder ? '/' : ''); }).join('\n') + size + (p.edit ? 'e' : '');
+    var ft = useState(0), fontsTick = ft[0];
+    useEffect(function () { if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { ft[1](1); }); }, []);
+    var sig = p.links.map(function (l) { return l.name + (l.folder ? '/' : ''); }).join('\n') + size + (p.edit ? 'e' : '') + p.look + p.folderLook + JSON.stringify(p.face || '') + (p.noMore ? 'n' : '') + fontsTick;
     var lastSig = useRef('');
     if (lastSig.current !== sig) { lastSig.current = sig; if (widths) setWidths(null); }
     // measure each button once at its natural width, then fit
@@ -593,8 +595,15 @@
     });
     useEffect(function () {
       var el = wrap.current; if (!el || !window.ResizeObserver) return;
-      var ro = new ResizeObserver(function () { setAvail(el.clientWidth); }); ro.observe(el); setAvail(el.clientWidth);
-      return function () { ro.disconnect(); };
+      // room = the top row minus everything else in it (the date), measured, never assumed
+      var calc = function () {
+        var top = el.closest('.top'), w = el.clientWidth;
+        if (top) { var Z = window.DG_Z || 1, others = 0; Array.prototype.forEach.call(top.children, function (c) { if (!c.contains(el)) others += c.getBoundingClientRect().width / Z + 24; }); w = Math.min(w, top.clientWidth - others); }
+        setAvail(Math.max(0, Math.floor(w)));
+      };
+      var ro = new ResizeObserver(calc); ro.observe(el); var top0 = el.closest('.top'); if (top0) { ro.observe(top0); Array.prototype.forEach.call(top0.children, function (c) { ro.observe(c); }); }
+      calc(); var iv = setInterval(calc, 700), stop = setTimeout(function () { clearInterval(iv); }, 8000);
+      return function () { ro.disconnect(); clearInterval(iv); clearTimeout(stop); };
     }, []);
     // 1. everything fits: natural widths. 2. everything fits once long names shrink: the widest
     // cap that still fits. 3. not even then: names at the smallest size, the rest go into More.
@@ -603,7 +612,7 @@
       var room = avail - 24 - (more.current ? more.current.firstChild.getBoundingClientRect().width : 90) - 8;
       var total = function (c, k) { var t = 0; for (var i = 0; i < k; i++) t += Math.min(widths[i], c) + GAP; return t; };
       var n = widths.length;
-      if (total(Infinity, n) <= room) fit = n;
+      if (total(Infinity, n) <= room + (p.noMore ? 90 : 0)) fit = n;
       else if (total(MIN, n) <= room) {
         var lo = MIN, hi = Math.max.apply(null, widths);
         while (hi - lo > 1) { var mid = (lo + hi) / 2; if (total(mid, n) <= room) lo = mid; else hi = mid; }
@@ -649,7 +658,7 @@
       h('div', { className: 'tb-row' + (widths ? '' : ' measuring'), ref: row, role: 'list', style: cap ? { '--cap': cap + 'px' } : null }, items),
       h('div', { className: 'tb-end', ref: more, 'data-object': '' },
         p.edit ? h(BracketLink, { size: size, variant: 'primary', onClick: function () { p.setEdit(false); } }, 'Done')
-          : h(BracketLink, { size: size, onClick: function () { setMenu(menu === 'more' ? null : 'more'); }, expanded: menu === 'more' }, spill.length ? 'More ' + spill.length : 'More'),
+          : p.noMore && !spill.length ? null : h(BracketLink, { size: size, onClick: function () { setMenu(menu === 'more' ? null : 'more'); }, expanded: menu === 'more' }, spill.length ? 'More ' + spill.length : 'More'),
         menu === 'more' ? h(MoreMenu, { spill: spill, links: p.links, setLinks: p.setLinks, toast: p.toast, onEdit: function () { close(); p.setEdit(true); }, onAdd: function () { close(); p.onAdd(); } }) : null)),
       menu && menu.fid ? h(FolderMenu, { fid: menu.fid, name: menu.name, left: menu.left, toast: p.toast, view: p.folderView }) : null);
   }
@@ -661,7 +670,7 @@
     var ps = useState({ x: p.at.x, y: p.at.y }), pos = ps[0], setPos = ps[1];
     useLayoutEffect(function () {
       var el = ref.current; if (!el) return;
-      var r = el.getBoundingClientRect(), x = Math.min(p.at.x, innerWidth - r.width - 8), y = p.at.y + r.height > innerHeight - 8 ? Math.max(8, p.at.y - r.height) : p.at.y;
+      var Z = uz(), r = el.getBoundingClientRect(), rw = r.width / Z, rh = r.height / Z, W = innerWidth / Z, HH = innerHeight / Z, x = Math.min(p.at.x, W - rw - 8), y = p.at.y + rh > HH - 8 ? Math.max(8, p.at.y - rh) : p.at.y;
       if (x !== pos.x || y !== pos.y) setPos({ x: Math.max(8, x), y: y });
     });
     useEffect(function () {
@@ -1160,6 +1169,7 @@
             s.linksPlace === 'top' ? row('Align', null, pick('linksAlign', [['auto', 'Auto'], ['left', 'Left'], ['center', 'Center'], ['right', 'Right']], 'Align')) : null,
             row('Size', null, opt('tile', ['S', 'M', 'L'])),
             row('Style', null, pick('tileLook', [['brackets', 'Brackets'], ['cells', 'Cells'], ['plain', 'Plain'], ['underline', 'Underline'], ['terminal', 'Terminal'], ['index', 'Numbered']], 'Style')),
+            row('Hide More', 'Shows again when shortcuts overflow', tog('hideMore', 'Hide More')),
             row('Folder label', null, pick('folderLook', [['slash', 'Name/'], ['plus', '+ Name'], ['chevron', 'Name \u25be'], ['plain', 'Name']], 'Folder label')),
             row('Folder opens as', null, opt('folderView', [['accordion', 'Accordion'], ['sections', 'Sections']])),
             row('Font', null, face('tileFace')),
@@ -1266,9 +1276,21 @@
   }
 
   // ---- center piece: clock, greeting, logo or nothing ------------------------
+  // 3.1: the whole interface scales with the window. 1440 x 900 is 1:1; smaller windows shrink
+  // everything together, bigger ones grow it, so nothing clips or floats in empty space.
+  function uz() { return window.DG_Z || 1; }
+  function applyZoom() {
+    var z = Math.min(innerWidth / 1440, innerHeight / 900);
+    z = Math.max(0.62, Math.min(1.35, z < 1 ? Math.pow(z, 0.85) : Math.pow(z, 0.7)));
+    z = Math.round(z * 100) / 100;
+    if (z === window.DG_Z) return;
+    window.DG_Z = z;
+    var r = document.getElementById('root'); if (r) r.style.zoom = z;
+    document.documentElement.style.setProperty('--uz', z);
+  }
   function useViewport() {
-    var st = useState([innerWidth, innerHeight]);
-    useEffect(function () { var f = function () { st[1]([innerWidth, innerHeight]); }; addEventListener('resize', f); return function () { removeEventListener('resize', f); }; }, []);
+    var st = useState([innerWidth / uz(), innerHeight / uz()]);
+    useEffect(function () { var f = function () { st[1]([innerWidth / uz(), innerHeight / uz()]); }; addEventListener('resize', f); return function () { removeEventListener('resize', f); }; }, []);
     return st[0];
   }
   // a chosen face, set on a container; CSS hands it on to the buttons and fields inside,
@@ -1807,13 +1829,13 @@
     function moveLink(a, b) { var l = s.links.slice(), x = l.splice(a, 1)[0]; l.splice(b, 0, x); set({ links: l }); }
     function renameLink(i, n) { var l = s.links.slice(); l[i] = Object.assign({}, l[i], { name: n }); set({ links: l }); toast('Renamed to ' + n); }
     var cm = useState(null), ctx = cm[0], setCtx = cm[1];
-    function openMenu(row) { return function (i, e) { if (edit) return; e.preventDefault(); setCtx({ i: i, x: e.clientX, y: e.clientY, row: row }); }; }
+    function openMenu(row) { return function (i, e) { if (edit) return; e.preventDefault(); setCtx({ i: i, x: e.clientX / uz(), y: e.clientY / uz(), row: row }); }; }
     var info = h(Info, { s: s, now: now, weather: weather, place: s.infoPlace });
     var page = h('div', { className: 'page g-' + (s.gap || 'Tight').toLowerCase() },
       h('header', { className: 'top' + (topLinks ? ' has-bar' : '') + ' info-' + infoSide + ' bar-' + barAlign + (infoTop ? ' has-info' : '') },
         h(Gone, { k: k, show: stage >= 3 && topLinks, cls: 'barg' }, h(Quiet, { hide: idle && !edit },
           h(TopBar, {
-            links: s.links, tile: s.tile, look: s.tileLook, folderLook: s.folderLook, folderView: s.folderView, edit: edit, setEdit: setEdit, onAdd: function () { setAdd(true); }, toast: toast, onMenu: openMenu(true), face: faceStyle(s.tileFace),
+            links: s.links, noMore: !!s.hideMore, tile: s.tile, look: s.tileLook, folderLook: s.folderLook, folderView: s.folderView, edit: edit, setEdit: setEdit, onAdd: function () { setAdd(true); }, toast: toast, onMenu: openMenu(true), face: faceStyle(s.tileFace),
             setLinks: function (l) { set({ links: l }); }, remove: removeLink, move: moveLink
           }))),
         h(Gone, { k: k, show: stage >= 4 && !s.focus && s.infoPlace === 'corner' }, h(Quiet, { hide: idle }, info))),
@@ -1840,8 +1862,7 @@
             h('div', { className: 'sface faced', style: faceStyle(s.searchFace) },
               h(Search, { q: q, setQ: setQ, inputRef: inputRef, engine: s.engine, look: s.searchStyle, size: s.searchSize, toast: toast, ripple: s.ripples, cycle: s.cycle, panel: s.searchPanel, sites: s.searchSites, pasteGo: s.pasteGo, find: { tabs: s.findTabs, hist: s.findHist, closed: s.findClosed, live: s.findLive } }))))) : null,
       s.field === 'bare' ? h(Gone, { k: k, show: stage >= 4, cls: 'termg' }, h(Terminal, { s: s, now: now })) : null,
-      h(Gone, { k: k, show: stage >= 4 && !s.focus, cls: 'wgg' }, h(Quiet, { hide: idle },
-        h(window.DGWidgets.Grid, { sheet: settingsOpen ? (s.align === 'right' ? 'l' : 'r') : null, s: s, set: set, now: now, faceStyle: faceStyle, toast: toast, done: function () { toast('Focus time is up'); } }))),
+      h(window.DGWidgets.Grid, { show: stage >= 4 && !s.focus && !idle, dur: Math.round(820 * (k || 1)), s: s, set: set, now: now, faceStyle: faceStyle, toast: toast, done: function () { toast('Focus time is up'); } }),
       h(Gone, { k: k, show: false, cls: 'wdg' }, h(Quiet, { hide: idle },
         h(Widgets, { s: s, set: set, now: now, done: function () { toast('Focus time is up'); var x = innerWidth / 2, y = innerHeight / 2; [0, 350, 700].forEach(function (d) { setTimeout(function () { Grain.pulse(x, y, 1.6); }, d); }); } }))),
       h(Gone, { k: k, show: stage >= 4 && !edit && (s.showName || (s.hints && !s.focus)), cls: 'footg' }, h(Quiet, { hide: idle },
@@ -1932,6 +1953,7 @@
     Grain.set(grainOpts(s, s.field, false));
     Grain.mount(document.body);
     var play = s.effects !== 'Still' && (s.introWhen === 'Every tab' || (s.introWhen === 'First tab' && r[1]));
+    applyZoom(); addEventListener('resize', applyZoom);
     ReactDOM.createRoot(document.getElementById('root')).render(h(App, { initial: s, intro: play ? s.intro : null }));
   });
 })();
