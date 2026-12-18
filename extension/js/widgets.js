@@ -483,7 +483,7 @@
     var needW = gc * 150 + (gc - 1) * 18, needH = Math.max(gr, rowsUsed) * 150 + (Math.max(gr, rowsUsed) - 1) * 18;
     var roomW = wide ? vw - 64 : sideRoom, topEl = document.querySelector('.top'), topB = topEl ? topEl.getBoundingClientRect().bottom / Z : 60,
       roomH = wide ? (hb ? (aa === 'below' ? vh - hb.b - 110 : hb.t - Math.max(110, topB + 24)) : vh * 0.42) - trayH * 0.5 : vh - 2 * Math.max(75, topB + 16) - trayH;
-    var FLOOR = Math.min(1, Math.max(0.72, 0.9 / Z)), fit0 = Math.min(1, roomW / needW, roomH / needH), fit = Math.max(FLOOR, fit0);
+    var FLOOR = Math.min(1, Math.max(0.72, 0.72 / Z)), fit0 = Math.min(1, roomW / needW, roomH / needH), fit = Math.max(FLOOR, fit0);
     var capRows = wide ? gr : Math.max(1, Math.floor((roomH / fit + 18) / 168)), cap = gc * (aa === 'sides' ? 2 : 1) * capRows;
     function act(e) {
       if (editing) return;

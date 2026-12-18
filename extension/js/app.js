@@ -70,7 +70,7 @@
   var DEFAULTS = {
     v: 2, hideMore: false, searchPanel: 'Match', searchSites: 'Match', field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
     theme: 'dark', clock: 'sans', hours: '24 h', engine: 'Google',
-    intro: 'Field', introWhen: 'First tab', motion: 1, effects: 'Full', idle: false, bloom: false, bloomAmount: 60, rotate: 'Never', greetClock: true,
+    uiScale: 100, intro: 'Field', introWhen: 'First tab', motion: 1, effects: 'Full', idle: false, bloom: false, bloomAmount: 60, rotate: 'Never', greetClock: true,
     shortcuts: true, focus: false, city: null,
     hero: 'clock', clockStyle: 'dither', seconds: false, heroSize: 100,
     logoKind: 'grain', logoText: 'Dithergrain', logoImage: null, logoGrain: 'coarse',
@@ -1091,6 +1091,7 @@
       Layout: function () {
         return [
           group('', [
+            row('Scale', null, meter('uiScale', 60, 140, 5, function (v) { return v + '%'; }, 'Scale')),
             row('Position', null, opt('align', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']])),
             adv ? row('Height', null, opt('valign', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']])) : null,
             adv ? row('Spacing', null, opt('gap', ['Tight', 'Normal', 'Roomy'])) : null,
@@ -1308,6 +1309,8 @@
   function applyZoom() {
     var z = Math.min(innerWidth / 1440, innerHeight / 900);
     z = Math.max(0.62, Math.min(1.35, z < 1 ? Math.pow(z, 0.85) : Math.pow(z, 0.7)));
+    // 3.1: 100% scale = the look of Chromium at 80% zoom; the Scale slider multiplies on top
+    z = Math.max(0.4, z * 0.8 * (window.DG_US || 1));
     z = Math.round(z * 100) / 100;
     if (z === window.DG_Z) return;
     window.DG_Z = z;
@@ -1806,9 +1809,10 @@
       var glow = !!s.bloom && s.theme === 'dark';
       de.toggleAttribute('data-bloom', glow);
       de.dataset.pane = s.pane === 'glass' ? 'glass' : 'plain';
+      if ((s.uiScale || 100) / 100 !== (window.DG_US || 1)) { window.DG_US = (s.uiScale || 100) / 100; applyZoom(); dispatchEvent(new Event('resize')); }
       de.style.setProperty('--bloom', s.bloom ? s.bloomAmount / 100 : 0);
       Grain.set(grainOpts(s, liveField, battery));
-    }, [s.theme, liveField, s.cell, s.speed, s.density, amountOf(s, liveField), colorOf(s, liveField), s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.ripples, s.space, s.color, s.pane, s.press, s.frost, s.tint, s.glassGrain, s.align, s.driftScheme, s.ballStyle, battery]);
+    }, [s.theme, liveField, s.cell, s.speed, s.density, amountOf(s, liveField), colorOf(s, liveField), s.pointer, s.motion, s.effects, s.bloom, s.bloomAmount, s.uiScale, s.ripples, s.space, s.color, s.pane, s.press, s.frost, s.tint, s.glassGrain, s.align, s.driftScheme, s.ballStyle, battery]);
 
     // type anywhere to search; / to focus; , for settings; Ctrl or Cmd K for commands
     useEffect(function () {
@@ -1981,6 +1985,7 @@
     Grain.set(grainOpts(s, s.field, false));
     Grain.mount(document.body);
     var play = s.effects !== 'Still' && (s.introWhen === 'Every tab' || (s.introWhen === 'First tab' && r[1]));
+    try { window.DG_US = (JSON.parse(localStorage.getItem('dt') || '{}').uiScale || 100) / 100; } catch (e) {}
     applyZoom(); addEventListener('resize', applyZoom);
     ReactDOM.createRoot(document.getElementById('root')).render(h(App, { initial: s, intro: play ? s.intro : null }));
   });
