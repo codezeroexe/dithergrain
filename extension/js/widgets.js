@@ -97,9 +97,8 @@
   var R = {};
   R.weather = function (s, z, c) {
     var city = s.city ? esc(s.city.name.split(',')[0].toLowerCase()) : 'weather', w = c.fc;
-    if (!s.city) return '<div class="hd"><span>weather</span></div><div class="fill"><div class="m">No city set.</div></div>';
-    if (!w) return '<div class="hd"><span>' + city + '</span></div><div class="fill"><div class="m">loading</div></div>';
-    if (w.error) return '<div class="hd"><span>' + city + '</span></div><div class="fill"><div class="m">weather unavailable</div></div>';
+    if (!s.city) return '<div class="hd"><span>weather</span></div><div class="fill" style="justify-content:center"><div class="big wf" style="font-size:' + (z === 'S' ? 40 : z === 'M' ? 56 : 72) + 'px;color:var(--g6)">—°</div><div class="m" style="margin-top:6px">No city set. Settings, Widgets.</div></div>';
+    if (!w || w.error) return '<div class="hd"><span>' + city + '</span><span>' + (w ? 'offline' : 'loading') + '</span></div><div class="fill" style="justify-content:center"><div class="big wf" style="font-size:' + (z === 'S' ? 40 : z === 'M' ? 56 : 72) + 'px;color:var(--g6)">—°</div><div class="m" style="margin-top:6px">' + (w ? 'Weather unavailable. Retrying in a few minutes.' : 'Fetching the forecast.') + '</div></div>';
     var cur = w.current, word = WMO[cur.weather_code] || '', D = w.daily;
     if (c.d === 'B') {
       var wk = D.time.slice(1, 8).map(function (t, i) { var d = new Date(t + 'T12:00'); return [DN[d.getDay()], D.temperature_2m_max[i + 1], D.temperature_2m_min[i + 1], WMO[D.weather_code[i + 1]] || '']; });
@@ -119,8 +118,9 @@
   R.todo = function (s, z, c) {
     var N = { S: 3, M: 3, L: 7 }[z], list = (s.todos || []).slice(0, N), left = (s.todos || []).filter(function (t) { return !t.d; }).length;
     var add = '<input class="tadd" data-act="todo-add" placeholder="' + (c.d === 'B' ? '$ add' : '+ add') + '" maxlength="80">';
-    if (c.d === 'B') return '<div class="hd"><span>todo</span><span>' + left + ' left</span></div><div class="wterm">' + list.map(function (t, i) { return '<div data-act="todo:' + i + '">' + (t.d ? '[x]' : '[ ]') + ' <b>' + esc(t.t) + '</b></div>'; }).join('') + '<div style="margin-top:auto">' + add + '</div></div>';
-    return '<div class="hd"><span>to-do</span><span>' + left + ' left</span></div><ul class="td">' + list.map(function (t, i) { return '<li data-act="todo:' + i + '" class="' + (t.d ? 'd' : '') + '"><i>' + (t.d ? '×' : '') + '</i><span>' + esc(t.t) + '</span><em data-act="todo-del:' + i + '">−</em></li>'; }).join('') + '<li class="add">' + add + '</li></ul>';
+    var gap = z === 'L' ? Math.max(0, N - list.length) : 0, fillB = '', fillA = ''; for (var g = 0; g < gap; g++) { fillB += '<div class="m blank">~</div>'; fillA += '<li class="blank" aria-hidden="true"></li>'; }
+    if (c.d === 'B') return '<div class="hd"><span>todo</span><span>' + left + ' left</span></div><div class="wterm">' + list.map(function (t, i) { return '<div data-act="todo:' + i + '">' + (t.d ? '[x]' : '[ ]') + ' <b>' + esc(t.t) + '</b></div>'; }).join('') + fillB + '<div style="margin-top:auto">' + add + '</div></div>';
+    return '<div class="hd"><span>to-do</span><span>' + left + ' left</span></div><ul class="td">' + list.map(function (t, i) { return '<li data-act="todo:' + i + '" class="' + (t.d ? 'd' : '') + '"><i>' + (t.d ? '×' : '') + '</i><span>' + esc(t.t) + '</span><em data-act="todo-del:' + i + '">−</em></li>'; }).join('') + fillA + '<li class="add">' + add + '</li></ul>';
   };
   function timerLeft(t, now) { return t.end ? Math.max(0, t.end - now) : (t.left || t.min * 60000); }
   function mmss(ms) { var x = Math.ceil(ms / 1000); return pad(Math.floor(x / 60)) + ':' + pad(x % 60); }
@@ -146,7 +146,7 @@
     if (z === 'S') { var md = new Date(y, now.getMonth() + 1, 0).getDate(), dd = ''; for (var j = 0; j < md; j++) dd += '<i class="' + (j < now.getDate() - 1 ? 'f' : j === now.getDate() - 1 ? 'n' : '') + '"></i>'; return '<div class="hd"><span>' + MN[now.getMonth()] + '</span><span>' + now.getDate() + '/' + md + '</span></div><div class="fill"><div class="dots" style="grid-template-columns:repeat(7,1fr);gap:3px">' + dd + '</div></div>'; }
     if (z === 'M') { var bars = ''; for (var m = 0; m < 12; m++) { var f = m < now.getMonth() ? 100 : m > now.getMonth() ? 0 : Math.round(now.getDate() / new Date(y, m + 1, 0).getDate() * 100); bars += '<div style="height:100%;background:#ffffff1a;position:relative"><i style="position:absolute;left:0;right:0;bottom:0;height:' + f + '%;background:var(--ink)"></i></div>'; } return '<div class="hd"><span>' + y + '</span><span>day ' + doy + ' · ' + ypct + '%</span></div><div class="fill"><div style="display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:70px">' + bars + '</div><div class="m" style="display:flex;justify-content:space-between;margin-top:4px">' + 'JFMAMJJASOND'.split('').map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div></div>'; }
     var yd = ''; for (var k = 0; k < len; k++) yd += '<i class="' + (k < doy - 1 ? 'f' : k === doy - 1 ? 'n' : '') + '"></i>';
-    return '<div class="hd"><span>' + y + '</span><span>day ' + doy + ' of ' + len + '</span></div><div class="fill"><div class="big wf" style="margin-bottom:4px;font-size:56px">' + ypct + '%</div><div class="m" style="margin-bottom:8px">' + (len - doy) + ' days left · each dot a day</div><div class="dots" style="grid-template-columns:repeat(37,1fr);gap:2px">' + yd + '</div></div>';
+    return '<div class="hd"><span>' + y + '</span><span>day ' + doy + ' of ' + len + '</span></div><div class="fill"><div class="big wf" style="margin-bottom:4px;font-size:56px">' + ypct + '%</div><div class="m" style="margin-bottom:8px">' + (len - doy) + ' days left · each dot a day</div><div class="dots" style="grid-template-columns:repeat(28,1fr);gap:2px">' + yd + '</div></div>';
   };
   function offset(tz, now) { var d = tzDate(tz, now); if (!d) return '?'; var m = Math.round((d - now) / 60000), sg = m < 0 ? '−' : '+'; m = Math.abs(m); return sg + Math.floor(m / 60) + ':' + pad(m % 60); }
   function cityRows(s, now, n) {
@@ -208,7 +208,7 @@
     if (c.d === 'A') {
       var nx = ev[0]; if (!nx) return '<div class="hd"><span>next</span></div>' + empty;
       var mins = Math.round((nx.at - now) / 60000), inn = mins <= 0 ? 'now' : mins < 60 ? 'in ' + mins + ' min' : mins < 1440 ? 'in ' + Math.round(mins / 60) + ' h' : DN[nx.at.getDay()];
-      return '<div class="hd"><span>next</span><span>' + inn + '</span></div><div class="big wf" style="font-size:' + (z === 'S' ? 22 : z === 'M' ? 32 : 44) + 'px;line-height:1.05">' + esc(nx.t) + '</div><div class="m" style="white-space:nowrap">' + hm(s, nx.at) + ' · ' + DN[nx.at.getDay()] + ' ' + nx.at.getDate() + '</div><div class="fill">' + ev.slice(1, z === 'L' ? 7 : 2).map(function (e) { return evRow(s, e, now, false); }).join('') + '</div>';
+      return '<div class="hd"><span>next</span><span>' + inn + '</span></div><div class="big wf" style="font-size:' + (z === 'S' ? 22 : z === 'M' ? 32 : 44) + 'px;line-height:1.05;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:' + (z === 'L' ? 3 : 2) + ';overflow:hidden">' + esc(nx.t) + '</div><div class="m" style="white-space:nowrap">' + hm(s, nx.at) + ' · ' + DN[nx.at.getDay()] + ' ' + nx.at.getDate() + '</div><div class="fill"' + (z === 'L' ? ' style="justify-content:flex-start;margin-top:14px"' : '') + '>' + (z === 'L' && ev.length > 1 ? '<div class="m" style="margin-bottom:4px">later</div>' : '') + ev.slice(1, z === 'L' ? 7 : 2).map(function (e) { return evRow(s, e, now, false); }).join('') + '</div>';
     }
     if (c.d === 'B') {
       var last = ''; return '<div class="hd"><span>agenda</span><span>' + DN[now.getDay()] + ' ' + now.getDate() + '</span></div>' + (ev.length ? '<div class="fill" style="justify-content:flex-start">' + ev.slice(0, z === 'L' ? 8 : 3).map(function (e) { var d = e.at.toDateString(), sd = d === last ? '' : null; last = d; return evRow(s, e, now, sd === '' ? '' : true, z === 'S'); }).join('') + '</div>' : empty);
@@ -321,7 +321,8 @@
       var m = t.m, p = t.p, ctx = m.ctx;
       var sOf = function (i) { return (p - .1 - .62 * m.T[i]) / .28; }, spOf = function (i) { return (p - .35 * m.TP[i]) / .25; };
       t.body.style.clipPath = p >= 1 ? '' : p <= 0 ? NONE : runs(m, function (i) { return sOf(i) >= .82; }, t.w);
-      if (t.onPane) t.onPane(p >= .2);
+      if (t.pane) t.pane.style.clipPath = p >= 1 ? 'none' : p <= 0 ? NONE : runs(m, function (i) { return spOf(i) >= .6; }, t.w);
+      if (t.onPane) t.onPane(p > 0);
       ctx.clearRect(0, 0, t.w, t.h);
       if (p <= 0 || p >= 1) return;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '500 8.5px "Geist Mono", monospace';
@@ -351,13 +352,13 @@
     // t: { wg, body, cv, key, p }; dir 1 in, -1 out
     function run(t, dir, delay, done) {
       cancelAnimationFrame(t.raf); clearTimeout(t.tm);
-      if (RM.matches) { t.p = dir > 0 ? 1 : 0; t.body.style.clipPath = dir > 0 ? '' : NONE; t.onPane && t.onPane(dir > 0); done && done(); return; }
+      if (RM.matches) { t.p = dir > 0 ? 1 : 0; t.body.style.clipPath = dir > 0 ? '' : NONE; if (t.pane) t.pane.style.clipPath = t.body.style.clipPath || 'none'; t.onPane && t.onPane(dir > 0); done && done(); return; }
       t.tm = setTimeout(function () {
-        try { prep(t); } catch (e) { t.p = dir > 0 ? 1 : 0; t.body.style.clipPath = dir > 0 ? '' : NONE; done && done(); return; }
-        var last = performance.now();
+        try { prep(t); } catch (e) { t.p = dir > 0 ? 1 : 0; t.body.style.clipPath = dir > 0 ? '' : NONE; if (t.pane) t.pane.style.clipPath = t.body.style.clipPath || 'none'; t.onPane && t.onPane(dir > 0); done && done(); return; }
+        var t0 = null, p0 = t.p, dur = t.dur || DUR;
         var tick = function (now) {
-          var dt = Math.min(64, now - last); last = now;
-          t.p = Math.min(1, Math.max(0, t.p + dir * dt / (t.dur || DUR)));
+          if (t0 === null) t0 = now;
+          t.p = Math.min(1, Math.max(0, p0 + dir * (now - t0) / dur));
           draw(t, now);
           if ((dir > 0 && t.p < 1) || (dir < 0 && t.p > 0)) t.raf = requestAnimationFrame(tick); else done && done();
         };
@@ -373,20 +374,23 @@
   }
   function Widget(p) {
     var w = p.w, des = KINDS[w.k].d;
-    var wgRef = React.useRef(null), bodyRef = React.useRef(null), cvRef = React.useRef(null), an = React.useRef({ p: 0 });
+    var wgRef = React.useRef(null), paneRef = React.useRef(null), bodyRef = React.useRef(null), cvRef = React.useRef(null), an = React.useRef({ p: 0 });
     var pn = useState(false), pane = pn[0], setPane = pn[1];
     var want = p.edit || p.show !== false;
     React.useLayoutEffect(function () {
-      var t = an.current; t.wg = wgRef.current; t.body = bodyRef.current; t.cv = cvRef.current; t.key = w.k + ' ' + w.d; t.dur = p.dur; t.onPane = setPane;
+      var t = an.current; t.wg = wgRef.current; t.body = bodyRef.current; t.pane = paneRef.current; t.cv = cvRef.current; t.key = w.k + ' ' + w.d; t.dur = p.dur; t.onPane = setPane;
       if (!t.wg) return;
+      // nothing shows before its entrance: a widget waiting for the page's intro is fully cut away
+      if (t.p === 0) { t.body.style.clipPath = WD.NONE; if (t.pane) t.pane.style.clipPath = WD.NONE; }
       if (want && t.p < 1) { if (t.p === 0) t.body.style.clipPath = WD.NONE; WD.run(t, 1, t.p === 0 ? (p.i || 0) * 60 : 0); }
       else if (!want && t.p > 0) WD.run(t, -1, (p.i || 0) * 40, function () { if (p.onGone) p.onGone(); });
     }, [want]);
     React.useEffect(function () { var t = an.current; return function () { WD.stop(t); }; }, []);
     // a new design or size starts the entrance again for that widget only
-    React.useLayoutEffect(function () { var t = an.current; if (!t.wg || !want) return; t.key = w.k + ' ' + w.d; t.p = 0; t.body.style.clipPath = WD.NONE; WD.run(t, 1, 0); }, [w.d, w.z]);
-        return h('div', { className: 'wg ' + w.z + ' k-' + w.k + (p.edit ? ' editing' : '') + (p.over ? ' over' : '') + (p.lift ? ' lifted' : '') + (p.show === false && !p.edit ? ' hid' : ''), 'data-object': pane || p.edit ? '' : null, ref: wgRef, 'data-id': w.id, 'data-idx': p.i,
+    React.useLayoutEffect(function () { var t = an.current; if (!t.wg || !want) return; t.key = w.k + ' ' + w.d; t.p = 0; t.body.style.clipPath = WD.NONE; if (t.pane) t.pane.style.clipPath = WD.NONE; WD.run(t, 1, 0); }, [w.d, w.z]);
+        return h('div', { className: 'wg ' + w.z + ' k-' + w.k + (p.edit ? ' editing' : '') + (p.over ? ' over' : '') + (p.lift ? ' lifted' : '') + (p.show === false && !p.edit ? ' hid' : ''), 'data-object': pane || p.edit ? '' : null, 'data-own-glass': '', ref: wgRef, 'data-id': w.id, 'data-idx': p.i,
       onPointerDown: p.edit ? function (e) { if (e.button || e.target.closest('.wedit')) return; p.grab(e, 'move:' + p.i); } : null },
+      h('div', { className: 'wgp', ref: paneRef, 'aria-hidden': true }),
       h('div', { className: 'wgi', ref: bodyRef, dangerouslySetInnerHTML: { __html: widgetHTML(w, p.s, p.now, p.fc, p.ics) } }),
       h('canvas', { className: 'wgfx', ref: cvRef, 'aria-hidden': true }),
       p.adding ? h(CitySearch, { close: p.closeAdd, pick: p.pickCity }) : null,
@@ -476,8 +480,10 @@
     var gc = wide ? 6 : aa === 'sides' ? 2 : (vw >= 1400 ? 4 : 2), gr = wide ? 2 : 4;
     var cellsUsed = list.reduce(function (n, w) { return n + ({ S: 1, M: 2, L: 4 }[w.z] || 1); }, 0), rowsUsed = wide ? gr : Math.max(1, Math.ceil(cellsUsed / gc) + (list.some(function (w) { return w.z === 'L'; }) && gc === 2 ? 0 : 0));
     var needW = gc * 150 + (gc - 1) * 18, needH = Math.max(gr, rowsUsed) * 150 + (Math.max(gr, rowsUsed) - 1) * 18;
-    var roomW = wide ? vw - 64 : sideRoom, roomH = wide ? (hb ? (aa === 'below' ? vh - hb.b - 110 : hb.t - 110) : vh * 0.42) - trayH * 0.5 : vh - 150 - trayH;
-    var fit = Math.max(0.35, Math.min(1, roomW / needW, roomH / needH));
+    var roomW = wide ? vw - 64 : sideRoom, topEl = document.querySelector('.top'), topB = topEl ? topEl.getBoundingClientRect().bottom / Z : 60,
+      roomH = wide ? (hb ? (aa === 'below' ? vh - hb.b - 110 : hb.t - Math.max(110, topB + 24)) : vh * 0.42) - trayH * 0.5 : vh - 2 * Math.max(75, topB + 16) - trayH;
+    var FLOOR = Math.min(1, Math.max(0.72, 0.9 / Z)), fit0 = Math.min(1, roomW / needW, roomH / needH), fit = Math.max(FLOOR, fit0);
+    var capRows = wide ? gr : Math.max(1, Math.floor((roomH / fit + 18) / 168)), cap = gc * (aa === 'sides' ? 2 : 1) * capRows;
     function act(e) {
       if (editing) return;
       var el = e.target.closest('[data-act]'); if (!el) return; var a = el.getAttribute('data-act');
@@ -513,10 +519,11 @@
       for (var k = used; k < gc * gr; k++) out.push(h('div', { key: 'slot' + k, 'data-slot': '', className: 'wslot' + (over === -1 ? ' over' : '') }));
       return out;
     }
-    var idx = list.map(function (w, i) { return [w, i]; });
+    var idx = list.map(function (w, i) { return [w, i]; }), usedC = 0, hidden = 0;
+    if (!editing) idx = idx.filter(function (x) { var c = { S: 1, M: 2, L: 4 }[x[0].z] || 1; if (usedC + c > cap) { hidden++; return false; } usedC += c; return true; });
     var body = a === 'sides' ? [cols(idx.filter(function (x) { return x[1] % 2 === 0; })), cols(idx.filter(function (x) { return x[1] % 2 === 1; }))] : [cols(idx)];
     return h(React.Fragment, null,
-      h('div', { className: 'wgrid at-' + a + (editing ? ' is-edit' : ''), style: Object.assign({ zoom: fit }, editing ? (wide ? (a === 'below' ? { bottom: 270 / fit + 'px' } : { top: 84 / fit + 'px' }) : { top: ((vh - trayH) / 2 + 30) / fit + 'px' }) : null, p.faceStyle ? p.faceStyle(face) : null), onClick: act, onKeyDown: key }, body.map(function (b, i) { return h(React.Fragment, { key: i }, b); })),
+      h('div', { className: 'wgrid at-' + a + (editing ? ' is-edit' : ''), style: Object.assign({ zoom: fit }, editing ? (wide ? (a === 'below' ? { bottom: 270 / fit + 'px' } : { top: 84 / fit + 'px' }) : { top: ((vh - trayH) / 2 + 30) / fit + 'px' }) : null, p.faceStyle ? p.faceStyle(face) : null), onClick: act, onKeyDown: key }, body.map(function (b, i) { return h(React.Fragment, { key: i }, b); }), hidden ? h('div', { className: 'wmore', 'aria-live': 'polite' }, hidden + (hidden === 1 ? ' widget needs' : ' widgets need') + ' a larger window') : null),
       editing ? h('div', { className: 'wgrid-tray', style: p.faceStyle ? p.faceStyle(face) : null }, h(Tray, { s: s, now: now, fc: fc, ics: ics, grab: grab,
         add: function (k, d) { put(list.concat([{ id: 'w' + Date.now(), k: k, d: d, z: 'S' }])); },
         cancel: function () { setDraft(null); }, save: function () { set({ widgets: list, widgetsOn: true }); setDraft(null); p.toast && p.toast('Layout saved'); } })) : null);

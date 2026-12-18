@@ -1065,3 +1065,12 @@ input, textarea, [contenteditable], .panel input, .panel textarea { -webkit-user
 .sheet .pbody { overflow-y: auto; overscroll-behavior: contain; }
 .wg .wterm > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .panel.sheet.peek { box-shadow: none; }
+/* 3.1: each widget carries its own pane, cut by the same dither cells as its content */
+.wg > .wgp { position: absolute; inset: 0; pointer-events: none; z-index: -1; clip-path: polygon(0 0,0 0,0 0); }
+.wg { isolation: isolate; }
+[data-pane=glass] .wg > .wgp { background: var(--glass-tint); -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3); }
+[data-pane=plain] .wg > .wgp { background: transparent; }
+.wg ul.td li.blank { pointer-events: none; }
+.wg .wterm .blank { color: var(--g6); }
+[data-pane=glass] .wg > .wgp { --fe: 12px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fe), #000 calc(100% - var(--fe)), transparent), linear-gradient(180deg, transparent, #000 var(--fe), #000 calc(100% - var(--fe)), transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 var(--fe), #000 calc(100% - var(--fe)), transparent), linear-gradient(180deg, transparent, #000 var(--fe), #000 calc(100% - var(--fe)), transparent); mask-composite: intersect; }
+.wgrid .wmore { position: absolute; left: 0; right: 0; top: 100%; margin-top: 10px; font: 400 11px/14px var(--font-mono); color: var(--g6); text-align: center; white-space: nowrap; }
