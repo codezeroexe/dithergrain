@@ -97,7 +97,7 @@
   var R = {};
   R.weather = function (s, z, c) {
     var city = s.city ? esc(s.city.name.split(',')[0].toLowerCase()) : 'weather', w = c.fc;
-    if (!s.city) return '<div class="hd"><span>weather</span></div><div class="fill"><div class="m">Set a city in Settings, Date and weather.</div></div>';
+    if (!s.city) return '<div class="hd"><span>weather</span></div><div class="fill"><div class="m">No city set.</div></div>';
     if (!w) return '<div class="hd"><span>' + city + '</span></div><div class="fill"><div class="m">loading</div></div>';
     if (w.error) return '<div class="hd"><span>' + city + '</span></div><div class="fill"><div class="m">weather unavailable</div></div>';
     var cur = w.current, word = WMO[cur.weather_code] || '', D = w.daily;
@@ -264,6 +264,7 @@
   function Grid(p) {
     var s = p.s, set = p.set, now = p.now;
     var es = useState(null), draft = es[0], setDraft = es[1], editing = !!draft;
+    useEffect(function () { if (!editing) return; function esc(e) { if (e.key === 'Escape') setDraft(null); } addEventListener('keydown', esc); return function () { removeEventListener('keydown', esc); }; }, [editing]);
     var list = draft || s.widgets || [];
     var fc = useForecast(list.some(function (w) { return w.k === 'weather'; }) ? s.city : null);
     var ics = useICS(list.some(function (w) { return w.k === 'cal'; }) ? icsList(s) : null);

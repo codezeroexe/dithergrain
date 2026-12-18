@@ -963,11 +963,12 @@
     function row(label, hint, ctl, wide) { return h('div', { className: 'r' + (wide ? ' wide' : ''), key: label }, h('div', { className: 'rl' }, h('b', null, label), hint ? h('small', null, hint) : null), h('div', { className: 'rc' }, ctl)); }
     function group(title, rows) { rows = rows.filter(Boolean); return rows.length ? h('section', { className: 'grp', key: title || rows.length }, title ? h('h4', null, title) : null, h('div', { className: 'card' }, rows)) : null; }
     function patch(key, v) { var o = {}; o[key] = v; set(o); }
-    function opt(key, list, grid) { return h(Opt, { label: key, options: opts(list), value: s[key], grid: grid, onChange: function (v) { patch(key, v); } }); }
+    function hk(k) { return String(k).replace(/([A-Z])/g, ' $1').toLowerCase(); }
+    function opt(key, list, grid) { return h(Opt, { label: hk(key), options: opts(list), value: s[key], grid: grid, onChange: function (v) { patch(key, v); } }); }
     function tog(key, label) { return h(Tog, { on: !!s[key], label: label, onChange: function (v) { patch(key, v); } }); }
-    function pick(key, list, label) { return h(Pick, { label: label || key, options: opts(list), value: s[key], onChange: function (v) { patch(key, v); } }); }
+    function pick(key, list, label) { return h(Pick, { label: label || hk(key), options: opts(list), value: s[key], onChange: function (v) { patch(key, v); } }); }
     function rmeter(el, changed, reset) { return h('div', { className: 'mrow' }, el, h('button', { type: 'button', className: 'mreset', disabled: !changed, title: 'Back to default', 'aria-label': 'Reset to default', onClick: reset }, '\u21ba')); }
-    function meter(key, min, max, step, fmt, label) { var d = DEFAULTS[key], same = s[key] === d || s[key] == null; return h('div', { className: 'mrow' }, h(Meter, { label: label || key, value: s[key], min: min, max: max, step: step, format: fmt, onChange: function (v) { patch(key, v); } }), h('button', { type: 'button', className: 'mreset', disabled: same, title: 'Back to default (' + (fmt ? fmt(d) : d) + ')', 'aria-label': 'Reset ' + (label || key) + ' to default', onClick: function () { patch(key, d); } }, '\u21ba')); }
+    function meter(key, min, max, step, fmt, label) { var d = DEFAULTS[key], same = s[key] === d || s[key] == null; return h('div', { className: 'mrow' }, h(Meter, { label: label || hk(key), value: s[key], min: min, max: max, step: step, format: fmt, onChange: function (v) { patch(key, v); } }), h('button', { type: 'button', className: 'mreset', disabled: same, title: 'Back to default (' + (fmt ? fmt(d) : d) + ')', 'aria-label': 'Reset ' + (label || hk(key)) + ' to default', onClick: function () { patch(key, d); } }, '\u21ba')); }
     function face(key) { return h(Pick, { label: 'Font', value: s[key], options: Object.keys(FACE_OPTS).map(function (k) { var f = FACES[FACE_OPTS[k]]; return { v: FACE_OPTS[k], label: k, style: { fontFamily: f.font } }; }), onChange: function (v) { patch(key, v); } }); }
     function btn(label, on, extra) { return h('button', { type: 'button', className: 'sbtn' + (extra ? ' ' + extra : ''), onClick: on }, label); }
     function findCity() {
@@ -1712,10 +1713,10 @@
     function offerUndo(text, fn) { setUndo({ text: text, fn: fn, id: Math.random() }); }
     useEffect(function () { if (!undo) return; var t = setTimeout(function () { setUndo(null); }, 6000); return function () { clearTimeout(t); }; }, [undo]);
     useEffect(function () {
-      Grain.onSlow(function (f) { setS(function (prev) { if (prev.effects !== 'Full') return prev; var n = Object.assign({}, prev, { effects: 'Light' }); store.set(n); return n; }); toast('Slow frames (' + f + ' fps). Field set to 30 fps.'); });
+      Grain.onSlow(function (f) { var did = false; setS(function (prev) { if (prev.effects !== 'Full' || prev._slow) return prev; did = true; return Object.assign({}, prev, { effects: 'Light', _slow: 1, _effUser: prev.effects }); }); setTimeout(function () { did && toast('Slow frames (' + f + ' fps). Field at 30 fps for this tab.'); }, 0); });
     }, []);
 
-    function set(patch) { setS(function (prev) { var n = Object.assign({}, prev, patch); store.set(n); return n; }); }
+    function set(patch) { setS(function (prev) { var n = Object.assign({}, prev, patch); if ('effects' in patch) { delete n._slow; delete n._effUser; } var o = n; if (n._slow) { o = Object.assign({}, n, { effects: n._effUser }); delete o._slow; delete o._effUser; } store.set(o); return n; }); }
 
     // shortcuts picked from bookmarks follow renames and moves, and go when the bookmark is deleted
     useEffect(function () {
