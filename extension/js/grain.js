@@ -295,7 +295,26 @@
     F.fget = function (i, j) { if (i < 0 || j < 0 || i >= F.fc || j >= F.fr) return 0; var o = (j * F.fc + i) * 3; return FL[o] + FL[o + 1] + FL[o + 2]; };
     F.get = function (i, j, out) { var o = (j * F.cols + i) * 3; out[0] = CL[o]; out[1] = CL[o + 1]; out[2] = CL[o + 2]; return out; };
     // the side away from the text, for scenes with one big subject (orbit, ball)
-    F.focusX = function () { var a = F.opt.align; return a === 'right' ? 0.3 : a === 'center' ? 0.5 : 0.7; };
+    // 3.0: the subject sits in the widest empty column of the page, not under panes or text.
+    F._fx = null; F._fxAt = 0;
+    F.focusX = function () {
+      var a = F.opt.align, def = a === 'right' ? 0.3 : a === 'center' ? 0.5 : 0.7, now = Date.now();
+      if (now - F._fxAt < 1000 && F._fx != null) return F._fx;
+      F._fxAt = now;
+      try {
+        var vw = innerWidth, vh = innerHeight, segs = [];
+        document.querySelectorAll('.o-dither.gone, .sfloat').forEach(function (el) {
+          var r = el.getBoundingClientRect();
+          if (r.width < 4 || r.height < 60 || r.bottom < vh * 0.15 || r.top > vh * 0.85 || r.width > vw * 0.9) return;
+          segs.push([Math.max(0, r.left - 24), Math.min(vw, r.right + 24)]);
+        });
+        segs.sort(function (x, y) { return x[0] - y[0]; });
+        var best = 0, bx = def * vw, cur = 0;
+        segs.concat([[vw, vw]]).forEach(function (g) { if (g[0] - cur > best) { best = g[0] - cur; bx = (cur + g[0]) / 2; } cur = Math.max(cur, g[1]); });
+        F._fx = best > vw * 0.22 ? bx / vw : def;
+      } catch (_) { F._fx = def; }
+      return F._fx;
+    };
     F.seg = function (a, b) { return smooth(a, b, F.ent); };
     F.noise = noise; F.fbm = fbm; F.hash = hash;
 
@@ -784,7 +803,7 @@
           f.x += (gust * (0.4 + f.z * 0.8) + Math.sin(t * 1.6 * f.rot + f.ph) * 14 * (0.4 + f.z)) * dt; f.y += v * dt;
           var fi = (f.x / fcell) | 0, fj = (f.y / fcell) | 0;
           // landing: near flakes settle on the panes' tops and on the ground
-          if (f.z > 0.45) {
+          if (false) {
             for (var p = 0; p < plates.length; p++) {
               var pl = plates[p]; if (f.x > pl[0] && f.x < pl[2] && f.y >= pl[1] && f.y < pl[1] + 6) {
                 var key = Math.round(pl[0]) + ',' + Math.round(pl[1]) + ',' + Math.round(pl[2]), L = ledges[key];
@@ -1326,7 +1345,7 @@
               var hgt = (hem - j) / len; // 0 at the hem, 1 at the top of the ray
               var a = hgt < 0 ? Math.exp(-(hgt * len) * (hgt * len) * 2.5) : Math.exp(-hgt * 2.4) * (1 - hgt * 0.3);
               a *= I * ray; if (a < 0.02) continue;
-              var col = hgt < 0.05 && I > 0.75 ? mixc([0.55, 1.1, 0.6], [1.1, 0.35, 0.7], sat((I - 0.75) * 2.5)) : hgt < 0.55 ? mixc([0.45, 1.15, 0.55], [0.12, 0.85, 0.45], hgt / 0.55) : mixc([0.12, 0.85, 0.45], [0.55, 0.15, 0.6], sat((hgt - 0.55) / 0.4));
+              var col = hgt < 0.12 && I > 0.9 ? mixc([0.45, 1.15, 0.55], [0.9, 0.4, 0.7], 0.45 * sat((I - 0.9) * 1.2) * (1 - hgt / 0.12)) : hgt < 0.55 ? mixc([0.45, 1.15, 0.55], [0.12, 0.85, 0.45], hgt / 0.55) : mixc([0.12, 0.85, 0.45], [0.55, 0.15, 0.6], sat((hgt - 0.55) / 0.4));
               a *= 2.6; var o = (j * cols + i) * 3; buf[o] += col[0] * a; buf[o + 1] += col[1] * a; buf[o + 2] += col[2] * a;
             }
           }
@@ -1338,7 +1357,7 @@
             var o2 = (jj * cols + ii) * 3, r = buf[o2], g = buf[o2 + 1], b = buf[o2 + 2], lum = r + g + b;
             if (lum > 0.02) { var ach = lum > 0.25 ? G['|'] : lum > 0.1 ? G[':'] : G['.'], fx2 = ii * 2, fy2 = jj * 2; F.fadd(fx2, fy2, r, g, b, ach); F.fadd(fx2 + 1, fy2, r * 0.8, g * 0.8, b * 0.8, ach); F.fadd(fx2, fy2 + 1, r, g, b, ach); F.fadd(fx2 + 1, fy2 + 1, r * 0.8, g * 0.8, b * 0.8, ach); }
           } else if (jj < shore) {
-            if (jj - rgv < 1.2) { var sn = 0.22 * son * (0.6 + 0.4 * hash(ii, 3)); F.add(ii, jj, sn * 0.85, sn * 0.95, sn, G['^']); }
+            if (jj - rgv < 1.2) { var sn = 0.16 * son * (0.6 + 0.4 * noise(ii * 0.2, 3)); F.add(ii, jj, sn * 0.85, sn * 0.95, sn, G['_']); }
             else { var mtn = 0.05 + 0.04 * fbm(ii * 0.15, jj * 0.25, 4, 3); if (hash(ii, jj) < 0.45) F.add(ii, jj, mtn * 0.7 * son, mtn * 0.8 * son, mtn * 1.1 * son, (jj - rgv) < 3 ? G[':'] : G['.']); }
           } else {
             // reflection: mirrored about the shore, broken by ripples, darker

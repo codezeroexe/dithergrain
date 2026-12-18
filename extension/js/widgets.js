@@ -153,7 +153,7 @@
     var cs = cities(s), add = '';
     for (var a = cs.length; a < n; a++) add += '<div class="ev city addc" data-act="city-add"><span class="cn"><span class="m">+ add city</span></span></div>';
     return cs.slice(0, n).map(function (ct) { var d = tzDate(ct.tz, now); if (!d) return ''; var dd = d.getDate() !== now.getDate() ? ' · ' + DN[d.getDay()] : '';
-      return '<div class="ev city"><span class="cn"><span class="m">' + esc(ct.n.toLowerCase()) + '</span><span class="m off">' + offset(ct.tz, now) + dd + '</span></span><span class="ct">' + hm(s, d) + '</span><em class="cx" data-act="city-del:' + esc(ct.tz) + '">×</em></div>'; }).join('') + add;
+      return '<div class="ev city"><span class="cn"><span class="m">' + esc(ct.n.toLowerCase()) + '</span><span class="m off">' + offset(ct.tz, now).replace(/:00$/, '') + dd + '</span></span><span class="ct">' + hm(s, d) + '</span><em class="cx" data-act="city-del:' + esc(ct.tz) + '">×</em></div>'; }).join('') + add;
   }
   var WG = 'ITLISASAMPMACQUARTERDCTWENTYFIVEXHALFSTENFTOPASTERUNINEONESIXTHREEFOURFIVETWOEIGHTELEVENSEVENTWELVETENSEOCLOCK';
   var WW = { it: [0, 2], is: [3, 5], a: [11, 12], quarter: [13, 20], twenty: [22, 28], five: [28, 32], half: [33, 37], ten: [38, 41], to: [42, 44], past: [44, 48], oclock: [104, 110] };
@@ -329,7 +329,7 @@
     function key(e) {
       if (e.target.getAttribute && e.target.getAttribute('data-act') === 'todo-add') {
         e.stopPropagation();
-        if (e.key === 'Enter' && e.target.value.trim()) { set({ todos: (s.todos || []).concat([{ t: e.target.value.trim(), d: false }]) }); e.target.value = ''; }
+        if (e.key === 'Enter' && e.target.value.trim()) { set({ todos: (s.todos || []).concat([{ t: e.target.value.trim(), d: false }]) }); e.target.value = ''; setTimeout(function () { document.querySelectorAll('.wg ul.td').forEach(function (u) { u.scrollTop = u.scrollHeight; var i = u.querySelector('.tadd'); i && i.focus(); }); }, 30); }
       }
     }
     if (!editing && (!s.widgetsOn || !list.length)) return null;

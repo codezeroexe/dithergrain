@@ -321,8 +321,8 @@
       rows.forEach(function (r, i) { var k = r.kind; if (!(k in at)) { at[k] = groups.length; groups.push({ k: k, items: [] }); } groups[at[k]].items.push([r, i]); });
       body = groups.map(function (g) { return h('div', { key: g.k, className: 'rgrp' + (g.items.some(function (x) { return x[1] === p.sel; }) ? ' has' : '') }, h('span', { className: 'rlbl' }, g.k.toLowerCase()), h('ul', null, g.items.map(function (x) { return row(x[0], x[1]); }))); });
     } else body = h('ul', null, rows.map(row));
-    return h('div', { className: 'rp pp p-' + st, role: 'listbox' }, ansEl, body,
-      st === 'prompt' ? h('div', { className: 'rft' }, rows.length + ' results \u00b7 \u2191\u2193 move \u00b7 \u21b5 open \u00b7 esc close') : null);
+    return h(Pop, { cls: 'pop-rp' }, h('div', { className: 'rp pp p-' + st, role: 'listbox' }, ansEl, body,
+      st === 'prompt' ? h('div', { className: 'rft' }, rows.length + ' results \u00b7 \u2191\u2193 move \u00b7 \u21b5 open \u00b7 esc close') : null));
   }
 
   // ---- 2.0: open tabs, history, recently closed and live suggestions in the search panel ----
@@ -366,6 +366,7 @@
     var cy = useState(-1), cyc = cy[0], setCyc = cy[1], cycRef = useRef(-1); cycRef.current = cyc;
     var ring = (p.cycle && p.cycle.length ? p.cycle : ['g', 'yt', 'r', 'gpt', 'claude', 'w']).map(function (k) { return BANGS.find(function (b) { return b.key === k; }); }).filter(Boolean);
     var parsed = parse(q);
+    if (parsed.bang) ring = [parsed.bang].concat(ring.filter(function (b) { return b.key !== parsed.bang.key; }));
     var typingBang = /(^|\s)!(\w*)$/.exec(q);
     var list = typingBang ? BANGS.filter(function (b) { return b.key.indexOf(typingBang[2].toLowerCase()) === 0 || b.name.toLowerCase().indexOf(typingBang[2].toLowerCase()) === 0; }).slice(0, 6) : [];
     useEffect(function () { setSel(0); }, [typingBang && typingBang[2]]);
@@ -374,7 +375,7 @@
     var qt = parsed.text.trim(), eng = p.engine || 'Google';
     var finds = useFinds(!parsed.bang && !typingBang ? qt : '', p.find || {});
     var rows = qt && !parsed.bang && !list.length ? [{ k: '\u21b5', name: qt, kind: looksLikeUrl(qt) ? 'open' : eng, url: looksLikeUrl(qt) ? (/^https?:/.test(qt) ? qt : 'https://' + qt) : (ENGINES[eng] || ENGINES.Google).replace('%s', encodeURIComponent(qt)) }]
-      .concat(finds).concat(ring.slice(0, finds.length ? 2 : 5).map(function (b) { return { k: '!' + b.key, name: qt, kind: b.name, url: b.url.replace('%s', encodeURIComponent(qt)) }; })) : [];
+      .concat(finds).concat(ring.filter(function (b) { return b.name !== eng; }).slice(0, finds.length ? 2 : 5).map(function (b) { return { k: '!' + b.key, name: qt, kind: b.name, url: b.url.replace('%s', encodeURIComponent(qt)) }; })) : [];
     var rs = useState(0), rsel = Math.min(rs[0], Math.max(0, rows.length - 1)), setRsel = rs[1];
     useEffect(function () { setRsel(0); }, [qt]);
     var look2 = !p.panel || p.panel === 'Match' || PANEL_STYLES.indexOf(p.panel) < 0 ? p.look : p.panel, look3 = !p.sites || p.sites === 'Match' ? p.look : p.sites, s3 = slug(look3);
@@ -388,12 +389,12 @@
     var bgKey = false;
     function submit(e) {
       e && e.preventDefault();
-      if (list.length && typingBang) { complete(list[sel]); return; }
+      if (list.length && typingBang && !(parsed.bang && parsed.text.trim())) { complete(list[sel]); return; }
       var text = parsed.text.trim();
       if (!text && !parsed.bang) return;
       if (rows.length && rsel > 0) { try { window.dispatchEvent(new CustomEvent('dg-log', { detail: rows[rsel].k + ' ' + text })); } catch (_) {} openRow(rows[rsel], bgKey, eng); return; }
       if (bgKey && rows.length) { openRow(rows[0], true, eng); setQ(''); return; }
-      try { window.dispatchEvent(new CustomEvent('dg-log', { detail: (parsed.bang ? '!' + parsed.bang + ' ' : '') + text })); } catch (_) {}
+      try { window.dispatchEvent(new CustomEvent('dg-log', { detail: (parsed.bang ? '!' + parsed.bang.key + ' ' : '') + text })); } catch (_) {}
       if (!parsed.bang && looksLikeUrl(text)) { go(/^https?:/.test(text) ? text : 'https://' + text); return; }
       var tpl = parsed.bang ? parsed.bang.url : ENGINES[p.engine] || ENGINES.Google;
       if (!text && parsed.bang) { go(new URL(parsed.bang.url.replace('%s', '')).origin); return; }
@@ -453,13 +454,13 @@
       cyc >= 0 ? h('div', { className: 'cyc y-' + s3, role: 'status', 'aria-live': 'polite' }, ring.map(function (b, i) {
         return h('span', { key: b.key, className: i === cyc ? 'on' : '' }, b.name);
       }), h('small', null, 'let go of Shift to open')) : null,
-      list.length ? h('div', { className: 'rp pp p-' + s3 + (s3 === 'tab' ? '' : '') }, s3 === 'tab' ? h('span', { className: 'rlbl' }, 'sites') : null, h('ul', { className: 'bangs', id: 'bangs', role: 'listbox' }, list.map(function (b, i) {
+      list.length ? h(Pop, { cls: 'pop-rp' }, h('div', { className: 'rp pp p-' + s3 + (s3 === 'tab' ? '' : '') }, s3 === 'tab' ? h('span', { className: 'rlbl' }, 'sites') : null, h('ul', { className: 'bangs', id: 'bangs', role: 'listbox' }, list.map(function (b, i) {
         return h('li', {
           key: b.key, role: 'option', 'aria-selected': i === sel, className: i === sel ? 'on' : '',
           onMouseDown: function (e) { e.preventDefault(); complete(b); }
         }, s3 === 'ruler' ? h('span', { className: 'rx' }, String(i + 1).padStart(2, '0')) : s3 === 'prompt' ? h('span', { className: 'rx' }, i === sel ? '\u25b8' : '\u00b7') : null,
           h('span', { className: 'rk' }, '!' + b.key), h('span', { className: 'rn' }, b.name), h('span', { className: 'rd' }, domain(b.url)), s3 === 'cells' ? h('span', { className: 'rg' }, '\u2192') : null);
-      }))) : null,
+      })))) : null,
       rows.length && cyc < 0 ? h(ResultPanel, { look: look2, rows: rows, sel: rsel, ans: ans, q: qt, pick: function (i) { setRsel(i); }, open: function (r) { openRow(r, false, eng); }, copy: copy }) : null
     );
   }
@@ -485,6 +486,7 @@
     }
     function to(on) { st.current.to = on ? n : 0; step(); }
     useEffect(function () { var o = st.current; return function () { clearTimeout(o.id); }; }, []);
+    useEffect(function () { if (p.expanded) to(false); }, [p.expanded]);
     var props = {
       ref: ref, className: 'd-btn d-btn-' + (p.variant || 'secondary') + ' d-btn-' + (p.size || 'sm') + ' bl', style: { '--n': n },
       onPointerEnter: function () { to(true); }, onPointerLeave: function () { to(false); },
@@ -677,14 +679,14 @@
     items.push(['rename', 'Rename', null]);
     if (i > 0) items.push(['left', p.row ? 'Move left' : 'Move earlier', function () { p.move(i, i - 1); }]);
     if (i < last) items.push(['right', p.row ? 'Move right' : 'Move later', function () { p.move(i, i + 1); }]);
-    return h('div', { className: 'tb-menu ctx faced', ref: ref, role: 'menu', 'aria-label': l.name, style: Object.assign({ left: pos.x + 'px', top: pos.y + 'px' }, p.face) },
+    return h(Pop, { cls: 'pop-ctx', style: { left: pos.x + 'px', top: pos.y + 'px' } }, h('div', { className: 'tb-menu ctx faced', ref: ref, role: 'menu', 'aria-label': l.name, style: p.face },
       h('p', { className: 'fm-t' }, l.folder ? l.name + '/' : l.name, l.folder ? null : h('small', null, domain(l.url))),
       name != null ? h('div', { className: 'ren' },
         h('input', { className: 'tin', autoFocus: true, value: name, maxLength: 60, 'aria-label': 'New name', onChange: function (e) { setName(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') save(); } }),
         h(D.Button, { variant: 'primary', size: 'sm', onClick: save }, 'Save'))
         : h('ul', null, items.map(function (it) {
           return h('li', { key: it[0] }, h('button', { type: 'button', role: 'menuitem', className: 'mi', onClick: it[0] === 'rename' ? function () { setName(l.name); } : act(it[2]) }, it[1]));
-        }).concat([h('li', { key: 'rm', className: 'danger' }, h('button', { type: 'button', role: 'menuitem', className: 'mi', onClick: act(function () { p.remove(i); }) }, 'Remove'))])));
+        }).concat([h('li', { key: 'rm', className: 'danger' }, h('button', { type: 'button', role: 'menuitem', className: 'mi', onClick: act(function () { p.remove(i); }) }, 'Remove'))]))));
   }
   function menuEntry(key, name, url, pin) {
     return h('li', { key: key },
@@ -718,7 +720,7 @@
     var ps = useState(hasBookmarksApi()), allowed = ps[0], setAllowed = ps[1];
     var data = useBookmarks(allowed), f = data && data.folders[p.fid];
     var got = f ? folderSections(f, 300) : null;
-    return h('div', { className: 'tb-menu fm', role: 'dialog', 'aria-label': p.name + ' folder', style: { left: p.left + 'px' } },
+    return h(Pop, { cls: 'pop-menu', style: { left: p.left + 'px' } }, h('div', { className: 'tb-menu fm', role: 'dialog', 'aria-label': p.name + ' folder' },
       h('h5', { className: 'fm-t' }, p.name + '/'),
       !allowed ? h(NeedBookmarks, { toast: p.toast, ok: function () { setAllowed(true); }, text: 'This button opens a bookmark folder. Allow reading bookmarks to see what is inside.' })
         : !data ? h('p', { className: 'hint' }, 'Reading bookmarks...')
@@ -728,7 +730,7 @@
           return h('section', { key: k }, sct.title ? h('h5', null, sct.title) : null,
             h('ul', null, sct.links.map(function (b) { return menuEntry(b.id, b.name, b.url, null); })));
         }) : h(FolderTree, { node: f.node, depth: 0 }),
-      got && got.full ? h('p', { className: 'hint' }, 'Showing the first 300.') : null);
+      got && got.full ? h('p', { className: 'hint' }, 'Showing the first 300.') : null));
   }
   function MoreMenu(p) {
     var ps = useState(hasBookmarksApi()), allowed = ps[0], setAllowed = ps[1];
@@ -743,7 +745,7 @@
     var groups = [], byPath = {};
     rest.forEach(function (b) { if (!byPath[b.path]) { byPath[b.path] = []; groups.push(b.path); } byPath[b.path].push(b); });
     var spillLinks = p.spill.filter(function (l) { return !l.folder; }), spillFolders = p.spill.filter(isFolder);
-    return h('div', { className: 'tb-menu', role: 'dialog', 'aria-label': 'More bookmarks' },
+    return h(Pop, { cls: 'pop-menu' }, h('div', { className: 'tb-menu', role: 'dialog', 'aria-label': 'More bookmarks' },
       spillLinks.length ? h('section', null, h('h5', null, 'In the row, no room'), h('ul', null, spillLinks.map(function (l, i) { return menuEntry('s' + i, l.name, l.url, null); }))) : null,
       spillFolders.map(function (l) {
         var f = data && data.folders[l.fid], got = f ? folderSections(f, 60) : null;
@@ -766,7 +768,7 @@
           extra > 0 ? h('p', { className: 'hint' }, extra + ' more. Search to find them.') : null),
       h('div', { className: 'row mfoot' },
         h(D.Button, { variant: 'quiet', size: 'sm', onClick: p.onAdd }, '+ Add'),
-        p.links.length ? h(D.Button, { variant: 'quiet', size: 'sm', onClick: p.onEdit }, 'Edit row') : null));
+        p.links.length ? h(D.Button, { variant: 'quiet', size: 'sm', onClick: p.onEdit }, 'Edit row') : null)));
   }
   function BookmarkPicker(p) {
     var ps = useState(hasBookmarksApi()), allowed = ps[0], setAllowed = ps[1];
@@ -1210,7 +1212,7 @@
     function jump(k) { setCur(k); if (bodyRef.current) bodyRef.current.scrollTop = 0; }
     function spy(e) { var b = e.currentTarget, best = names[0]; b.querySelectorAll('[data-sec]').forEach(function (el) { if (el.offsetTop - 24 <= b.scrollTop) best = el.getAttribute('data-sec'); }); if (b.scrollTop + b.clientHeight >= b.scrollHeight - 2) best = names[names.length - 1]; if (best !== cur) setCur(best); }
     // 2.7: Sheet. One full-height side sheet; every section stacked under a rule, an index along the top jumps between them
-    return h(Gone, { k: 0.3, show: p.open, cls: 'panelg sheetg' + (s.align === 'right' ? ' on-left' : '') },
+    return h(Gone, { show: p.open, cls: 'panelg sheetg' + (s.align === 'right' ? ' on-left' : '') },
       h('div', { className: 'panel sheet', role: 'dialog', 'aria-label': 'Settings', 'data-object': '', 'data-own-glass': '' },
         h('div', { className: 'shead' },
           h('div', { className: 'stop' },
@@ -1549,6 +1551,9 @@
   }
 
   // Unloads through the dither, then leaves the page so the field can fill the space.
+  function Pop(p) {
+    return h(D.Dither, { show: true, appear: true, whenSeen: false, duration: 820, className: 'popd ' + p.cls, style: p.style }, p.children);
+  }
   function Gone(p) {
     var m = useState(p.show), mounted = m[0], setMounted = m[1];
     var back = useRef(false);
@@ -1556,7 +1561,7 @@
     if (!mounted) return null;
     return h(D.Dither, {
       show: p.show, appear: back.current, whenSeen: false, className: 'gone' + (p.cls ? ' ' + p.cls : ''),
-      duration: p.k && p.k !== 1 ? Math.round(900 * p.k) : undefined,
+      duration: Math.round(820 * (p.k || 1)),
       onDone: function (shown) { if (!shown) setMounted(false); }
     }, p.children);
   }
@@ -1599,6 +1604,11 @@
   }
   function Pill(p) {
     var s = p.s, any = s.btnFocus || s.btnSettings;
+    useEffect(function () {
+      if (!s.focus) return;
+      function esc(e) { var t = document.activeElement; if (e.key === 'Escape' && !p.open && !(t && /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.value)) p.onFocus(); }
+      addEventListener('keydown', esc); return function () { removeEventListener('keydown', esc); };
+    }, [s.focus, p.open]);
     var b = function (show, label, icon, on, act) {
       return show || !any ? h('button', { key: label, type: 'button', className: 'pb' + (act ? ' on' : ''), onClick: on, 'aria-label': label, title: label }, h(Ico, { name: icon })) : null;
     };
@@ -1819,17 +1829,17 @@
           h(Swap, { on: anim, id: s.searchStyle + s.searchSize + s.searchFace + s.align },
             h('div', { className: 'sface faced', style: faceStyle(s.searchFace) },
               h(Search, { q: q, setQ: setQ, inputRef: inputRef, engine: s.engine, look: s.searchStyle, size: s.searchSize, toast: toast, ripple: s.ripples, cycle: s.cycle, panel: s.searchPanel, sites: s.searchSites, pasteGo: s.pasteGo, find: { tabs: s.findTabs, hist: s.findHist, closed: s.findClosed, live: s.findLive } }))))) : null,
-      s.field === 'bare' ? h(Terminal, { s: s, now: now }) : null,
+      s.field === 'bare' ? h(Gone, { k: k, show: stage >= 4, cls: 'termg' }, h(Terminal, { s: s, now: now })) : null,
       h(Gone, { k: k, show: stage >= 4 && !s.focus, cls: 'wgg' }, h(Quiet, { hide: idle },
         h(window.DGWidgets.Grid, { s: s, set: set, now: now, faceStyle: faceStyle, toast: toast, done: function () { toast('Focus time is up'); } }))),
       h(Gone, { k: k, show: false, cls: 'wdg' }, h(Quiet, { hide: idle },
         h(Widgets, { s: s, set: set, now: now, done: function () { toast('Focus time is up'); var x = innerWidth / 2, y = innerHeight / 2; [0, 350, 700].forEach(function (d) { setTimeout(function () { Grain.pulse(x, y, 1.6); }, d); }); } }))),
-      h(Gone, { k: k, show: stage >= 4 && (s.showName || (s.hints && !s.focus)), cls: 'footg' }, h(Quiet, { hide: idle },
+      h(Gone, { k: k, show: stage >= 4 && !edit && (s.showName || (s.hints && !s.focus)), cls: 'footg' }, h(Quiet, { hide: idle },
         h('footer', { className: 'foot' },
           s.showName ? h('span', { className: 'name', 'data-hug': '' }, 'Dithergrain') : null,
           s.hints && !s.focus ? h('span', { className: 'keys', 'data-hug': '' }, h('kbd', null, '/'), ' search  ', h('kbd', null, '!'), ' sites  ', h('kbd', null, ','), ' settings  ', h('kbd', null, 'Ctrl K'), ' commands') : null
         ))),
-      h(Gone, { k: k, show: stage >= 4, cls: 'pillg' }, h(Quiet, { hide: idle && !settingsOpen },
+      h(Gone, { k: k, show: stage >= 4 && !settingsOpen, cls: 'pillg' }, h(Quiet, { hide: idle && !settingsOpen },
         h(Pill, { s: s, open: settingsOpen, onFocus: function () { set({ focus: !s.focus }); }, onTheme: function () { set({ theme: s.theme === 'dark' ? 'light' : 'dark' }); }, onSettings: function () { setSettings(!settingsOpen); } }))),
       ctx ? h(LinkMenu, { at: ctx, row: ctx.row, links: s.links, face: faceStyle(s.tileFace), toast: toast, onClose: function () { setCtx(null); }, remove: removeLink, move: moveLink, rename: renameLink }) : null,
       h(UndoBar, { item: undo, onUndo: function () { if (undo) { undo.fn(); setUndo(null); toast('Undone'); } } }),

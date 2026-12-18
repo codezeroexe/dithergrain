@@ -1020,3 +1020,19 @@ input, textarea, [contenteditable], .panel input, .panel textarea { -webkit-user
 .sheet .stop .more button, .sheet .stop .more [role=radio] { font: 400 11px/24px var(--font-mono) !important; height: 24px !important; padding: 0 10px !important; min-width: 0 !important; }
 .sheet .stop .more > * { height: auto !important; }
 .dglock { display: block; color: var(--gray-1000); }
+
+/* ---- 3.0 pop-ups dither in: the wrapper takes the position ---- */
+.o-dither.popd.pop-rp { position: absolute; left: 0; right: 0; top: 100%; margin-top: 6px; z-index: 5; }
+.popd.pop-rp .rp { position: relative; top: auto; left: auto; right: auto; bottom: auto; margin: 0; }
+.sfloat.at-bottom .search .popd.pop-rp { top: auto; bottom: 100%; margin: 0 0 6px; }
+.o-dither.popd.pop-ctx { position: fixed; z-index: 60; }
+.popd.pop-ctx .ctx { position: relative; }
+.o-dither.popd.pop-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 35; }
+.popd.pop-menu .tb-menu { position: relative; top: auto; left: auto; }
+.rp { max-height: min(440px, calc(100vh - 240px)); overflow: auto; overscroll-behavior: contain; }
+/* 3.0: to-do list scrolls instead of hiding new items */
+.wg ul.td { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.wg ul.td li { flex: 0 0 auto; min-height: 26px; }
+.wg ul.td li.add { position: sticky; bottom: 0; background: inherit; }
+.wg .ev.city .cn .m { overflow: hidden; text-overflow: clip; white-space: nowrap; }
+.wg .ev.city .ct { flex: none; }
