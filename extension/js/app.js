@@ -46,7 +46,12 @@
     { value: 'aurora', title: 'Aurora', text: '' },
     { value: 'bare', title: 'Bare', text: '' },
     { value: 'hole', title: 'Black hole', text: '' },
-    { value: 'ball', title: 'Dithergrain', text: '' }
+    { value: 'ball', title: 'Dithergrain', text: '' },
+    { value: 'ball-globe', title: 'Globe', text: '' },
+    { value: 'ball-horizon', title: 'Horizon', text: '' },
+    { value: 'ball-cradle', title: 'Cradle', text: '' },
+    { value: 'ball-moon', title: 'Moon phase', text: '' },
+    { value: 'ball-lantern', title: 'Lantern', text: '' }
   ];
   var DEFAULTS = {
     v: 2, searchPanel: 'Match', searchSites: 'Match', field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
@@ -916,7 +921,7 @@
     });
   }
   // colour is chosen per background; Dithergrain stays one ink
-  var MONO_ONLY = { ball: true, bare: true };
+  var MONO_ONLY = { ball: true, bare: true, 'ball-globe': true, 'ball-horizon': true, 'ball-cradle': true, 'ball-moon': true, 'ball-lantern': true };
   function colorOf(s, field) { if (MONO_ONLY[field]) return 'mono'; var c = s.colors && s.colors[field]; return c === 'mono' || c === 'color' ? c : (s.color === 'mono' ? 'mono' : 'color'); }
   function amountOf(s, field) { var a = s.amount && s.amount[field]; return typeof a === 'number' && isFinite(a) ? a : s.density; }
   function dateText(s, d) {
@@ -1025,7 +1030,6 @@
             })),
             h('p', { className: 'hint' }, (FIELDS.find(function (f) { return f.value === s.field; }) || FIELDS[0]).text)),
           group('Look', [
-            s.field === 'ball' ? row('Ball', null, pick('ballStyle', [['bayer', 'Bayer'], ['globe', 'ASCII globe'], ['horizon', 'Horizon'], ['cradle', 'Cradle'], ['moon', 'Moon phase'], ['lantern', 'Lantern']], 'Ball')) : null,
             s.field === 'drift' && colorOf(s, s.field) === 'color' ? row('Scheme', null, h(Opt, { label: 'Scheme', options: opts([['dusk', 'Dusk'], ['ember', 'Ember'], ['sea', 'Sea'], ['moss', 'Moss'], ['rose', 'Rose'], ['aurora', 'Aurora']]), value: s.driftScheme || 'dusk', onChange: function (v) { set({ driftScheme: v }); } })) : null,
             MONO_ONLY[s.field] ? row('Color', 'Mono only') : row('Color', null, h(Opt, { label: 'Color', options: opts([['mono', 'Monochrome'], ['color', 'Color']]), value: colorOf(s, s.field), onChange: function (v) { var c = Object.assign({}, s.colors); c[s.field] = v; set({ colors: c }); } })),
             row('Amount', AMOUNT[s.field], rmeter(h(Meter, { label: 'Amount', value: amount, min: 0, max: 100, step: 5, format: function (v) { return v + '%'; }, onChange: function (v) { var a = Object.assign({}, s.amount); a[s.field] = v; set({ amount: a }); } }), s.amount && s.amount[s.field] != null, function () { var a = Object.assign({}, s.amount); delete a[s.field]; set({ amount: a }); })),
@@ -1045,8 +1049,8 @@
             row('Change', null, pick('rotate', [['Never', 'Never'], ['Each tab', 'Each tab'], ['Hourly', 'Every hour'], ['Daily', 'Every day'], ['By time', 'By time of day']], 'Change')),
             s.rotate === 'By time' ? row('By day', null, pick('dayField', fieldOpts, 'By day')) : null,
             s.rotate === 'By time' ? row('By night', null, pick('nightField', fieldOpts, 'By night')) : null,
-            s.rotate === 'By time' ? row('Day starts', null, h('input', { type: 'time', className: 'tin time', value: s.dayAt, 'aria-label': 'Day starts', onChange: function (e) { if (/^\d\d:\d\d$/.test(e.target.value)) set({ dayAt: e.target.value }); } })) : null,
-            s.rotate === 'By time' ? row('Night starts', null, h('input', { type: 'time', className: 'tin time', value: s.nightAt, 'aria-label': 'Night starts', onChange: function (e) { if (/^\d\d:\d\d$/.test(e.target.value)) set({ nightAt: e.target.value }); } })) : null
+            s.rotate === 'By time' ? row('Day starts', null, h('input', { type: 'time', className: 'tin time', value: s.dayAt, 'aria-label': 'Day starts', onChange: function (e) { if (/^\d\d:\d\d$/.test(e.target.value)) { if (e.target.value === s.nightAt) { p.toast && p.toast('Day and night need different start times'); return; } set({ dayAt: e.target.value }); } } })) : null,
+            s.rotate === 'By time' ? row('Night starts', null, h('input', { type: 'time', className: 'tin time', value: s.nightAt, 'aria-label': 'Night starts', onChange: function (e) { if (/^\d\d:\d\d$/.test(e.target.value)) { if (e.target.value === s.dayAt) { p.toast && p.toast('Day and night need different start times'); return; } set({ nightAt: e.target.value }); } } })) : null
           ])
         ];
       },
@@ -1231,10 +1235,13 @@
     var ref = useRef(null);
     useEffect(function () {
       if (!ref.current || !window.Grain || !Grain.preview) return;
-      var hd = Grain.preview(ref.current, p.field, { color: p.color, cell: p.field === 'snow' || p.field === 'night' ? 6 : 5, density: p.field === 'snow' || p.field === 'night' ? 1 : 0.5, speed: 5 });
+      if (p.field === 'bare') return;
+      var dim = { drift: 1, night: 1, snow: 1, aurora: 1, contour: 1 }[p.field], ball = /^ball/.test(p.field);
+      var hd = Grain.preview(ref.current, p.field, { color: p.color, cell: ball ? 3 : dim ? 4 : 5, density: dim ? 1 : 0.6, speed: 5 });
       return function () { hd.stop(); };
     }, [p.field, p.color]);
-    return h('span', { className: 'tp', 'aria-hidden': true }, h('canvas', { ref: ref }));
+    if (p.field === 'bare') return h('span', { className: 'tp tp-bare', 'aria-hidden': true }, h('pre', null, '> open\n> search cats\n> \u2588'));
+    return h('span', { className: 'tp' + ({ drift: 1, night: 1, snow: 1, aurora: 1, contour: 1 }[p.field] ? ' tp-lift' : ''), 'aria-hidden': true }, h('canvas', { ref: ref }));
   }
   // small previews of each field, in its own characters
   var THUMB = { drift: ' .:-=+:. \n.:=+*+=:.\n :-=+=-: ', night: ' .  *   .\n   .   + \n*    .   ', rain: ' | :  | :\n : |  : |\n |  : |  ', tide: '         \n.-=*=-.  \n=*#%#*=-.', contour: ' .-=-.   \n-=   =-. \n .-=-.  =', snow: ' *  .  * \n.  *  .  \n=-=-=-=-=', koi: ' ~  ><>  \n  (@) ~  \n<><   o ~', embers: '  .  *   \n . +  . * \n=*#%@%#*=', orbit: ' .  -=-  .\n  (  @  o\n .  -=-   ', aurora: ' :=+*+=:  \n  .:=+=:. \n.-=-.._.-' };
@@ -1832,7 +1839,7 @@
               h(Search, { q: q, setQ: setQ, inputRef: inputRef, engine: s.engine, look: s.searchStyle, size: s.searchSize, toast: toast, ripple: s.ripples, cycle: s.cycle, panel: s.searchPanel, sites: s.searchSites, pasteGo: s.pasteGo, find: { tabs: s.findTabs, hist: s.findHist, closed: s.findClosed, live: s.findLive } }))))) : null,
       s.field === 'bare' ? h(Gone, { k: k, show: stage >= 4, cls: 'termg' }, h(Terminal, { s: s, now: now })) : null,
       h(Gone, { k: k, show: stage >= 4 && !s.focus, cls: 'wgg' }, h(Quiet, { hide: idle },
-        h(window.DGWidgets.Grid, { s: s, set: set, now: now, faceStyle: faceStyle, toast: toast, done: function () { toast('Focus time is up'); } }))),
+        h(window.DGWidgets.Grid, { sheet: settingsOpen ? (s.align === 'right' ? 'l' : 'r') : null, s: s, set: set, now: now, faceStyle: faceStyle, toast: toast, done: function () { toast('Focus time is up'); } }))),
       h(Gone, { k: k, show: false, cls: 'wdg' }, h(Quiet, { hide: idle },
         h(Widgets, { s: s, set: set, now: now, done: function () { toast('Focus time is up'); var x = innerWidth / 2, y = innerHeight / 2; [0, 350, 700].forEach(function (d) { setTimeout(function () { Grain.pulse(x, y, 1.6); }, d); }); } }))),
       h(Gone, { k: k, show: stage >= 4 && !edit && (s.showName || (s.hints && !s.focus)), cls: 'footg' }, h(Quiet, { hide: idle },
@@ -1878,6 +1885,7 @@
     if (['with', 'top', 'center', 'bottom'].indexOf(s.searchPlace) < 0) s.searchPlace = 'with';
     if (['left', 'center', 'right'].indexOf(s.searchAlign) < 0) s.searchAlign = 'center';
     if (['bayer', 'globe', 'horizon', 'cradle', 'moon', 'lantern'].indexOf(s.ballStyle) < 0) s.ballStyle = 'bayer';
+    if (s.field === 'ball' && s.ballStyle !== 'bayer') { s.field = 'ball-' + s.ballStyle; s.ballStyle = 'bayer'; }
     if (['plain', 'brackets', 'cells', 'ledger', 'prompt', 'meters', 'tab'].indexOf(s.infoStyle) < 0) s.infoStyle = 'plain';
     ['clockWeight', 'greetWeight', 'logoWeight', 'widgetWeight'].forEach(function (k) { if (typeof s[k] !== 'number') s[k] = 0; });
     if ([15, 25, 50].indexOf(s.timerMin) < 0) s.timerMin = 25;
@@ -1908,7 +1916,7 @@
   }
   function grainOpts(s, field, still) {
     var glow = !!s.bloom && s.theme === 'dark';
-    return { style: field, cell: s.cell, speed: s.speed, density: amountOf(s, field) / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: still ? 0 : CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12, color: colorOf(s, field) === 'color', glass: s.pane === 'glass' && field !== 'bare', frost: s.frost / 100, tint: (s.tint == null ? 50 : s.tint) / 100, noise: s.glassGrain / 100, align: s.align, press: !!s.press, scheme: s.driftScheme || 'dusk', ball: s.ballStyle || 'bayer' };
+    return { style: field, cell: s.cell, speed: s.speed, density: amountOf(s, field) / 100, pointer: s.pointer, motion: 1 / (s.motion || 1), cap: still ? 0 : CAPS[s.effects], ripple: !!s.ripples, bloom: glow ? s.bloomAmount / 100 : 0, clear: SPACE[s.space] || 12, color: colorOf(s, field) === 'color', glass: s.pane === 'glass' && field !== 'bare', frost: s.frost / 100, tint: (s.tint == null ? 50 : s.tint) / 100, noise: s.glassGrain / 100, align: s.align, press: !!s.press, scheme: s.driftScheme || 'dusk' };
   }
 
   // ---- start --------------------------------------------------------------

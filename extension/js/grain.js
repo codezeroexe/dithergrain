@@ -311,7 +311,7 @@
         segs.sort(function (x, y) { return x[0] - y[0]; });
         var best = 0, bx = def * vw, cur = 0;
         segs.concat([[vw, vw]]).forEach(function (g) { if (g[0] - cur > best) { best = g[0] - cur; bx = (cur + g[0]) / 2; } cur = Math.max(cur, g[1]); });
-        F._fx = best > vw * 0.22 ? bx / vw : def;
+        F._fx = best > vw * 0.3 ? bx / vw : def;
       } catch (_) { F._fx = def; }
       return F._fx;
     };
@@ -333,6 +333,8 @@
       if (scene && scene.resize) scene.resize();
     };
     F.useScene = function (name) {
+      var bm = /^ball-(\w+)$/.exec(name || '');
+      if (bm) { F.opt.ball = bm[1]; name = 'ball'; } else if (name === 'ball') F.opt.ball = 'bayer';
       if (!SCENES[name]) name = 'night';
       sceneName = name; scene = SCENES[name](F); F.scene = scene;
     };
@@ -1569,7 +1571,7 @@
           if (mode === 'lantern') {
             var word = 'dithergrain', key = gw + 'x' + gh + mid;
             if (!F._lw || F._lw.key !== key) {
-              var o = document.createElement('canvas'), ww = Math.round(gw * (mid ? 0.5 : 0.34)), wh = Math.round(gh * 0.3); o.width = ww; o.height = wh; var og = o.getContext('2d'); og.fillStyle = '#fff'; var fs = wh * 0.8; og.font = '400 ' + fs + 'px "Geist Serif", Georgia, serif'; while (og.measureText(word).width > ww * 0.98) { fs *= 0.96; og.font = '400 ' + fs + 'px "Geist Serif", Georgia, serif'; } og.fillText(word, (ww - og.measureText(word).width) / 2, wh * 0.85);
+              var o = document.createElement('canvas'), ww = Math.round(gw * (mid ? 0.5 : 0.34)), wh = Math.round(gh * (mid ? 0.17 : 0.3)); o.width = ww; o.height = wh; var og = o.getContext('2d'); og.fillStyle = '#fff'; var fs = wh * 0.8; og.font = '400 ' + fs + 'px "Geist Serif", Georgia, serif'; while (og.measureText(word).width > ww * 0.98) { fs *= 0.96; og.font = '400 ' + fs + 'px "Geist Serif", Georgia, serif'; } og.fillText(word, (ww - og.measureText(word).width) / 2, wh * 0.85);
               var dd = og.getImageData(0, 0, ww, wh).data, m = new Uint8Array(ww * wh), hg = new Float32Array(ww); for (var kk = 0; kk < ww * wh; kk++) m[kk] = dd[kk * 4] > 110; for (var cx2 = 0; cx2 < ww; cx2++) for (var cy2 = 0; cy2 < wh; cy2++) if (m[cy2 * ww + cx2]) { hg[cx2] = wh * 0.85 - cy2; break; }
               F._lw = { key: key, m: m, hg: hg, w: ww, h: wh };
             }
@@ -1960,6 +1962,8 @@
     P.resize(Math.max(40, r.width || cv.width), Math.max(30, r.height || cv.height));
     P.useScene(style);
     P.t = 40 + Math.random() * 20; // already under way
+    P.ent = 1;
+    try { var w0 = performance.now(); for (var wi = 0; wi < 72; wi++) P.frame(w0 + wi * 42, 1 / 24); } catch (_) {} // warm up: snow lands, curtains unfold
     var handle = { stop: function () { alive = false; previews = previews.filter(function (x) { return x !== handle; }); }, field: P, frame: function (now) {
       if (!alive) return;
       if (!cv.isConnected) { handle.stop(); return; }

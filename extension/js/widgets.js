@@ -310,7 +310,8 @@
     }
     var lf = useState(-1), lift = lf[0], setLift = lf[1];
     // fit: the grid scales down so every square shows, beside the clock block and above the panel
-    var vw = innerWidth, vh = innerHeight, aa = area(s), trayH = editing ? 250 : 0, wide = aa === 'below' || aa === 'above';
+    var shW = p.sheet ? Math.min(440, innerWidth) : 0, aa0 = area(s), shR = p.sheet === 'r' && (aa0 === 'right' || aa0 === 'sides'), shL = p.sheet === 'l' && (aa0 === 'left' || aa0 === 'sides');
+    var vw = innerWidth - (shR || shL ? shW : 0), vh = innerHeight, aa = vw < 1100 && (aa0 === 'right' || aa0 === 'left') ? 'below' : aa0, trayH = editing ? 250 : 0, wide = aa === 'below' || aa === 'above';
     var gc = wide ? 6 : aa === 'sides' ? 2 : (vw >= 1400 ? 4 : 2), gr = wide ? 2 : 4;
     var needW = gc * 150 + (gc - 1) * 18, needH = gr * 150 + (gr - 1) * 18;
     var roomW = wide ? vw - 64 : aa === 'sides' ? vw * 0.25 - 40 : vw * 0.5 - 64, roomH = wide ? vh * 0.42 - trayH * 0.5 : vh - 150 - trayH;
@@ -353,7 +354,7 @@
     var idx = list.map(function (w, i) { return [w, i]; });
     var body = a === 'sides' ? [cols(idx.filter(function (x) { return x[1] % 2 === 0; })), cols(idx.filter(function (x) { return x[1] % 2 === 1; }))] : [cols(idx)];
     return h(React.Fragment, null,
-      h('div', { className: 'wgrid at-' + a + (editing ? ' is-edit' : ''), style: Object.assign({ zoom: fit }, editing ? (wide ? (a === 'below' ? { bottom: 270 / fit + 'px' } : { top: 84 / fit + 'px' }) : { top: ((vh - trayH) / 2 + 30) / fit + 'px' }) : null, p.faceStyle ? p.faceStyle(face) : null), onClick: act, onKeyDown: key }, body.map(function (b, i) { return h(React.Fragment, { key: i }, b); })),
+      h('div', { className: 'wgrid at-' + a + (editing ? ' is-edit' : ''), style: Object.assign({ zoom: fit }, shR ? { right: (shW + 32) / fit + 'px' } : null, shL ? { left: (shW + 32) / fit + 'px' } : null, editing ? (wide ? (a === 'below' ? { bottom: 270 / fit + 'px' } : { top: 84 / fit + 'px' }) : { top: ((vh - trayH) / 2 + 30) / fit + 'px' }) : null, p.faceStyle ? p.faceStyle(face) : null), onClick: act, onKeyDown: key }, body.map(function (b, i) { return h(React.Fragment, { key: i }, b); })),
       editing ? h('div', { className: 'wgrid-tray', style: p.faceStyle ? p.faceStyle(face) : null }, h(Tray, { s: s, now: now, fc: fc, ics: ics, grab: grab,
         add: function (k, d) { put(list.concat([{ id: 'w' + Date.now(), k: k, d: d, z: 'S' }])); },
         cancel: function () { setDraft(null); }, save: function () { set({ widgets: list, widgetsOn: true }); setDraft(null); p.toast && p.toast('Layout saved'); } })) : null);
