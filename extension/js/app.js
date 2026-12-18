@@ -1,6 +1,20 @@
 /* Dithergrain Tab: the new tab page. Built from Dithergrain parts (window.Dithergrain). */
 (function () {
   'use strict';
+
+  // 3.1: the sheet opens on the side where it covers the fewest widgets, then the least of the clock/search block
+  var _side = { open: false, v: 'right' };
+  function sheetSide(open, s) {
+    if (!open) { _side.open = false; return _side.v; }
+    if (_side.open) return _side.v;
+    _side.open = true;
+    var W = innerWidth, pw = 444 * (window.DG_Z || 1);
+    function cover(sel, x0, x1) { var a = 0; document.querySelectorAll(sel).forEach(function (el) { var r = el.getBoundingClientRect(); if (!r.width) return; a += Math.max(0, Math.min(r.right, x1) - Math.max(r.left, x0)) * r.height; }); return a; }
+    var wl = cover('.wgrid .wg', 0, pw), wr = cover('.wgrid .wg', W - pw, W);
+    var hl = cover('main.main .gone', 0, pw), hr = cover('main.main .gone', W - pw, W);
+    _side.v = wl < wr ? 'left' : wr < wl ? 'right' : (hl < hr ? 'left' : hl > hr ? 'right' : (s.align === 'right' ? 'left' : 'right'));
+    return _side.v;
+  }
   var D = window.Dithergrain, h = React.createElement;
   var useState = React.useState, useEffect = React.useEffect, useLayoutEffect = React.useLayoutEffect, useRef = React.useRef, useMemo = React.useMemo;
   var isExt = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
@@ -1238,7 +1252,7 @@
     function jump(k) { setCur(k); if (bodyRef.current) bodyRef.current.scrollTop = 0; }
     function spy(e) { var b = e.currentTarget, best = names[0]; b.querySelectorAll('[data-sec]').forEach(function (el) { if (el.offsetTop - 24 <= b.scrollTop) best = el.getAttribute('data-sec'); }); if (b.scrollTop + b.clientHeight >= b.scrollHeight - 2) best = names[names.length - 1]; if (best !== cur) setCur(best); }
     // 2.7: Sheet. One full-height side sheet; every section stacked under a rule, an index along the top jumps between them
-    return h(Gone, { show: p.open, cls: 'panelg sheetg' + (s.align === 'right' ? ' on-left' : '') },
+    return h(Gone, { show: p.open, cls: 'panelg sheetg' + (sheetSide(p.open, s) === 'left' ? ' on-left' : '') },
       h('div', { className: 'panel sheet', role: 'dialog', 'aria-label': 'Settings', 'data-object': '', 'data-own-glass': '',
         onPointerDown: function (e) { var row = e.target.closest('.o-meter, [role=slider], input[type=range]'); if (!row) return; var panel = e.currentTarget, r = row.closest('.r, .mrow') || row; r.classList.add('peeking'); panel.classList.add('peek'); var up = function () { panel.classList.remove('peek'); r.classList.remove('peeking'); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); } },
         h('div', { className: 'shead' },
@@ -1802,6 +1816,8 @@
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setCmd(true); return; }
         if (settingsOpen || addOpen || cmdOpen) return;
         var t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+        // 3.1: search holds focus on load, so ',' in an empty search box still opens settings
+        if (typing && e.key === ',' && !e.ctrlKey && !e.metaKey && !e.altKey && t.closest && t.closest('.search') && !t.value) { e.preventDefault(); setSettings(true); return; }
         if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.key === ',') { e.preventDefault(); setSettings(true); return; }
         if (e.key === '/') { e.preventDefault(); inputRef.current && inputRef.current.focus(); return; }
