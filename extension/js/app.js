@@ -609,7 +609,7 @@
     // cap that still fits. 3. not even then: names at the smallest size, the rest go into More.
     var fit = p.links.length, cap = null, GAP = 2;
     if (widths && !p.edit) {
-      var room = avail - 24 - (more.current ? more.current.firstChild.getBoundingClientRect().width : 90) - 8;
+      var room = avail - 48 - (more.current ? more.current.firstChild.getBoundingClientRect().width : 90) - 8;
       var total = function (c, k) { var t = 0; for (var i = 0; i < k; i++) t += Math.min(widths[i], c) + GAP; return t; };
       var n = widths.length;
       if (total(Infinity, n) <= room + (p.noMore ? 90 : 0)) fit = n;
@@ -622,6 +622,16 @@
         while (fit < n && used + Math.min(widths[fit], MIN) <= room) { used += Math.min(widths[fit], MIN) + GAP; fit++; }
       }
     }
+    // last check against what is really drawn: if the row still overruns, move one more into More
+    var shk = useState(0), shrink = shk[0], setShrink = shk[1];
+    var shKey = sig + '|' + avail;
+    var lastShKey = useRef(shKey); if (lastShKey.current !== shKey) { lastShKey.current = shKey; if (shrink) setShrink(0); }
+    if (widths && !p.edit && shrink) { fit = Math.max(0, fit - shrink); if (cap == null) cap = null; }
+    useLayoutEffect(function () {
+      var r = row.current; if (!r || !widths || p.edit) return;
+      var over = Array.prototype.some.call(r.children, function (c) { var a = c.querySelector('.bl > span'); return (a && a.scrollWidth > a.clientWidth + 1 && !cap) || c.getBoundingClientRect().right > r.getBoundingClientRect().right + 1; });
+      if (over && fit > 0) setShrink(shrink + 1);
+    });
     var shown = p.links.slice(0, fit), spill = p.links.slice(fit);
     useEffect(function () {
       if (!menu) return;
@@ -1228,7 +1238,8 @@
     function spy(e) { var b = e.currentTarget, best = names[0]; b.querySelectorAll('[data-sec]').forEach(function (el) { if (el.offsetTop - 24 <= b.scrollTop) best = el.getAttribute('data-sec'); }); if (b.scrollTop + b.clientHeight >= b.scrollHeight - 2) best = names[names.length - 1]; if (best !== cur) setCur(best); }
     // 2.7: Sheet. One full-height side sheet; every section stacked under a rule, an index along the top jumps between them
     return h(Gone, { show: p.open, cls: 'panelg sheetg' + (s.align === 'right' ? ' on-left' : '') },
-      h('div', { className: 'panel sheet', role: 'dialog', 'aria-label': 'Settings', 'data-object': '', 'data-own-glass': '' },
+      h('div', { className: 'panel sheet', role: 'dialog', 'aria-label': 'Settings', 'data-object': '', 'data-own-glass': '',
+        onPointerDown: function (e) { var row = e.target.closest('.o-meter, [role=slider], input[type=range]'); if (!row) return; var panel = e.currentTarget, r = row.closest('.r, .mrow') || row; r.classList.add('peeking'); panel.classList.add('peek'); var up = function () { panel.classList.remove('peek'); r.classList.remove('peeking'); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); }; addEventListener('pointerup', up); addEventListener('pointercancel', up); } },
         h('div', { className: 'shead' },
           h('div', { className: 'stop' },
             h('h2', null, 'Settings'),
