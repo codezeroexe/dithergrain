@@ -232,19 +232,163 @@
   }
   // how each design enters: one ordered pass per design (rows in reading order, typed lines,
   // centre-out digits, rising piles), the same 820 ms and the same glyph ramp as the page
+
+  // ---- 3.1 widget dither: each design resolves in its own order (approved study, 820 ms, 6 px cells).
+  // Hidden cells are cut with a clip-path of row runs, never painted over; glyphs sit on a clear canvas.
+  var WD = (function () {
+    var DUR = 820, CELL = 6, RAMP = '.:-=+*#%@', SCR = '01+-*:=/<>';
+    var RM = matchMedia('(prefers-reduced-motion: reduce)');
+    var hash = function (i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+    var transparent = function (c) { return !c || c === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(c); };
+    const read = c => .72 * c.v + .28 * c.u;
+    const hd = c => c.in('.hd') ? .06 * c.u + .02 : null;
+    const ctr = (c, sel) => { const l = c.L(sel); return Math.min(1, Math.hypot(l.u - .5, (l.v - .5) * .6) * 1.6); };
+    const D = {
+      'weather A': { name: 'Weather · Today', o: 'Header, then the temperature rises from its baseline, then the hourly strip fills left to right in hour order.', f: c => hd(c) ?? (c.in('.big') ? .12 + .3 * (1 - c.L('.big').v) : c.in('.cells') ? .45 + .5 * c.i('.cells > div') + .05 * c.L('.cells > div').v : c.in('.m') ? .3 + .15 * c.v : read(c)) },
+      'weather B': { name: 'Weather · Week', o: 'Header, then one day at a time in calendar order; inside a day, high before low.', f: c => hd(c) ?? (c.in('.cells > div') ? .12 + .78 * c.i('.cells > div') + .1 * c.L('.cells > div').v : read(c)) },
+      'todo A': { name: 'To-do · List', o: 'Header, then each row top to bottom like a list being written; the checkbox lands just before its text.', f: c => hd(c) ?? (c.in('li') ? .12 + .7 * c.i('ul.td li') + .16 * c.L('li').u : read(c)) },
+      'todo B': { name: 'To-do · Terminal', o: 'Typed: lines in order, characters left to right, with a hard leading edge (low noise) like a cursor.', noise: .04, f: c => hd(c) ?? (c.in('.wterm > div') ? .1 + .85 * (c.i('.wterm > div') * .8 + c.L('.wterm > div').u * .2) : read(c)) },
+      'timer A': { name: 'Timer · Digits', o: 'Header, then the digits grow from their centre outward; the progress bar and controls follow left to right.', f: c => hd(c) ?? (c.in('.big') ? .12 + .45 * ctr(c, '.big') : c.in('.bar') || c.in('.tb') ? .62 + .33 * c.u : .6 + .3 * c.v) },
+      'timer B': { name: 'Timer · Sand', o: 'Grains settle: the bottom of the sand fills first and the pile builds upward, with a loose grain-like edge.', noise: .3, f: c => hd(c) ?? (c.in('.dots') ? .1 + .75 * (1 - c.L('.dots').v) : c.in('.tb') ? .85 + .1 * c.u : read(c)) },
+      'day A': { name: 'Day and year · Day', o: 'Header and time, then the 24 hour dots in hour order, so the day replays up to now.', f: c => hd(c) ?? (c.in('.dots') ? .3 + .65 * c.i('.dots i') : c.in('.big') ? .1 + .2 * c.u : .2 + .1 * c.u) },
+      'day B': { name: 'Day and year · Year', o: 'Months or days in order; each month bar fills from the bottom, the letters come last.', f: c => hd(c) ?? (c.in('.dots') ? .12 + .82 * c.i('.dots i') : c.in('.fill > div:first-child > div') ? .12 + .6 * c.i('.fill > div:first-child > div') + .2 * (1 - c.L('.fill > div:first-child > div').v) : c.in('.m') ? .88 + .1 * c.u : read(c)) },
+      'clock A': { name: 'Clock · Digits', o: 'Header, then the time grows from its centre outward; week/day cells, the seconds bar and the seconds label follow.', f: c => hd(c) ?? (c.in('.big') ? .1 + .45 * ctr(c, '.big') : c.in('.cells') ? .5 + .2 * c.i('.cells > div') : .65 + .3 * c.u) },
+      'clock B': { name: 'Clock · Ring', o: 'The minute ring sweeps clockwise from twelve; the time in the middle resolves as the sweep passes; cities follow on M.', f: c => { if (c.in('svg')) { const l = c.L('.ring'); let a = Math.atan2(l.u - .5, -(l.v - .5)) / (Math.PI * 2); if (a < 0) a += 1; return .05 + .7 * a; } if (c.in('.ring')) return .35 + .4 * ctr(c, '.ring'); return hd(c) ?? (c.in('.ev') ? .55 + .4 * c.i('.ev') : read(c)); } },
+      'clock C': { name: 'Clock · World', o: 'Local time first, then one city row at a time, name before time.', f: c => hd(c) ?? (c.in('.big') ? .1 + .25 * c.u : c.in('.ev') ? .35 + .55 * c.i('.ev') + .1 * c.L('.ev').u : .3 + .1 * c.u) },
+      'clock D': { name: 'Clock · Words', o: 'The dim letter grid scatters in first, then the lit words land in reading order, so the sentence is the last thing to form.', noise: .1, f: c => c.in('.wc b') ? .55 + .42 * c.i('.wc b') : c.in('.wc') ? .05 + .45 * c.h : hd(c) ?? (.5 + .45 * read(c)) },
+      'cal A': { name: 'Calendar · Next', o: 'Header, then the event name types left to right, then its time, then the later events in order.', f: c => hd(c) ?? (c.in('.big') ? .12 + .38 * c.L('.big').u + .05 * c.L('.big').v : c.in('.ev') ? .62 + .33 * c.i('.ev') : .5 + .1 * c.u) },
+      'cal B': { name: 'Calendar · Agenda', o: 'Header, then events top to bottom in time order, time before title.', f: c => hd(c) ?? (c.in('.ev') ? .12 + .7 * c.i('.ev') + .15 * c.L('.ev').u : read(c)) },
+      'cal C': { name: 'Calendar · Month', o: 'Weekday letters, then dates in date order like a calendar being filled in; today\'s filled cell lands last (fill-to-select).', f: c => hd(c) ?? (c.in('.cal span.t') ? .97 : c.in('.cal span.h') ? .1 + .08 * c.i('.cal span.h') : c.in('.cal span') ? .2 + .68 * c.i('.cal span:not(.h)') : c.in('.ev') ? .9 : c.in('.mcal') ? .55 + .4 * c.v : read(c)) }
+    };
+    
+    function prep(t) {
+      var wg = t.wg, base = wg.getBoundingClientRect(), k = base.width / (wg.offsetWidth || 1) || 1;
+      t.w = wg.offsetWidth; t.h = wg.offsetHeight;
+      var cols = Math.ceil(t.w / CELL), rows = Math.ceil(t.h / CELL), n = cols * rows;
+      var owner = new Array(n).fill(wg), ink = new Uint8Array(n), big = new Uint8Array(n), col = new Array(n).fill(null);
+      var mark = function (r, el, isInk, color) {
+        var x0 = Math.max(0, Math.floor((r.left - base.left) / k / CELL)), x1 = Math.min(cols - 1, Math.floor((r.right - base.left - .01) / k / CELL));
+        var y0 = Math.max(0, Math.floor((r.top - base.top) / k / CELL)), y1 = Math.min(rows - 1, Math.floor((r.bottom - base.top - .01) / k / CELL));
+        for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var i = y * cols + x; owner[i] = el; if (isInk) { ink[i] = 1; col[i] = color; } }
+      };
+      t.body.querySelectorAll('*').forEach(function (el) {
+        var r = el.getBoundingClientRect(); if (!r.width || !r.height) return;
+        var cs = getComputedStyle(el), fill = el.tagName === 'rect' ? cs.fill : cs.backgroundColor;
+        var shape = (el.tagName === 'rect' || el.tagName === 'I' || el.classList.contains('t') || el.classList.contains('on')) && !transparent(fill) && fill !== 'none';
+        mark(r, el, shape, shape ? fill : null);
+      });
+      var walker = document.createTreeWalker(t.body, NodeFilter.SHOW_TEXT), rg = document.createRange(), tn;
+      while ((tn = walker.nextNode())) {
+        if (!tn.nodeValue.trim()) continue;
+        var el = tn.parentElement, color = getComputedStyle(el).color;
+        rg.selectNodeContents(tn);
+        Array.prototype.forEach.call(rg.getClientRects(), function (r) { mark({ left: r.left, right: r.right, top: r.top + r.height * .12, bottom: r.bottom - r.height * .12 }, el, true, color); });
+      }
+      var lists = new Map(), rects = new Map();
+      var list = function (sel) { if (!lists.has(sel)) lists.set(sel, Array.prototype.slice.call(t.body.querySelectorAll(sel))); return lists.get(sel); };
+      var rectOf = function (el) { if (!rects.has(el)) rects.set(el, el.getBoundingClientRect()); return rects.get(el); };
+      var spec = D[t.key] || {}, nz = spec.noise != null ? spec.noise : .18, root = t.body;
+      var T = new Float32Array(n), TP = new Float32Array(n), H = new Float32Array(n);
+      for (var i = 0; i < n; i++) {
+        (function (i) {
+          var x = i % cols, y = i / cols | 0, el = owner[i], hh = hash(i + t.w * 7 + t.h);
+          var cx = base.left + (x + .5) * CELL * k, cy = base.top + (y + .5) * CELL * k;
+          var c = {
+            u: (x + .5) / cols, v: (y + .5) / rows, el: el, h: hh,
+            in: function (sel) { if (el === wg) return false; var m = el.closest(sel); return !!m && root.contains(m); },
+            i: function (sel) { var L = list(sel), m = el.closest(sel), q = L.indexOf(m); return L.length > 1 && q >= 0 ? q / (L.length - 1) : 0; },
+            L: function (sel) { var m = el.closest(sel); if (!m) return { u: .5, v: .5 }; var r = rectOf(m); return { u: Math.min(1, Math.max(0, (cx - r.left) / r.width)), v: Math.min(1, Math.max(0, (cy - r.top) / r.height)) }; }
+          };
+          var o; try { o = spec.f ? spec.f(c) : read(c); } catch (e) { o = read(c); } if (!(o >= 0)) o = read(c);
+          T[i] = Math.min(1, Math.max(0, (1 - nz) * Math.min(1, o) + nz * hh));
+          TP[i] = .5 * hash(i * 3 + 17) + .5 * (.72 * c.v + .28 * c.u);
+          H[i] = hh;
+          if (ink[i] && el.closest && el.closest('.big')) big[i] = 1;
+        })(i);
+      }
+      var cv = t.cv, dpr = Math.min(2, devicePixelRatio || 1) * k;
+      cv.width = Math.ceil(t.w * dpr); cv.height = Math.ceil(t.h * dpr); cv.style.width = t.w + 'px'; cv.style.height = t.h + 'px';
+      var ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      t.m = { cols: cols, rows: rows, n: n, ink: ink, big: big, col: col, T: T, TP: TP, H: H, ctx: ctx };
+    }
+    var NONE = 'polygon(0 0,0 0,0 0)';
+    function runs(m, ok, w) {
+      var d = '', all = true, any = false;
+      for (var y = 0; y < m.rows; y++) { var x = 0; while (x < m.cols) { if (!ok(y * m.cols + x)) { all = false; x++; continue; } var s0 = x; while (x < m.cols && ok(y * m.cols + x)) x++; any = true; var px = s0 * CELL, pw = Math.min(w, x * CELL) - px; d += 'M' + px + ' ' + y * CELL + 'h' + pw + 'v' + CELL + 'h' + (-pw) + 'z'; } }
+      return all ? 'none' : any ? 'path("' + d + '")' : NONE;
+    }
+    function draw(t, time) {
+      var m = t.m, p = t.p, ctx = m.ctx;
+      var sOf = function (i) { return (p - .1 - .62 * m.T[i]) / .28; }, spOf = function (i) { return (p - .35 * m.TP[i]) / .25; };
+      t.body.style.clipPath = p >= 1 ? '' : p <= 0 ? NONE : runs(m, function (i) { return sOf(i) >= .82; }, t.w);
+      if (t.onPane) t.onPane(p >= .2);
+      ctx.clearRect(0, 0, t.w, t.h);
+      if (p <= 0 || p >= 1) return;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '500 8.5px "Geist Mono", monospace';
+      var f = time / 70 | 0;
+      for (var i = 0; i < m.n; i++) {
+        var x = (i % m.cols) * CELL + CELL / 2, y = (i / m.cols | 0) * CELL + CELL / 2, s;
+        if (m.ink[i]) {
+          s = sOf(i);
+          if (m.big[i]) {
+            var gx = i % m.cols, gy = i / m.cols | 0;
+            if (s > 0 && s < .82 && !(gx & 1) && !(gy & 1)) {
+              ctx.font = '600 14px "Geist Mono", monospace'; ctx.fillStyle = m.col[i];
+              if (s < .25) { ctx.globalAlpha = .35 + s; ctx.fillText(RAMP[s * 12 | 0], x + CELL / 2, y + CELL / 2); }
+              else { ctx.globalAlpha = .6 + .4 * s; ctx.fillText(SCR[hash(i * 5 + f) * SCR.length | 0], x + CELL / 2, y + CELL / 2); }
+              ctx.font = '500 8.5px "Geist Mono", monospace';
+            }
+            continue;
+          }
+          if (s > 0 && s < .82) { ctx.fillStyle = m.col[i]; if (s < .25) { ctx.globalAlpha = .3 + s; ctx.fillText(RAMP[s * 12 | 0], x, y); } else { ctx.globalAlpha = .55 + .45 * s; ctx.fillText(SCR[hash(i * 5 + f) * SCR.length | 0], x, y); } continue; }
+          if (s >= .82) continue;
+        }
+        var sp = spOf(i);
+        if (sp > 0 && sp < .6 && m.H[i] < .45) { ctx.globalAlpha = .18 + .3 * sp; ctx.fillStyle = '#a1a1a1'; ctx.fillText(sp < .3 ? '.' : ':', x, y); }
+      }
+      ctx.globalAlpha = 1;
+    }
+    // t: { wg, body, cv, key, p }; dir 1 in, -1 out
+    function run(t, dir, delay, done) {
+      cancelAnimationFrame(t.raf); clearTimeout(t.tm);
+      if (RM.matches) { t.p = dir > 0 ? 1 : 0; t.body.style.clipPath = dir > 0 ? '' : NONE; t.onPane && t.onPane(dir > 0); done && done(); return; }
+      t.tm = setTimeout(function () {
+        try { prep(t); } catch (e) { t.p = dir > 0 ? 1 : 0; t.body.style.clipPath = dir > 0 ? '' : NONE; done && done(); return; }
+        var last = performance.now();
+        var tick = function (now) {
+          var dt = Math.min(64, now - last); last = now;
+          t.p = Math.min(1, Math.max(0, t.p + dir * dt / (t.dur || DUR)));
+          draw(t, now);
+          if ((dir > 0 && t.p < 1) || (dir < 0 && t.p > 0)) t.raf = requestAnimationFrame(tick); else done && done();
+        };
+        t.raf = requestAnimationFrame(tick);
+      }, delay || 0);
+    }
+    function stop(t) { cancelAnimationFrame(t.raf); clearTimeout(t.tm); }
+    return { run: run, stop: stop, NONE: NONE };
+  })();
   function wmode(w) {
     var m = { weather: { A: 'scan', B: 'print' }, todo: { A: 'scan', B: 'print' }, timer: { A: 'burst', B: 'rain' }, day: { A: 'print', B: 'print' }, clock: { A: 'burst', B: 'burst', C: 'scan', D: 'rain' }, cal: { A: 'print', B: 'print', C: 'print' } };
     return (m[w.k] && m[w.k][w.d]) || 'scan';
   }
   function Widget(p) {
     var w = p.w, des = KINDS[w.k].d;
-    var sg = useState(false), staged = sg[0];
-    useEffect(function () { if (p.show === false) { sg[1](false); return; } var t = setTimeout(function () { sg[1](true); }, (p.i || 0) * 60); return function () { clearTimeout(t); }; }, [p.show]);
-    var gs = useState(p.show === false), gone = gs[0] && p.show === false && !p.edit;
-    useEffect(function () { if (p.show !== false) gs[1](false); }, [p.show]);
-    return h('div', { className: 'wg ' + w.z + ' k-' + w.k + (p.edit ? ' editing' : '') + (p.over ? ' over' : '') + (p.lift ? ' lifted' : '') + (p.show === false && !p.edit ? ' hid' : ''), 'data-object': gone ? null : '', 'data-id': w.id, 'data-idx': p.i,
+    var wgRef = React.useRef(null), bodyRef = React.useRef(null), cvRef = React.useRef(null), an = React.useRef({ p: 0 });
+    var pn = useState(false), pane = pn[0], setPane = pn[1];
+    var want = p.edit || p.show !== false;
+    React.useLayoutEffect(function () {
+      var t = an.current; t.wg = wgRef.current; t.body = bodyRef.current; t.cv = cvRef.current; t.key = w.k + ' ' + w.d; t.dur = p.dur; t.onPane = setPane;
+      if (!t.wg) return;
+      if (want && t.p < 1) { if (t.p === 0) t.body.style.clipPath = WD.NONE; WD.run(t, 1, t.p === 0 ? (p.i || 0) * 60 : 0); }
+      else if (!want && t.p > 0) WD.run(t, -1, (p.i || 0) * 40, function () { if (p.onGone) p.onGone(); });
+    }, [want]);
+    React.useEffect(function () { var t = an.current; return function () { WD.stop(t); }; }, []);
+    // a new design or size starts the entrance again for that widget only
+    React.useLayoutEffect(function () { var t = an.current; if (!t.wg || !want) return; t.key = w.k + ' ' + w.d; t.p = 0; t.body.style.clipPath = WD.NONE; WD.run(t, 1, 0); }, [w.d, w.z]);
+        return h('div', { className: 'wg ' + w.z + ' k-' + w.k + (p.edit ? ' editing' : '') + (p.over ? ' over' : '') + (p.lift ? ' lifted' : '') + (p.show === false && !p.edit ? ' hid' : ''), 'data-object': pane || p.edit ? '' : null, ref: wgRef, 'data-id': w.id, 'data-idx': p.i,
       onPointerDown: p.edit ? function (e) { if (e.button || e.target.closest('.wedit')) return; p.grab(e, 'move:' + p.i); } : null },
-      h(window.Dithergrain.Dither, { show: p.edit || (p.show !== false && staged), mode: wmode(w), origin: [0.5, 0.5], appear: true, whenSeen: false, duration: p.dur || 820, className: 'wgd', onDone: function (shown) { if (!shown) gs[1](true); } }, h('div', { className: 'wgi', dangerouslySetInnerHTML: { __html: widgetHTML(w, p.s, p.now, p.fc, p.ics) } })),
+      h('div', { className: 'wgi', ref: bodyRef, dangerouslySetInnerHTML: { __html: widgetHTML(w, p.s, p.now, p.fc, p.ics) } }),
+      h('canvas', { className: 'wgfx', ref: cvRef, 'aria-hidden': true }),
       p.adding ? h(CitySearch, { close: p.closeAdd, pick: p.pickCity }) : null,
       p.edit ? h('div', { className: 'wedit' },
         h('button', { type: 'button', className: 'wd-des', title: 'Next design', onClick: p.cycleD }, h('span', null, des.find(function (d) { return d[0] === w.d; })[1]), h('i', null, des.length > 1 ? '\u203a' : '')),

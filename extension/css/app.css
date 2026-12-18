@@ -740,7 +740,7 @@ input, textarea, [contenteditable], .panel input, .panel textarea { -webkit-user
 .panel { grid-template-columns: 200px 1fr; }
 .more .opts { grid-template-columns: 76px 100px; width: max-content; } .more .op { overflow: visible; text-overflow: clip; white-space: nowrap; }
 /* 2.1: layout editor, tray, city search */
-.wg { position: relative; } .wgi { display: contents; }
+.wg { position: relative; } .wg > .wgi { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; } .wg > .wgfx { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; }
 .wgrid.is-edit .wg { cursor: grab; outline: 1px dashed var(--gray-alpha-500); outline-offset: -1px; }
 .wgrid.is-edit .wg.over { outline: 2px solid var(--gray-1000); }
 .wgrid.is-edit .wg .wgi { pointer-events: none; }
@@ -1046,9 +1046,6 @@ input, textarea, [contenteditable], .panel input, .panel textarea { -webkit-user
 .thumb .tp { aspect-ratio: var(--vw-ar, 16 / 10); }
 .panel .thumb .tp { height: auto; aspect-ratio: var(--vw-ar, 16 / 10); }
 /* 3.1 widgets dither in and out on their own */
-.wg > .o-dither.wgd { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.wg > .o-dither.wgd > div:first-child { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
-.wg > .o-dither.wgd .wgi { display: contents; }
 .wg.hid { pointer-events: none; }
 /* 3.1: capped shortcut names cut with an ellipsis in every look, so the row never overruns the date */
 .tb-wrap .tb-row .bi .bl > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
