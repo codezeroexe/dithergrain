@@ -54,7 +54,7 @@
     { value: 'ball-lantern', title: 'Lantern', text: '' }
   ];
   var DEFAULTS = {
-    v: 2, searchPanel: 'Match', searchSites: 'Match', field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
+    v: 2, hideMore: false, searchPanel: 'Match', searchSites: 'Match', field: 'night', cell: 12, speed: 5, density: 50, pointer: true,
     theme: 'dark', clock: 'sans', hours: '24 h', engine: 'Google',
     intro: 'Field', introWhen: 'First tab', motion: 1, effects: 'Full', idle: false, bloom: false, bloomAmount: 60, rotate: 'Never', greetClock: true,
     shortcuts: true, focus: false, city: null,
@@ -613,13 +613,14 @@
       var total = function (c, k) { var t = 0; for (var i = 0; i < k; i++) t += Math.min(widths[i], c) + GAP; return t; };
       var n = widths.length;
       if (total(Infinity, n) <= room + (p.noMore ? 90 : 0)) fit = n;
-      else if (total(MIN, n) <= room) {
+      else if (false) {
         var lo = MIN, hi = Math.max.apply(null, widths);
         while (hi - lo > 1) { var mid = (lo + hi) / 2; if (total(mid, n) <= room) lo = mid; else hi = mid; }
         cap = Math.floor(lo); fit = n;
       } else {
-        cap = MIN; fit = 0; var used = 0;
-        while (fit < n && used + Math.min(widths[fit], MIN) <= room) { used += Math.min(widths[fit], MIN) + GAP; fit++; }
+        // what doesn't fit at its own width goes into More; names are never cut
+        fit = 0; var used = 0;
+        while (fit < n && used + widths[fit] <= room) { used += widths[fit] + GAP; fit++; }
       }
     }
     // last check against what is really drawn: if the row still overruns, move one more into More
