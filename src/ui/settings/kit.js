@@ -2,7 +2,7 @@
 import { createElement as h } from 'react';
 import { FACES, FACE_OPTS } from '../../lib/data.js';
 import { DEFAULTS } from '../../lib/settings.js';
-import { Meter, Opt, opts, Pick, Tog } from '../controls.js';
+import { Looks, Meter, Opt, opts, Pick, Tog } from '../controls.js';
 
 const faces = Object.entries(FACE_OPTS).map(([label, v]) => ({ v, label, style: { fontFamily: FACES[v].font } }));
 
@@ -22,7 +22,7 @@ function group(title, rows) {
   return h(
     'section',
     { className: 'grp', key: title || 'first' },
-    title ? h('h4', null, title) : null,
+    title ? h('h3', null, title) : null,
     h('div', { className: 'card' }, rows),
   );
 }
@@ -33,12 +33,12 @@ function rmeter(meter, changed, reset, label = 'Reset to default') {
   return h(
     'div',
     { className: 'mrow' },
-    meter,
     h(
       'button',
       { type: 'button', className: 'mreset', disabled: !changed, title: label, 'aria-label': label, onClick: reset },
-      '\u21ba',
+      'Reset',
     ),
+    meter,
   );
 }
 
@@ -58,6 +58,7 @@ export function kit(p) {
     patch,
     opt: (key, list, label) => h(Opt, { ...bind(key, label), options: opts(list) }),
     pick: (key, list, label) => h(Pick, { ...bind(key, label), options: opts(list) }),
+    looks: (key, list, label, draw) => h(Looks, { ...bind(key, label), options: opts(list), draw }),
     tog: (key, label) => h(Tog, { label, on: !!s[key], onChange: (v) => patch(key, v) }),
     face: (key, extra = []) =>
       h(Pick, { ...bind(key, 'Font'), value: s[key] || extra[0]?.v, options: [...extra, ...faces] }),

@@ -12,14 +12,18 @@
   font-family: var(--face);
 }
 .meta {
-  font: 400 14px/20px var(--font-mono);
+  font: 400 15px/22px var(--font-mono);
+  letter-spacing: -0.02em;
   display: flex;
-  gap: 12px;
+  gap: 14px;
   padding: 6px 0;
   color: var(--ink);
 }
-.meta .sep {
+.meta .wd {
   color: var(--soft);
+}
+.meta .sep {
+  color: var(--faint);
 }
 .meta .it {
   white-space: nowrap;
@@ -49,7 +53,7 @@
 }
 .meta.is-cells .it {
   padding: 0 14px;
-  line-height: 34px;
+  line-height: 38px;
   box-shadow: inset -1px 0 0 var(--line);
   color: var(--ink);
 }
@@ -57,9 +61,11 @@
   box-shadow: none;
 }
 .meta .lb {
-  font: 400 11px/16px var(--font-mono);
+  font: 400 13px/18px var(--font-sans);
+  letter-spacing: 0;
+  text-transform: capitalize;
   color: var(--soft);
-  margin-right: 8px;
+  margin-right: 10px;
 }
 .meta.is-ledger {
   gap: 0;
@@ -78,13 +84,13 @@
 }
 .meta.is-ledger .vl {
   color: var(--ink);
-  font-size: 1.15em;
+  font-size: 1.1em;
   line-height: 1.5;
 }
 .meta.is-prompt {
   font-family: var(--font-mono) !important;
-  font-size: 13px;
-  gap: 16px;
+  font-size: 14px;
+  gap: 18px;
 }
 .meta.is-prompt em {
   font-style: normal;
@@ -101,6 +107,7 @@
   display: inline-grid;
   grid-template-columns: repeat(5, 3px);
   gap: 1px;
+  translate: 0 -1px;
   vertical-align: middle;
   margin-right: 8px;
 }
@@ -120,8 +127,11 @@
 }
 .meta.is-tab .it {
   padding: 0 12px;
-  line-height: 28px;
+  line-height: 32px;
   color: var(--ink);
+}
+.meta.is-tab .it:first-child .wd {
+  color: inherit;
 }
 .meta.is-tab .it:first-child {
   background: var(--ink);

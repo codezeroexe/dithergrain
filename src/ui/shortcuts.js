@@ -167,9 +167,9 @@ function TopBar(p) {
   let fit = p.links.length;
 
   let cap = null;
-  const GAP = 8; // .tb-row's gap
+  const GAP = 20; // .tb-row's gap
   if (widths && !p.edit) {
-    const room = avail - 48 - (more.current ? more.current.firstChild.getBoundingClientRect().width : 90) - 8;
+    const room = avail - 48 - (more.current ? more.current.firstChild.getBoundingClientRect().width : 90) - GAP;
     const total = (c, k) => {
       let t = 0;
       for (let i = 0; i < k; i++) t += Math.min(widths[i], c) + GAP;

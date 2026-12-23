@@ -1,10 +1,10 @@
 import { createElement as h, useState, useEffect } from 'react';
 import * as React from 'react';
 import { useICS, icsList } from './calendar.js';
-import { area, DEF, KINDS } from './data.js';
+import { area, DEF } from './data.js';
 import { useNow } from '../lib/time.js';
 import { useForecast } from './forecast.js';
-import { Widget, Tray } from './widget.js';
+import { Widget, Picker } from './widget.js';
 
 // the grid, as widgets.css draws it: one square and the space between two
 const UNIT = 168;
@@ -13,20 +13,30 @@ const STEP = UNIT + GAP;
 
 function Grid(p) {
   const { s, set } = p;
-  const es = useState(null),
-    draft = es[0],
-    setDraft = es[1],
-    editing = !!draft;
+  // editing works on a draft; past drafts are kept for Undo
+  const [draft, setDraft] = useState(null);
+  const [past, setPast] = useState([]);
+  const [selId, setSel] = useState(null);
+  const [kind, setKind] = useState('weather');
+  const [size, setSize] = useState('S');
+  const [maybe, setMaybe] = useState(null);
+  const editing = !!draft;
+  function leave() {
+    setDraft(null);
+    setPast([]);
+    setSel(null);
+    setMaybe(null);
+  }
   useEffect(() => {
     if (!editing) return;
     function esc(e) {
-      if (e.key === 'Escape') setDraft(null);
+      if (e.key !== 'Escape') return;
+      if (selId) setSel(null);
+      else leave();
     }
     addEventListener('keydown', esc);
-    return () => {
-      removeEventListener('keydown', esc);
-    };
-  }, [editing]);
+    return () => removeEventListener('keydown', esc);
+  }, [editing, selId]);
   const list = draft || s.widgets || [];
   // only a seconds bar or a running timer needs the seconds
   const now = useNow(list.some((w) => (w.k === 'clock' && w.d === 'A') || (w.k === 'timer' && s.wtimer?.end)));
@@ -35,12 +45,12 @@ function Grid(p) {
   const ad = useState(null),
     adding = ad[0],
     setAdding = ad[1];
-  const hv = useState(-2),
-    over = hv[0],
-    setOver = hv[1];
   useEffect(() => {
-    function on() {
+    // with a widget's id the picker opens on that widget
+    function on(e) {
+      const w = (s.widgets || []).find((x) => x.id === e.detail);
       setDraft((s.widgets || []).slice());
+      if (w) select(w);
     }
     addEventListener('dg-wedit', on);
     return () => {
@@ -59,92 +69,120 @@ function Grid(p) {
     );
     return () => clearTimeout(id);
   }, [ends]);
+  // one change to the draft, which Undo takes back
   function put(l) {
+    setPast((h) => [...h.slice(-40), draft]);
     setDraft(l);
   }
-  function drop(data, at) {
-    setOver(-2);
-    const l = list.slice();
-    if (data.indexOf('move:') === 0) {
-      const i = +data.slice(5);
-      if (i === at) return;
-      const x = l[i];
-      if (at >= 0) {
-        l[i] = l[at];
-        l[at] = x;
-      } else {
-        l.splice(i, 1);
-        l.push(x);
-      }
-    } else if (data.indexOf('new:') === 0) {
-      const q = data.split(':'),
-        nw = { id: `w${Date.now()}`, k: q[1], d: q[2], z: 'S' };
-      if (at >= 0) l.splice(at, 0, nw);
-      else l.push(nw);
-    }
-    put(l);
+  function select(w) {
+    setSel(w.id);
+    setKind(w.k);
+    setSize(w.z);
   }
-  // pointer drag: works with mouse, pen and touch, and never fights the buttons
-  const dragRef = React.useRef(null);
-  function targetAt(x, y) {
-    const els = document.elementsFromPoint(x, y);
-    for (let i = 0; i < els.length; i++) {
-      const t = els[i];
-      if (t.classList && t.classList.contains('wghost')) continue;
-      const c = t.closest && t.closest('[data-idx],[data-slot]');
-      if (c && c.closest('.wgrid')) return c.hasAttribute('data-idx') ? +c.getAttribute('data-idx') : -1;
-    }
-    return -2;
+  function patch(id, o) {
+    put(list.map((w) => (w.id === id ? { ...w, ...o } : w)));
   }
-  function grab(e, data, click) {
-    const sx = e.clientX;
-    const sy = e.clientY;
-    const src = e.currentTarget;
+  // Drag: the others make room as you go, so what you see is what you get. A new widget joins the
+  // page when it enters the grid and leaves with the pointer; a press without a move is a click.
+  const live = React.useRef(null);
+  live.current = draft;
+  function grab(e, w, click) {
+    const [sx, sy] = [e.clientX, e.clientY];
+    const src = e.currentTarget.classList.contains('wg') ? e.currentTarget : e.currentTarget.querySelector('.wframe');
+    const start = draft;
+    const known = start.some((x) => x.id === w.id);
     let ghost = null;
-    let moved = false;
+    let last = null;
+    const without = () => live.current.filter((x) => x.id !== w.id);
+    const show = (l) => {
+      live.current = l;
+      setDraft(l);
+    };
     function mv(ev) {
-      if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
-      if (!moved) {
-        moved = true;
-        const r = src.getBoundingClientRect();
-        ghost = src.cloneNode(true);
+      if (!ghost) {
+        if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+        setMaybe(null);
+        const from = src.classList.contains('wg') ? src : src.querySelector('.wg');
+        const r = from.getBoundingClientRect();
+        ghost = from.cloneNode(true);
         ghost.classList.add('wghost');
-        ghost.style.width = `${r.width}px`;
-        ghost.style.height = `${r.height}px`;
-        ghost._dx = sx - r.left;
-        ghost._dy = sy - r.top;
+        const Z = r.width / from.offsetWidth;
+        ghost.style.width = `${from.offsetWidth}px`;
+        ghost.style.height = `${from.offsetHeight}px`;
+        ghost.style.zoom = 1;
+        ghost.style.transformOrigin = '0 0';
+        ghost.at = [sx - r.left, sy - r.top, Z];
         document.body.appendChild(ghost);
-        if (data.indexOf('move:') === 0) setLift(+data.slice(5));
+        setLift(w.id);
       }
-      ghost.style.transform = `translate(${ev.clientX - ghost._dx}px,${ev.clientY - ghost._dy}px)`;
-      setOver(targetAt(ev.clientX, ev.clientY));
-      dragRef.current = targetAt(ev.clientX, ev.clientY);
+      const [dx, dy, Z] = ghost.at;
+      ghost.style.transform = `translate(${ev.clientX - dx}px,${ev.clientY - dy}px) scale(${Z})`;
+      const under = document.elementsFromPoint(ev.clientX, ev.clientY);
+      const over = under.find((x) => x.closest?.('.wgrid') && !x.closest('.wghost') && !x.closest('.wpick'));
+      if (!over) {
+        last = null;
+        if (!known && live.current.some((x) => x.id === w.id)) show(without());
+        return;
+      }
+      const el = over.closest('.wg');
+      const id = el ? el.dataset.id : 'slot';
+      if (id === last || id === w.id) return;
+      last = id;
+      const l = without();
+      const was = live.current.findIndex((x) => x.id === w.id);
+      const to = id === 'slot' ? l.length : live.current.findIndex((x) => x.id === id);
+      l.splice(was < 0 || to < 0 ? Math.max(0, to) : to, 0, w);
+      show(l);
     }
-    function up(ev) {
+    function up() {
       removeEventListener('pointermove', mv);
       removeEventListener('pointerup', up);
       removeEventListener('pointercancel', up);
-      if (ghost) ghost.remove();
-      setLift(-1);
-      if (!moved) {
-        setOver(-2);
-        click && click();
-        return;
-      }
-      const t = targetAt(ev.clientX, ev.clientY);
-      if (t === -2) {
-        setOver(-2);
-        return;
-      }
-      drop(data, t);
+      ghost?.remove();
+      setLift(null);
+      if (!ghost) return known ? select(w) : click?.();
+      if (live.current !== start) setPast((h) => [...h.slice(-40), start]);
     }
     addEventListener('pointermove', mv);
     addEventListener('pointerup', up);
     addEventListener('pointercancel', up);
   }
-  const lf = useState(-1);
-  const lift = lf[0];
-  const setLift = lf[1];
+  // the corner: pull it over the squares the widget should take; a press steps to the next size
+  function stretch(e, w) {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.currentTarget.closest('.wg');
+    const r = el.getBoundingClientRect();
+    const unit = r.width / { S: 1, M: 2, L: 2 }[w.z];
+    const start = draft;
+    let z = w.z;
+    let moved = false;
+    select(w);
+    function mv(ev) {
+      if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 6) moved = true;
+      if (!moved) return;
+      const two = ev.clientX - r.left > unit * 1.4;
+      const tall = ev.clientY - r.top > (r.height / (w.z === 'L' ? 2 : 1)) * 1.4;
+      const next = two && tall ? 'L' : two ? 'M' : 'S';
+      if (next === z) return;
+      z = next;
+      setSize(z);
+      setDraft(start.map((x) => (x.id === w.id ? { ...x, z } : x)));
+    }
+    function up() {
+      removeEventListener('pointermove', mv);
+      removeEventListener('pointerup', up);
+      if (!moved) {
+        z = { S: 'M', M: 'L', L: 'S' }[w.z];
+        setSize(z);
+        setDraft(start.map((x) => (x.id === w.id ? { ...x, z } : x)));
+      }
+      if (z !== w.z) setPast((h) => [...h.slice(-40), start]);
+    }
+    addEventListener('pointermove', mv);
+    addEventListener('pointerup', up);
+  }
+  const [lift, setLift] = useState(null);
   const rt = useState(0);
   const bump = rt[1];
   useEffect(() => {
@@ -211,7 +249,7 @@ function Grid(p) {
       sideRoom < (aa0 === 'sides' ? UNIT : 2 * STEP - GAP) * 0.7
         ? 'below'
         : aa0,
-    trayH = editing ? 250 : 0,
+    trayH = 0,
     wide = aa === 'below' || aa === 'above';
   const gc = wide ? 6 : aa === 'sides' ? 2 : vw >= 1400 ? 4 : 2,
     gr = wide ? 2 : 4;
@@ -298,8 +336,8 @@ function Grid(p) {
       fc,
       ics,
       edit: editing,
-      over: over === i,
-      lift: lift === i,
+      sel: selId === w.id,
+      lift: lift === w.id,
       grab,
       adding: adding === w.id,
       closeAdd() {
@@ -309,34 +347,38 @@ function Grid(p) {
         set({ cities: `${(String(s.cities || '').trim() ? `${String(s.cities).trim()}\n` : '') + z.n}, ${z.tz}` });
         setAdding(null);
       },
-      cycleD() {
-        const ds = KINDS[w.k].d.map((d) => d[0]),
-          l = list.slice();
-        l[i] = Object.assign({}, w, { d: ds[(ds.indexOf(w.d) + 1) % ds.length] });
-        put(l);
-      },
       setZ(z) {
+        patch(w.id, { z });
+        if (selId === w.id) setSize(z);
+      },
+      select: () => select(w),
+      stretch: (e) => stretch(e, w),
+      nudge(d) {
         const l = list.slice();
-        l[i] = Object.assign({}, w, { z });
+        const to = Math.max(0, Math.min(l.length - 1, i + d));
+        l.splice(to, 0, l.splice(i, 1)[0]);
         put(l);
       },
       remove() {
-        put(list.filter((_, j) => j !== i));
+        put(list.filter((x) => x.id !== w.id));
+        if (selId === w.id) setSel(null);
       },
     });
   }
-  const cols = (sub) =>
+  const cols = (sub, last = true) =>
     h(
       'div',
       { className: 'wcol', style: { '--cols': gc } },
       sub.map((x) => item(x[0], x[1])),
-      editing ? slots(sub) : null,
+      editing && maybe && last
+        ? h('div', { key: 'maybe', className: `wmaybe ${maybe.z}` }, h('span', null, maybe.n))
+        : null,
+      editing ? slots(sub, maybe && last ? { S: 1, M: 2, L: 4 }[maybe.z] : 0) : null,
     );
-  function slots(sub) {
-    const used = sub.reduce((n, x) => n + ({ S: 1, M: 2, L: 4 }[x[0].z] || 1), 0),
+  function slots(sub, more) {
+    const used = sub.reduce((n, x) => n + ({ S: 1, M: 2, L: 4 }[x[0].z] || 1), more),
       out = [];
-    for (let k = used; k < gc * gr; k++)
-      out.push(h('div', { key: `slot${k}`, 'data-slot': '', className: `wslot${over === -1 ? ' over' : ''}` }));
+    for (let k = used; k < gc * gr; k++) out.push(h('div', { key: `slot${k}`, 'data-slot': '', className: 'wslot' }));
     return out;
   }
   let idx = list.map((w, i) => [w, i]),
@@ -353,7 +395,18 @@ function Grid(p) {
       return true;
     });
   const body =
-    a === 'sides' ? [cols(idx.filter((x) => x[1] % 2 === 0)), cols(idx.filter((x) => x[1] % 2 === 1))] : [cols(idx)];
+    a === 'sides'
+      ? [
+          cols(
+            idx.filter((x) => x[1] % 2 === 0),
+            list.length % 2 === 0,
+          ),
+          cols(
+            idx.filter((x) => x[1] % 2 === 1),
+            list.length % 2 === 1,
+          ),
+        ]
+      : [cols(idx)];
   return h(
     React.Fragment,
     null,
@@ -361,18 +414,14 @@ function Grid(p) {
       'div',
       {
         className: `wgrid at-${a}${editing ? ' is-edit' : ''}`,
-        style: Object.assign(
-          { zoom: fit, '--fit': fit },
-          editing
-            ? wide
-              ? a === 'below'
-                ? { bottom: `${270 / fit}px` }
-                : { top: `${84 / fit}px` }
-              : { top: `${((vh - trayH) / 2 + 30) / fit}px` }
-            : null,
-          p.faceStyle ? p.faceStyle(face) : null,
-        ),
+        style: Object.assign({ zoom: fit, '--fit': fit }, p.faceStyle ? p.faceStyle(face) : null),
         onClick: act,
+        onContextMenu(e) {
+          const el = e.target.closest('.wg');
+          if (!el || editing || e.target.tagName === 'INPUT') return;
+          e.preventDefault();
+          dispatchEvent(new CustomEvent('dg-wedit', { detail: el.dataset.id }));
+        },
         onKeyDown: key,
       },
       body.map((b, i) => h(React.Fragment, { key: i }, b)),
@@ -385,30 +434,59 @@ function Grid(p) {
         : null,
     ),
     editing
-      ? h(
-          'div',
-          { className: 'wgrid-tray', style: p.faceStyle ? p.faceStyle(face) : null },
-          h(Tray, {
-            s,
-            now,
-            fc,
-            ics,
-            grab,
-            add(k, d) {
-              put(list.concat([{ id: `w${Date.now()}`, k, d, z: 'S' }]));
-            },
-            cancel() {
-              setDraft(null);
-            },
-            save() {
-              set({ widgets: list, widgetsOn: true });
-              setDraft(null);
-              p.toast && p.toast('Layout saved');
-            },
-          }),
-        )
+      ? h(Picker, {
+          s,
+          now,
+          fc,
+          ics,
+          list,
+          grab,
+          kind,
+          size,
+          sel: list.find((w) => w.id === selId),
+          total: gc * gr * (aa === 'sides' ? 2 : 1),
+          cols: aa === 'sides' ? gc * 2 : gc,
+          style: { ...pickerPlace(aa, hb), ...(p.faceStyle ? p.faceStyle(face) : null) },
+          canUndo: past.length > 0,
+          setKind(k) {
+            setKind(k);
+            setSel(null);
+          },
+          setSize(z) {
+            setSize(z);
+            if (selId) patch(selId, { z });
+          },
+          hover: setMaybe,
+          add: (k, d) => put([...list, { id: `w${Date.now()}`, k, d, z: size }]),
+          change: (o) => patch(selId, o),
+          removeSel() {
+            put(list.filter((w) => w.id !== selId));
+            setSel(null);
+          },
+          undo() {
+            setDraft(past.at(-1));
+            setPast(past.slice(0, -1));
+          },
+          cancel: leave,
+          save() {
+            set({ widgets: list, widgetsOn: true });
+            leave();
+            p.toast && p.toast('Layout saved');
+          },
+        })
       : null,
   );
+}
+
+// beside the grid, over the clock and search; never over a widget
+function pickerPlace(at) {
+  const tall = { top: '50%', transform: 'translateY(-50%)', height: 'min(720px, calc(var(--vh) - 48px))' };
+  if (at === 'left') return { ...tall, right: 'var(--margin)' };
+  if (at === 'sides') return { ...tall, left: '50%', transform: 'translate(-50%, -50%)' };
+  const wide = { left: '50%', transform: 'translateX(-50%)', height: 'min(560px, calc(var(--vh) - 460px))' };
+  if (at === 'below') return { ...wide, top: '24px' };
+  if (at === 'above') return { ...wide, bottom: '24px' };
+  return { ...tall, left: 'var(--margin)' };
 }
 
 export { Grid };

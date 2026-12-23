@@ -8,6 +8,13 @@ import { api, isExt } from '../lib/env.js';
 import { domain, looksLikeUrl, openRow, go, openUrl } from '../lib/url.js';
 import { Pop } from './motion.js';
 
+// the results keep to the window: as tall as the room under the box
+function fit(el) {
+  if (!el || el.closest('.at-bottom')) return;
+  const top = el.parentElement.getBoundingClientRect().top;
+  el.style.maxHeight = `${Math.max(170, (innerHeight - top) / (window.DG_Z || 1) - 16)}px`;
+}
+
 function slug(x) {
   return String(x || 'brackets')
     .toLowerCase()
@@ -18,14 +25,17 @@ function ResultPanel(p) {
   const rows = p.rows,
     ans = p.ans,
     st = slug(p.look);
+  const firstSite = rows.findIndex((r) => r.k[0] === '!');
   function row(r, i) {
+    // a site is named by itself: the words are already in the box above
+    const site = r.k[0] === '!';
     return h(
       'li',
       {
         key: i,
         role: 'option',
         'aria-selected': i === p.sel,
-        className: i === p.sel ? 'on' : '',
+        className: `${i === p.sel ? 'on' : ''}${i === firstSite && i ? ' first' : ''}`,
         onMouseEnter() {
           p.pick(i);
         },
@@ -35,18 +45,16 @@ function ResultPanel(p) {
         },
       },
       st === 'ruler' ? h('span', { className: 'rx' }, String(i + 1).padStart(2, '0')) : null,
-      st === 'prompt' ? h('span', { className: 'rx' }, i === p.sel ? '\u25b8' : '\u00b7') : null,
-      h('span', { className: 'rk' }, r.kind.toLowerCase()),
-      h('span', { className: 'rn' }, r.name),
-      h('span', { className: 'rd' }, r.url ? domain(r.url) : ''),
-      st === 'cells' ? h('span', { className: 'rg' }, '\u2192') : null,
+      st === 'prompt' ? h('span', { className: 'rx' }, '>') : null,
+      h('span', { className: 'rn' }, site ? r.kind : r.name),
+      h('span', { className: 'rd' }, site || !r.url || !i ? (site ? domain(r.url) : '') : domain(r.url)),
+      h('span', { className: 'rk' }, site ? r.k : i ? r.kind : r.kind === 'open' ? 'Open' : r.kind),
     );
   }
   const ansEl = ans
     ? h(
         'div',
         { className: 'rans' },
-        h('span', { className: 'rk' }, '='),
         h('b', null, ans.value),
         h(
           'button',
@@ -57,7 +65,8 @@ function ResultPanel(p) {
               p.copy();
             },
           },
-          'tab copy',
+          'Copy',
+          h('kbd', null, 'Tab'),
         ),
       )
     : null;
@@ -66,7 +75,7 @@ function ResultPanel(p) {
     const groups = [],
       at = {};
     rows.forEach((r, i) => {
-      const k = r.kind;
+      const k = r.k[0] === '!' ? 'Sites' : i ? r.kind : 'Search';
       if (!(k in at)) {
         at[k] = groups.length;
         groups.push({ k, items: [] });
@@ -77,7 +86,7 @@ function ResultPanel(p) {
       h(
         'div',
         { key: g.k, className: `rgrp${g.items.some((x) => x[1] === p.sel) ? ' has' : ''}` },
-        h('span', { className: 'rlbl' }, g.k.toLowerCase()),
+        h('span', { className: 'rlbl' }, g.k),
         h(
           'ul',
           null,
@@ -91,16 +100,18 @@ function ResultPanel(p) {
     { cls: 'pop-rp' },
     h(
       'div',
-      { className: `rp pp p-${st}`, role: 'listbox' },
+      { ref: fit, className: `rp pp p-${st}`, role: 'listbox' },
       ansEl,
       body,
-      st === 'prompt'
-        ? h(
-            'div',
-            { className: 'rft' },
-            `${rows.length} results \u00b7 \u2191\u2193 move \u00b7 \u21b5 open \u00b7 esc close`,
-          )
-        : null,
+      h(
+        'div',
+        { className: 'rft' },
+        [
+          ['\u2191\u2193', 'Move'],
+          ['\u21b5', 'Open'],
+          ['Shift \u21b5', 'Cycle sites'],
+        ].map((x) => h('span', { key: x[1] }, h('kbd', null, x[0]), x[1])),
+      ),
     ),
   );
 }
@@ -383,26 +394,20 @@ function Search(p) {
   }
   const look = (p.look || 'Brackets').toLowerCase().replace(/\s+/g, '-'),
     br = look === 'brackets';
-  const eng1 = String(p.engine || 'Search'),
-    tag = eng1.charAt(0).toUpperCase();
-  const kbdTxt = q ? '\u21b5' : '!';
+  const eng1 = String(p.engine || 'Search');
   return h(
     'form',
     { className: `search s-${look} z-${p.size || 'M'}`, role: 'search', onSubmit: submit, 'data-object': '' },
     h(
       'label',
       { className: 'sbox' },
-      br ? h('i', { className: 'br', 'aria-hidden': true }, '[') : null,
+      br ? h('i', { className: 'br', 'aria-hidden': true }) : null,
       look === 'crop-marks'
         ? h('span', { className: 'cm', 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i'))
         : null,
-      look === 'tab'
-        ? h('span', { className: 'tlbl', 'aria-hidden': true }, `search \u00b7 ${eng1.toLowerCase()}`)
-        : null,
-      look === 'ruler'
-        ? h('span', { className: 'rfill', 'aria-hidden': true, style: { width: `${Math.min(100, q.length * 1.6)}%` } })
-        : null,
-      br || look === 'cells' ? h('span', { className: 'etag', 'aria-hidden': true }, tag) : null,
+      look === 'tab' ? h('span', { className: 'tlbl', 'aria-hidden': true }, eng1) : null,
+      look === 'ruler' ? h('span', { className: 'rfill', 'aria-hidden': true }, h('span', null, q)) : null,
+      look === 'cells' ? h('span', { className: 'etag', 'aria-hidden': true }, eng1) : null,
       look === 'prompt'
         ? h('span', { className: 'ptag', 'aria-hidden': true }, eng1.toLowerCase(), h('em', null, ' ~ '), '$')
         : null,
@@ -428,27 +433,28 @@ function Search(p) {
         spellCheck: false,
         autoComplete: 'off',
         'aria-label': 'Search or type an address',
-        placeholder: window.innerWidth < 640 ? `Search ${p.engine}` : `Search ${p.engine}, or type ! for a site`,
+        placeholder: 'Search, or type ! for a site',
         role: 'combobox',
         'aria-expanded': list.length > 0,
         'aria-controls': 'bangs',
       }),
+      // at rest the box says where it searches; with words in it, what Enter does
       look === 'bare'
         ? null
-        : look === 'ruler'
-          ? h('span', { className: 'rn', 'aria-hidden': true }, q ? `${q.length} ch` : tag)
-          : look === 'prompt'
-            ? h('span', { className: 'rn', 'aria-hidden': true }, q ? '\u21b5 search' : '! site')
-            : h('span', { className: 'kbd', 'aria-hidden': true }, kbdTxt),
-      look === 'cells' ? h('span', { className: 'go', 'aria-hidden': true }, '\u2192') : null,
-      br ? h('i', { className: 'br', 'aria-hidden': true }, ']') : null,
+        : h(
+            'span',
+            { className: 'hint', 'aria-hidden': true },
+            q || look === 'cells' || look === 'tab' || look === 'prompt' ? null : eng1,
+            h('kbd', null, q ? '\u21b5' : '!'),
+          ),
+      br ? h('i', { className: 'br', 'aria-hidden': true }) : null,
     ),
     cyc >= 0
       ? h(
           'div',
           { className: `cyc y-${s3}`, role: 'status', 'aria-live': 'polite' },
           ring.map((b, i) => h('span', { key: b.key, className: i === cyc ? 'on' : '' }, b.name)),
-          h('small', null, 'let go of Shift to open'),
+          h('small', null, 'Let go of Shift to open'),
         )
       : null,
     list.length
@@ -457,8 +463,8 @@ function Search(p) {
           { cls: 'pop-rp' },
           h(
             'div',
-            { className: `rp pp p-${s3}${s3 === 'tab' ? '' : ''}` },
-            s3 === 'tab' ? h('span', { className: 'rlbl' }, 'sites') : null,
+            { ref: fit, className: `rp pp p-${s3}` },
+
             h(
               'ul',
               { className: 'bangs', id: 'bangs', role: 'listbox' },
@@ -478,12 +484,11 @@ function Search(p) {
                   s3 === 'ruler'
                     ? h('span', { className: 'rx' }, String(i + 1).padStart(2, '0'))
                     : s3 === 'prompt'
-                      ? h('span', { className: 'rx' }, i === sel ? '\u25b8' : '\u00b7')
+                      ? h('span', { className: 'rx' }, '>')
                       : null,
-                  h('span', { className: 'rk' }, `!${b.key}`),
                   h('span', { className: 'rn' }, b.name),
                   h('span', { className: 'rd' }, domain(b.url)),
-                  s3 === 'cells' ? h('span', { className: 'rg' }, '\u2192') : null,
+                  h('span', { className: 'rk' }, `!${b.key}`),
                 ),
               ),
             ),

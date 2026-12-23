@@ -1,6 +1,13 @@
 import { createElement as h } from 'react';
 import { useState } from 'react';
 import { dateText } from '../../lib/time.js';
+import { Info } from '../info.js';
+
+// a small picture of the line holds two of its parts; the looks that name each part get the short ones
+const small = (look) => {
+  const named = look === 'cells' || look === 'prompt';
+  return { infoStyle: look, dateFmt: 'num', showDate: !named, infoTime: named, hero: 'none', showWeather: true };
+};
 
 // a place name to coordinates, with Open-Meteo's geocoder
 async function findCity(name) {
@@ -14,7 +21,7 @@ async function findCity(name) {
   return { name: String(hit.name || name).slice(0, 80), lat: +hit.latitude, lon: +hit.longitude };
 }
 
-export function InfoTab({ s, set, p, row, group, patch, opt, tog, pick, face, btn }) {
+export function InfoTab({ s, set, p, row, group, patch, opt, tog, pick, looks, face, btn }) {
   const d = new Date();
   const [city, setCity] = useState('');
   const [busy, setBusy] = useState(false);
@@ -109,7 +116,7 @@ export function InfoTab({ s, set, p, row, group, patch, opt, tog, pick, face, bt
       row(
         'Style',
         null,
-        pick(
+        looks(
           'infoStyle',
           [
             ['plain', 'Plain'],
@@ -121,7 +128,9 @@ export function InfoTab({ s, set, p, row, group, patch, opt, tog, pick, face, bt
             ['tab', 'Tab'],
           ],
           'Style',
+          (v) => h(Info, { s: { ...s, ...small(v) }, place: 'look', weather: p.weather }),
         ),
+        true,
       ),
     ]),
     group('Corners', [

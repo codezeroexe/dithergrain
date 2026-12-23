@@ -301,7 +301,9 @@ function App(p) {
     return (i, e) => {
       if (edit) return;
       e.preventDefault();
-      setCtx({ i, x: e.clientX / uz(), y: e.clientY / uz(), row });
+      // under the shortcut it belongs to, so its name stays in sight
+      const r = e.currentTarget.getBoundingClientRect();
+      setCtx({ i, x: r.left / uz(), y: (r.bottom + 8) / uz(), row });
     };
   }
   const info = h(Info, { s, weather, place: s.infoPlace });
@@ -571,6 +573,7 @@ function App(p) {
       },
       s,
       set,
+      weather,
       toast,
       replay,
       undo: offerUndo,

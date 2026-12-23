@@ -2,8 +2,9 @@ import { createElement as h } from 'react';
 import { allow, REFUSED } from '../../lib/permissions.js';
 import { CYCLE, SEARCH_STYLES, ENGINES, PANEL_STYLES, BANGS } from '../../lib/data.js';
 import { Tog } from '../controls.js';
+import { SearchLook } from './looks.js';
 
-export function SearchTab({ s, set, p, adv, row, group, patch, opt, tog, pick, face }) {
+export function SearchTab({ s, set, p, adv, row, group, patch, opt, tog, pick, looks, face }) {
   const ask = (key, need) => (on) => {
     if (!on) return patch(key, false);
     allow(need).then((ok) => (ok ? patch(key, true) : p.toast(REFUSED)));
@@ -11,7 +12,12 @@ export function SearchTab({ s, set, p, adv, row, group, patch, opt, tog, pick, f
   return [
     group('', [
       row('Search box', null, tog('showSearch', 'Search box')),
-      row('Style', null, pick('searchStyle', SEARCH_STYLES, 'Style')),
+      row(
+        'Style',
+        null,
+        looks('searchStyle', SEARCH_STYLES, 'Style', (v) => h(SearchLook, { look: v, engine: s.engine })),
+        true,
+      ),
       row(
         'Place',
         null,

@@ -1,7 +1,8 @@
 import { createElement as h } from 'react';
 import { BookmarkPicker } from '../bookmark-picker.js';
+import { LinksLook } from './looks.js';
 
-export function ShortcutsTab({ s, set, p, row, group, opt, tog, pick, face, btn }) {
+export function ShortcutsTab({ s, set, p, row, group, opt, tog, pick, looks, face, btn }) {
   return [
     group('', [
       row('Show shortcuts', null, tog('shortcuts', 'Show shortcuts')),
@@ -33,7 +34,7 @@ export function ShortcutsTab({ s, set, p, row, group, opt, tog, pick, face, btn 
       row(
         'Style',
         null,
-        pick(
+        looks(
           'tileLook',
           [
             ['brackets', 'Brackets'],
@@ -44,7 +45,9 @@ export function ShortcutsTab({ s, set, p, row, group, opt, tog, pick, face, btn 
             ['index', 'Numbered'],
           ],
           'Style',
+          (v) => h(LinksLook, { look: v, links: s.links, face: s.tileFace }),
         ),
+        true,
       ),
       row('Hide More', 'Shows again when shortcuts overflow', tog('hideMore', 'Hide More')),
       row(
@@ -82,7 +85,7 @@ export function ShortcutsTab({ s, set, p, row, group, opt, tog, pick, face, btn 
     h(
       'section',
       { className: 'grp', key: 'bm' },
-      h('h4', null, 'From bookmarks'),
+      h('h3', null, 'From bookmarks'),
       h(
         'div',
         { className: 'card pad' },

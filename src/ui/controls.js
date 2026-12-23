@@ -1,4 +1,5 @@
-import { createElement as h, useRef, useState, useEffect } from 'react';
+import { createElement as h, useMemo, useRef, useState, useEffect } from 'react';
+import { grain } from '../widgets/grain.js';
 
 // ---- settings controls ------------------------------------------------------
 // The panel's own controls, drawn here rather than taken from the library, so every row has the
@@ -72,10 +73,11 @@ function Tog(p) {
   );
 }
 
+const BAR = 48; // cells along the bar
+
 function Meter(p) {
-  // a number, as a row of ticks: press or drag along it, or use the arrow keys
-  const ref = useRef(null),
-    N = 20;
+  // a number, as a bar of grain that fills up: press or drag along it, or use the arrow keys
+  const ref = useRef(null);
   const fmt = p.format ? p.format(p.value) : String(p.value);
   function clamp(v) {
     return Math.max(p.min, Math.min(p.max, +(Math.round(v / p.step) * p.step).toFixed(4)));
@@ -86,7 +88,15 @@ function Meter(p) {
     const v = clamp(p.min + f * (p.max - p.min));
     if (v !== p.value) p.onChange(v);
   }
-  const on = Math.round(((p.value - p.min) / (p.max - p.min)) * N);
+  const at = Math.round(((p.value - p.min) / (p.max - p.min)) * (BAR - 1));
+  const bar = useMemo(
+    () =>
+      grain(BAR * 4, 16, (x) => (x > at ? 0 : x === at ? 1 : 0.2 + 0.7 * (x / Math.max(at, 1)) ** 1.6), {
+        cell: 4,
+        cls: 'floor',
+      }),
+    [at],
+  );
   return h(
     'div',
     { className: 'meter' },
@@ -121,9 +131,8 @@ function Meter(p) {
           p.onChange(clamp(p.value + d * p.step));
         },
       },
-      Array.apply(null, Array(N)).map((_, i) =>
-        h('i', { key: i, className: i < on ? (i === on - 1 ? 'on end' : 'on') : '' }),
-      ),
+      h('span', { dangerouslySetInnerHTML: { __html: bar } }),
+      h('i', { style: { left: `${(at / (BAR - 1)) * 100}%` } }),
     ),
     h('output', { className: 'mv' }, fmt),
   );
@@ -226,8 +235,74 @@ function Pick(p) {
   );
 }
 
+// Looks are chosen by looking at them: each choice is the real part, small, in that look.
+function Looks(p) {
+  return h(
+    'div',
+    { className: 'looks', role: 'radiogroup', 'aria-label': p.label },
+    p.options.map((o) =>
+      h(
+        'button',
+        {
+          key: o.v,
+          type: 'button',
+          role: 'radio',
+          'aria-checked': o.v === p.value,
+          className: `look${o.v === p.value ? ' on' : ''}`,
+          onClick: () => p.onChange(o.v),
+        },
+        h('span', { className: 'lp', 'aria-hidden': true }, p.draw(o.v)),
+        h('span', { className: 'ln' }, o.label),
+      ),
+    ),
+  );
+}
+
+// Left, center or right and top, middle or bottom are one choice: where on the page.
+function Spot(p) {
+  const X = ['left', 'center', 'right'];
+  const Y = ['top', 'middle', 'bottom'];
+  const refs = useRef({});
+  const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const key = (e) => {
+    const d = move[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const x = X[Math.max(0, Math.min(2, X.indexOf(p.x) + d[0]))];
+    const y = Y[Math.max(0, Math.min(2, Y.indexOf(p.y) + d[1]))];
+    p.onChange(x, y);
+    refs.current[x + y]?.focus();
+  };
+  return h(
+    'div',
+    { className: 'spot', role: 'radiogroup', 'aria-label': p.label, onKeyDown: key },
+    Y.flatMap((y) =>
+      X.map((x) => {
+        const on = x === p.x && y === p.y;
+        return h(
+          'button',
+          {
+            key: x + y,
+            ref: (el) => (refs.current[x + y] = el),
+            type: 'button',
+            role: 'radio',
+            tabIndex: on ? 0 : -1,
+            'aria-checked': on,
+            'aria-label': `${y} ${x}`,
+            title: `${y[0].toUpperCase()}${y.slice(1)} ${x}`,
+            className: `at-${x}${on ? ' on' : ''}`,
+            onClick: () => p.onChange(x, y),
+          },
+          h('i'),
+          h('i'),
+        );
+      }),
+    ),
+  );
+}
+
 function opts(list) {
   return list.map((x) => (Array.isArray(x) ? { v: x[0], label: x[1] } : { v: x, label: x }));
 }
 
-export { Opt, Tog, Meter, Pick, opts };
+export { Looks, Spot, Opt, Tog, Meter, Pick, opts };

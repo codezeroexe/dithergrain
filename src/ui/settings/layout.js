@@ -1,4 +1,7 @@
-export function LayoutTab({ adv, row, group, opt, tog, meter }) {
+import { createElement as h } from 'react';
+import { Spot } from '../controls.js';
+
+export function LayoutTab({ s, set, adv, row, group, opt, tog, meter }) {
   return [
     group('', [
       row(
@@ -7,25 +10,15 @@ export function LayoutTab({ adv, row, group, opt, tog, meter }) {
         meter('uiScale', 60, 140, 5, (v) => `${v}%`, 'Scale'),
       ),
       row(
-        'Position',
-        null,
-        opt('align', [
-          ['left', 'Left'],
-          ['center', 'Center'],
-          ['right', 'Right'],
-        ]),
+        'Position and height',
+        'The widgets take the side that stays free',
+        h(Spot, {
+          label: 'Position and height',
+          x: s.align,
+          y: s.valign,
+          onChange: (align, valign) => set({ align, valign }),
+        }),
       ),
-      adv
-        ? row(
-            'Height',
-            null,
-            opt('valign', [
-              ['top', 'Top'],
-              ['middle', 'Middle'],
-              ['bottom', 'Bottom'],
-            ]),
-          )
-        : null,
       adv ? row('Spacing', null, opt('gap', ['Tight', 'Normal', 'Roomy'])) : null,
       row('Clear space', null, opt('space', ['Tight', 'Normal', 'Roomy'])),
       row('Focus mode', null, tog('focus', 'Focus mode')),

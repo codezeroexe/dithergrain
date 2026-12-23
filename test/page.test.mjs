@@ -74,7 +74,7 @@ test('settings from 3.1 open without loss', async () => {
   const p = await open(old, true);
   assert.equal(await p.locator('.main.a-right').count(), 1);
   assert.equal(await p.locator('.wg').count(), 1);
-  assert.match(await p.locator('.wg').innerText(), /\[x\] one/);
+  assert.match(await p.locator('.wg').innerText(), /\[x\]\s*one/);
   assert.match(await p.locator('.tb-row').innerText(), /A/);
   await done(p);
 });
@@ -150,7 +150,7 @@ test('the timer runs down', async () => {
 test('a widget is added in the layout editor and kept on save', async () => {
   const p = await open();
   await p.evaluate(() => dispatchEvent(new Event('dg-wedit')));
-  await p.locator('.wtile').first().click();
+  await p.locator('.wcard').first().click();
   await p.getByRole('button', { name: 'Save layout' }).click();
   await p.waitForTimeout(400);
   assert.equal((await stored(p)).widgets.length, 7);
