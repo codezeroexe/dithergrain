@@ -4,6 +4,7 @@ import contour from './contour.js';
 import drift from './drift.js';
 import embers from './embers.js';
 import hole from './hole.js';
+import image from './image.js';
 import koi from './koi.js';
 import night from './night.js';
 import orbit from './orbit.js';
@@ -34,5 +35,6 @@ export const SCENES = {
   'ball-cradle': cradle,
   'ball-moon': moon,
   'ball-lantern': lantern,
+  image,
   bare: {}, // nothing at all
 };

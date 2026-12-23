@@ -2,7 +2,7 @@
 // the other one). A scene adds light to coarse cells, or to fine ones half their size, and the
 // engine picks a character for each and hands two small buffers to a renderer.
 import { BODY, COVER, G, SQ, SQS, atlas, makeCanvas, measureCover } from './glyphs.js';
-import { fbm, hash, noise, sat, TH, TONE } from './math.js';
+import { fbm, hash, noise, rgb, sat, TH, TONE } from './math.js';
 import { introOf, sceneOf } from './meta.js';
 import { createGLRenderer } from './render-gl.js';
 import { create2DRenderer } from './render-2d.js';
@@ -321,6 +321,7 @@ export class Field extends Stage {
     const { CL, CC, FL, FCH, LUM, OVER, light32, meta32, cols, rows, fc } = this;
     const mono = !this.opt.color && !this.scene.alwaysColor;
     const solid = !this.scene.noFill;
+    const ink = this.opt.ink ? rgb(this.opt.ink) : null;
     const B = this.boost(now);
     for (let i = 0, o = 0, n = LUM.length; i < n; i++, o += 3)
       LUM[i] = 0.3 * FL[o] + 0.59 * FL[o + 1] + 0.11 * FL[o + 2];
@@ -331,7 +332,14 @@ export class Field extends Stage {
     let L = 0;
     let M = 0;
     const cell = (r, g, b, ch, fillable, coarse, over) => {
-      if (mono) r = g = b = 0.3 * r + 0.59 * g + 0.11 * b;
+      if (mono) {
+        r = g = b = 0.3 * r + 0.59 * g + 0.11 * b;
+        if (ink) {
+          r *= ink[0];
+          g *= ink[1];
+          b *= ink[2];
+        }
+      }
       // tone the brightest channel and scale the others with it, so colours keep their hue
       const mx = r > g ? (r > b ? r : b) : g > b ? g : b;
       const k = mx > 1e-4 ? TONE[Math.min(2047, (mx * 512) | 0)] / mx : 0;

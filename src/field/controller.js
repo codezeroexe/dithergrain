@@ -1,6 +1,6 @@
 // Runs a field: takes messages, keeps the frame loop, decides how often to draw. The worker and
 // the in-page fallback both use this, so there is one code path to get right.
-import { resetAtlases } from './glyphs.js';
+import { makeCanvas, resetAtlases } from './glyphs.js';
 import { GpuField } from './gpu/field.js';
 
 const LIGHT_MS = 1000 / 30;
@@ -14,6 +14,23 @@ export async function createField(canvas, anyway) {
     const { Field } = await import('./engine.js');
     return new Field(canvas);
   }
+}
+
+// a picture to draw from, with its darkest and lightest tones, a few outliers aside
+export async function readPicture(id, blob) {
+  if (!blob) return null;
+  const bitmap = await createImageBitmap(blob);
+  const n = 64;
+  const g = makeCanvas(n, n).getContext('2d', { willReadFrequently: true });
+  g.drawImage(bitmap, 0, 0, n, n);
+  const d = g.getImageData(0, 0, n, n).data;
+  const tones = [];
+  for (let i = 0; i < d.length; i += 4)
+    if (d[i + 3] > 127) tones.push((0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255);
+  tones.sort((a, b) => a - b);
+  const at = (f) => tones[Math.floor(f * (tones.length - 1))] ?? f;
+  const lo = Math.min(at(0.02), 0.45);
+  return { id, bitmap, lo, hi: Math.max(at(0.985), lo + 0.3) };
 }
 
 export async function createController(canvas, { anyway } = {}) {
@@ -72,6 +89,7 @@ export async function createController(canvas, { anyway } = {}) {
     const { Field } = await import('./engine.js');
     const next = new Field(canvas);
     Object.assign(next.opt, old.opt);
+    next.shot = old.shot;
     next.panes = old.panes;
     next.fxTo = old.fxTo;
     next.resize(size.w, size.h, size.dpr);
@@ -156,6 +174,15 @@ export async function createController(canvas, { anyway } = {}) {
     motion({ reduced }) {
       still = reduced;
       play();
+    },
+    async picture({ id, blob }) {
+      const was = field.shot;
+      const shot = await readPicture(id, blob);
+      field.shot = shot;
+      if (field.opt.style !== 'image') return;
+      if (was && !still && field.opt.cap) field.intro(1, performance.now());
+      else if (field.ent < 1) field.entT0 = performance.now();
+      refresh();
     },
     panes({ list, focus }) {
       field.setPanes(list, performance.now());

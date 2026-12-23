@@ -2,7 +2,7 @@
 
 # Dithergrain Tab
 
-A new tab page for Chrome, Helium and other Chromium browsers, built from the Dithergrain design system. The background is a live field of characters (koi pond, black hole, solar system, night sky, aurora, embers, rain, tide, contour map, snow, drift and the Dithergrain ball) that follows your display's refresh rate. Clock, search with bangs, bookmark shortcuts, widgets and settings are all made of Dithergrain parts.
+A new tab page for Chrome, Helium and other Chromium browsers, built from the Dithergrain design system. The background is a live field of characters (koi pond, black hole, solar system, night sky, aurora, embers, rain, tide, contour map, snow, drift, the Dithergrain ball, or a picture of your own) that follows your display's refresh rate. Clock, search with bangs, bookmark shortcuts, widgets and settings are all made of Dithergrain parts.
 
 ## Install
 1. Download the zip from the latest [release](../../releases/latest) and unzip it.
@@ -36,7 +36,7 @@ A new tab page for Chrome, Helium and other Chromium browsers, built from the Di
 <img src="docs/screens/embers.webp" alt="Embers" width="100%">
 
 ## Repository
-- `src/`: the code. `field/` draws the background in a worker, `ui/` is the page and its settings, `widgets/` the widgets, `css/` one stylesheet per part.
+- `src/`: the code. `field/` draws the background in a worker (`field/gpu/` on the graphics chip, `field/scenes/` on the processor where there is none), `ui/` is the page and its settings, `widgets/` the widgets, `css/` one stylesheet per part.
 - `static/`: the page, fonts and icons.
 - `extension/`: the built Chromium extension, ready to load. Do not edit it: change `src/` and run `npm run build`.
 - `test/`: calendar rules, and the built extension driven in a real Chromium (`npm test`).

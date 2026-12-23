@@ -4,7 +4,7 @@
 // top. The processor only moves what has a mind of its own: fish, planets, a bouncing ball.
 import { atlas, makeCanvas } from '../glyphs.js';
 import { LOOKS } from '../looks.js';
-import { sat } from '../math.js';
+import { rgb, sat } from '../math.js';
 import { introOf } from '../meta.js';
 import { Stage } from '../stage.js';
 import { HEAD, MAIN, RINGS } from './glsl.js';
@@ -15,6 +15,13 @@ import { SCENES } from './scenes/index.js';
 const LEVELS = 5; // of blur in the glow
 const PRESS_S = 14; // how long a click can still matter to a scene
 const COMPILED = 0x91b1; // COMPLETION_STATUS_KHR
+
+// some browsers hand out a chip that is really the processor, without saying so when asked
+function software(gl) {
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+}
 
 export class GpuField extends Stage {
   // anyway: draw even without a graphics chip, very slowly (for tests and screenshots)
@@ -28,7 +35,7 @@ export class GpuField extends Stage {
       powerPreference: 'low-power',
       failIfMajorPerformanceCaveat: !anyway,
     });
-    if (!this.gl) throw new Error('no graphics chip');
+    if (!this.gl || (!anyway && software(this.gl))) throw new Error('no graphics chip');
     this.renderer = { kind: 'gpu' };
     this.quality = 2; // samples to a character each way; 1 on a chip that cannot keep up
     this.gpuMs = 0;
@@ -56,7 +63,7 @@ export class GpuField extends Stage {
     this.programs = new Map();
     this.targets = new Map();
     this.atlases = new Map();
-    this.landTex = this.pic = this.keepKey = null;
+    this.landTex = this.pic = this.shotTex = this.keepKey = null;
     this.tri = gl.createVertexArray();
     gl.bindVertexArray(this.tri);
     this.quadBuf = gl.createBuffer();
@@ -139,6 +146,10 @@ export class GpuField extends Stage {
     return list.map((p) => this.ready(p)).every(Boolean);
   }
 
+  compiled() {
+    return !this.scene.frag || this.need(this.scene);
+  }
+
   texture(filter, wrap, target = this.gl.TEXTURE_2D) {
     const { gl } = this;
     const t = gl.createTexture();
@@ -183,6 +194,34 @@ export class GpuField extends Stage {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
     this.pic = { key, t };
     return t;
+  }
+
+  // your image, with smaller copies of itself to read from
+  shotTexture() {
+    const { gl, shot } = this;
+    if (this.shotTex?.of === shot) return this.shotTex.t;
+    if (this.shotTex) gl.deleteTexture(this.shotTex.t);
+    const t = this.texture(gl.LINEAR, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, shot.bitmap);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    this.shotTex = { of: shot, t };
+    return t;
+  }
+
+  // where it lies on the page, and its darkest and lightest tones
+  shotUniforms(px) {
+    const { opt, shot, W, H } = this;
+    const { width: w, height: h } = shot.bitmap;
+    // filling the page, a little over, so that the swell never uncovers an edge
+    const k = opt.fit === 'fit' ? Math.min(W / w, H / h) : Math.max((W + opt.cell * 2) / w, (H + opt.cell * 2) / h);
+    const own = !(opt.color && !opt.ink && LOOKS.image.palettes[opt.palette]);
+    return {
+      FIT: [1 / (w * k), 1 / (h * k), 0.5 - W / (2 * w * k), 0.5 - H / (2 * h * k)],
+      LV: [shot.lo, shot.hi, opt.invert ? -1 : 1, own ? 1 : 0],
+      CAM: opt.fit === 'fit' ? 0 : 1,
+      LOD: Math.max(0, Math.log2(px / k)),
+    };
   }
 
   glyphs(size) {
@@ -316,7 +355,8 @@ export class GpuField extends Stage {
       this.canvas.width = this.pw;
       this.canvas.height = this.ph;
     }
-    if (!S.frag) {
+    if (S.image && this.shot === undefined) return false; // on its way
+    if (!S.frag || (S.image && !this.shot)) {
       this.ent = 1;
       this.aim(null);
       gl.clearColor(0, 0, 0, 1);
@@ -350,7 +390,7 @@ export class GpuField extends Stage {
     const light = this.lightPass(S, cell, ss, N, now);
     const glow = opt.glow * 2 * (S.glow ?? 1);
     const bloom = this.glowPasses(S, light, glow);
-    const ink = opt.ink;
+    const ink = opt.ink && rgb(opt.ink);
     const common = {
       RES: [this.pw, this.ph],
       N,
@@ -391,8 +431,10 @@ export class GpuField extends Stage {
     const tex = [['NT', this.noiseTex, gl.TEXTURE_3D]];
     if (S.land) tex.push(['LD', this.land()]);
     if (S.picture) tex.push(['PIC', S.picture(this)]);
+    if (S.image) tex.push(['PIC', this.shotTexture()]);
     const plain = !opt.glass && this.panes.size > 0;
-    if (plain) tex.push(['MK', this.keepClear(cell, N).t]);
+    // always something: an unset 2D sampler would share a unit with the 3D noise, which draws nothing
+    tex.push(['MK', (plain ? this.keepClear(cell, N) : this.target('none', 1, 1, true)).t]);
     const light = this.target('light', N[0] * ss, N[1] * ss);
     this.pass(`scene-${this.key}`, light, tex, {
       R: [this.W, this.H],
@@ -411,6 +453,7 @@ export class GpuField extends Stage {
       RN: this.rings.length,
       PLAIN: plain ? 1 : 0,
       ...(pal && { P0: pal[0], P1: pal[1], P2: pal[2], P3: pal[3] }),
+      ...(S.image && this.shotUniforms(cell / ss)),
       ...this.state?.uniforms?.(this),
     });
     return light;

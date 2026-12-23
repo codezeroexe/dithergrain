@@ -14,6 +14,7 @@ import {
   SPACE,
 } from './data.js';
 import { CALENDAR_URL } from '../widgets/calendar.js';
+import { LOOKS } from '../field/looks.js';
 import { safeUrl, domain } from './url.js';
 
 // Every setting and what a new install starts with. A stored value is kept only if its key is here.
@@ -23,7 +24,14 @@ const DEFAULTS = {
   searchPanel: 'Match',
   searchSites: 'Match',
   field: 'night',
-  driftScheme: 'dusk',
+  palettes: {},
+  tints: {},
+  glows: {},
+  knobs: {},
+  moonPhase: -1, // today's, or 0 to 100 through the month
+  picture: '', // the id of your image, see picture.js
+  pictureFit: 'fill',
+  pictureInvert: false,
   cell: 12,
   speed: 5,
   density: 50,
@@ -142,6 +150,14 @@ function cleanLinks(list) {
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
+// a value for each background, where it is a good one
+const perField = (good) => (v) => {
+  const out = {};
+  if (isPlain(v)) for (const { value } of FIELDS) if (good(v[value], value)) out[value] = v[value];
+  return out;
+};
+const percent = (v) => Number.isFinite(v) && v >= 0 && v <= 100;
+
 // settings that need more than a check of their type
 const CHECK = {
   links: cleanLinks,
@@ -151,11 +167,13 @@ const CHECK = {
       for (const { value } of FIELDS) if (Number.isFinite(v[value])) out[value] = Math.max(0, Math.min(100, v[value]));
     return out;
   },
-  colors(v) {
-    const out = {};
-    if (isPlain(v)) for (const { value } of FIELDS) if (['mono', 'color'].includes(v[value])) out[value] = v[value];
-    return out;
-  },
+  colors: perField((v) => ['mono', 'color', 'tint'].includes(v)),
+  palettes: perField((v, field) => typeof v === 'string' && Object.hasOwn(LOOKS[field]?.palettes || {}, v)),
+  tints: perField((v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)),
+  glows: perField(percent),
+  knobs: perField(percent),
+  moonPhase: (v) => (percent(v) ? v : -1),
+  picture: (v) => (typeof v === 'string' && /^\w{1,20}$/.test(v) ? v : ''),
   city: (v) =>
     isPlain(v) && Number.isFinite(v.lat) && Number.isFinite(v.lon) && Math.abs(v.lat) <= 90 && Math.abs(v.lon) <= 180
       ? { name: text(v.name, 80), lat: v.lat, lon: v.lon }
@@ -210,10 +228,20 @@ function clean(o) {
 }
 
 function colorOf(s, field) {
-  if (MONO_ONLY[field]) return 'mono';
-  const c = s.colors && s.colors[field];
-  return c === 'mono' || c === 'color' ? c : s.color === 'mono' ? 'mono' : 'color';
+  const c = s.colors[field];
+  if (field === 'bare') return 'mono';
+  if (MONO_ONLY[field]) return c === 'tint' ? 'tint' : 'mono';
+  return c || (s.color === 'mono' ? 'mono' : 'color');
 }
+
+const paletteOf = (s, field) => s.palettes[field] || Object.keys(LOOKS[field]?.palettes || {})[0] || '';
+const glowOf = (s, field) => s.glows[field] ?? 50;
+const knobOf = (s, field) => s.knobs[field] ?? Math.round((LOOKS[field]?.knob.def ?? 0.5) * 100);
+const TINT = '#ffb45c';
+const tintOf = (s, field) => s.tints[field] || TINT;
+
+// the backgrounds on offer: your image only once there is one
+const fieldsOf = (s) => FIELDS.filter((f) => f.value !== 'image' || s.picture);
 
 function amountOf(s, field) {
   const a = s.amount && s.amount[field];
@@ -243,7 +271,7 @@ const ONE_OF = {
   linksPlace: ['top', 'center'],
   linksAlign: ['auto', 'left', 'center', 'right'],
   color: ['mono', 'color'],
-  driftScheme: ['dusk', 'ember', 'sea', 'moss', 'rose', 'aurora'],
+  pictureFit: ['fill', 'fit'],
   dateFmt: ['long', 'short', 'num', 'iso'],
   units: ['C', 'F'],
   battery: ['move', 'still'],
@@ -277,7 +305,13 @@ function migrate(s, raw = s) {
   if (s.clockStyle === 'type') s.clockStyle = 'roll';
   // 3.0.3: each ball scene became a background
   if (s.field === 'ball' && raw?.ballStyle && raw.ballStyle !== 'bayer') s.field = `ball-${raw.ballStyle}`;
+  // 4.5: Drift's scheme became its palette
+  if (typeof raw?.driftScheme === 'string' && !raw.palettes) {
+    const name = raw.driftScheme[0]?.toUpperCase() + raw.driftScheme.slice(1);
+    s.palettes = CHECK.palettes({ drift: name });
+  }
   for (const [k, list] of Object.entries(ONE_OF)) if (!list.includes(s[k])) s[k] = DEFAULTS[k];
+  for (const k of ['field', 'dayField', 'nightField']) if (s[k] === 'image' && !s.picture) s[k] = DEFAULTS[k];
   if (!/^\d\d:\d\d$/.test(s.dayAt)) s.dayAt = DEFAULTS.dayAt;
   if (!/^\d\d:\d\d$/.test(s.nightAt)) s.nightAt = DEFAULTS.nightAt;
   s.cell = Math.max(8, Math.min(22, Math.round(s.cell)));
@@ -287,7 +321,7 @@ function migrate(s, raw = s) {
 
 // Change field: each tab, hourly or daily, never the same one twice in a row for each tab
 function rotated(s) {
-  const list = FIELDS.map((f) => f.value),
+  const list = fieldsOf(s).map((f) => f.value),
     i = list.indexOf(s.field);
   if (s.rotate === 'Each tab') {
     const n = Math.floor(Math.random() * (list.length - 1));
@@ -328,14 +362,35 @@ function fieldOpts(s, style, still) {
     ripple: s.ripples,
     clear: SPACE[s.space],
     color: colorOf(s, style) === 'color',
+    ink: colorOf(s, style) === 'tint' ? tintOf(s, style) : '',
+    palette: paletteOf(s, style),
+    glow: glowOf(s, style) / 100,
+    knob: knobOf(s, style) / 100,
+    phase: s.moonPhase < 0 ? null : s.moonPhase / 100,
+    picture: s.picture,
+    fit: s.pictureFit,
+    invert: s.pictureInvert,
     glass: s.pane === 'glass' && style !== 'bare',
     frost: s.frost / 100,
     tint: s.tint / 100,
     noise: s.glassGrain / 100,
     align: s.align,
     press: s.press,
-    scheme: s.driftScheme,
   };
 }
 
-export { DEFAULTS, clean, colorOf, amountOf, migrate, rotated, timeField, fieldOpts };
+export {
+  fieldsOf,
+  paletteOf,
+  glowOf,
+  knobOf,
+  tintOf,
+  DEFAULTS,
+  clean,
+  colorOf,
+  amountOf,
+  migrate,
+  rotated,
+  timeField,
+  fieldOpts,
+};

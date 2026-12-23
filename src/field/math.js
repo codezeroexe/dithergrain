@@ -137,3 +137,6 @@ for (let i = 0; i < TONE.length; i++)
 const TH = 0.03;
 
 export { PERM, fd, gr, noise, fbm, hash, clamp, sat, smooth, mix, mixc, ramp, angd, rng, TONE, TH };
+
+// '#rrggbb' as [r, g, b], 0..1
+export const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);

@@ -54,6 +54,7 @@ const FIELDS = [
   { value: 'ball-cradle', title: 'Cradle' },
   { value: 'ball-moon', title: 'Moon phase' },
   { value: 'ball-lantern', title: 'Lantern' },
+  { value: 'image', title: 'Your image' },
 ];
 
 // 2.5: one panel renderer, styled to match the search box styles (or picked on its own)
@@ -87,8 +88,13 @@ const AMOUNT = {
   embers: 'How many sparks fly',
   orbit: 'How many stars and rocks',
   aurora: 'How bright the lights are',
-  ball: 'How dense the dots are',
   hole: 'How many stars',
+  'ball-globe': 'How many stars',
+  'ball-horizon': 'How many stars',
+  'ball-cradle': 'How many stars',
+  'ball-moon': 'How many stars',
+  'ball-lantern': 'How many stars',
+  image: 'How bright the picture is',
 };
 
 const CLOCK_CHANGE = [
@@ -118,7 +124,7 @@ const FACES = {
 
 const FACE_OPTS = { Sans: 'sans', Mono: 'mono', Pixel: 'pixel', Serif: 'serif' };
 
-// colour is chosen per background; Dithergrain stays one ink
+// one ink: these take a tint, but no palette
 const MONO_ONLY = {
   ball: true,
   bare: true,

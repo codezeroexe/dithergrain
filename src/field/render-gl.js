@@ -197,6 +197,9 @@ export function createGLRenderer(canvas) {
         if (fresh) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, f.fc, f.fr, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
         else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, f.fc, f.fr, gl.RGBA, gl.UNSIGNED_BYTE, data);
       };
+      // first: making one takes over whichever texture unit is in use
+      const coarse = glyphTexture(f.coarse);
+      const fine = glyphTexture(f.fine);
       gl.disable(gl.BLEND);
       upload(1, tMeta, f.meta);
       upload(0, tCol, f.light);
@@ -209,8 +212,8 @@ export function createGLRenderer(canvas) {
       gl.useProgram(P.field.p);
       bind(0, tCol);
       bind(1, tMeta);
-      bind(2, glyphTexture(f.coarse));
-      bind(3, glyphTexture(f.fine));
+      bind(2, coarse);
+      bind(3, fine);
       gl.uniform1i(u.uCol, 0);
       gl.uniform1i(u.uMeta, 1);
       gl.uniform1i(u.uAC, 2);

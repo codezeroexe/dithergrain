@@ -3,6 +3,7 @@ import * as D from '../../vendor/dithergrain.js';
 import { PERMS } from '../../lib/data.js';
 import { api, isExt } from '../../lib/env.js';
 import { allow, REFUSED } from '../../lib/permissions.js';
+import { keepPicture, pictureSrc } from '../../lib/picture.js';
 import { clean, DEFAULTS, migrate } from '../../lib/settings.js';
 
 // every permission the extension can hold, what it is for, and whether the browser has granted it
@@ -39,16 +40,19 @@ function Permissions({ row, group, toast }) {
   );
 }
 
-function download(s) {
+// your image is kept beside the settings, and goes along in the file
+async function download(s) {
+  const pictureFile = s.picture ? await pictureSrc(s.picture) : null;
+  const all = pictureFile ? { ...s, pictureFile } : s;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' }));
   a.download = 'dithergrain-tab.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 async function readSettings(file) {
-  if (file.size > 4e6) throw new Error('That file is too big for a settings file');
+  if (file.size > 9e6) throw new Error('That file is too big for a settings file');
   let o = null;
   try {
     o = JSON.parse(await file.text());
@@ -56,19 +60,24 @@ async function readSettings(file) {
     // not JSON: the message below says so
   }
   if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('That file is not a settings file');
-  return migrate(clean(o), o);
+  const picture = o.pictureFile ? await keepPicture(o.pictureFile).catch(() => '') : '';
+  return migrate(clean({ ...o, picture }), o);
 }
 
 export function DataTab({ s, set, p, row, group, btn }) {
   const file = useRef(null);
-  function load(e) {
+  async function load(e) {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
+    const before = s.picture && (await pictureSrc(s.picture));
     readSettings(f).then(
       (next) => {
         set(next);
-        p.undo('Settings imported', () => set(s));
+        // the file may have brought a picture that took the place of yours
+        p.undo('Settings imported', async () =>
+          set(before ? { ...s, picture: await keepPicture(before).catch(() => '') } : s),
+        );
       },
       (err) => p.toast(err.message),
     );

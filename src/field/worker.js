@@ -27,7 +27,7 @@ async function handle(m) {
     return;
   }
   if (m.type === 'start') main = await createController(m.canvas, m);
-  main?.handle(m, (r) => self.postMessage(r));
+  await main?.handle(m, (r) => self.postMessage(r));
 }
 
 // one after another, in the order they came

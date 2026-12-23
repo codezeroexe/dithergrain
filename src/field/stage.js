@@ -20,12 +20,14 @@ export const OPTIONS = {
   noise: 0.25,
   align: 'left',
   press: false,
-  scheme: 'dusk', // the processor's Drift
   palette: '',
-  ink: null, // one colour for everything: [r, g, b], or null
+  ink: '', // one colour for everything, '#rrggbb'
   glow: 0.5,
   knob: null, // the scene's own control, 0..1; null is where it starts
   phase: null, // of the moon, 0..1; null is today's
+  picture: '', // your image: which one, how it fills the page, light and dark swapped
+  fit: 'fill',
+  invert: false,
 };
 
 const PANE_MS = 820; // a pane arrives and leaves with the part it sits under
@@ -34,6 +36,7 @@ export class Stage {
   constructor(canvas) {
     this.canvas = canvas;
     this.opt = { ...OPTIONS };
+    this.shot = undefined; // your image: { bitmap, lo, hi }, or null when there is none
     this.dpr = 1;
     this.W = this.H = 0; // css px
     this.c = 12; // coarse cell, css px

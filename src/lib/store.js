@@ -2,18 +2,18 @@ import { api, isExt } from './env.js';
 
 // ---- storage: the extension's own in the extension, localStorage elsewhere -----
 const store = {
-  get() {
-    if (isExt && api.storage) return api.storage.local.get('dt').then((r) => r.dt);
+  get(key = 'dt') {
+    if (isExt && api.storage) return api.storage.local.get(key).then((r) => r[key]);
     try {
-      return Promise.resolve(JSON.parse(localStorage.getItem('dt') || 'null'));
+      return Promise.resolve(JSON.parse(localStorage.getItem(key) || 'null'));
     } catch {
       return Promise.resolve(null);
     }
   },
-  set(v) {
-    if (isExt && api.storage) return api.storage.local.set({ dt: v });
+  set(v, key = 'dt') {
+    if (isExt && api.storage) return api.storage.local.set({ [key]: v });
     try {
-      localStorage.setItem('dt', JSON.stringify(v));
+      localStorage.setItem(key, JSON.stringify(v));
     } catch {
       /* storage blocked: keep in memory */
     }

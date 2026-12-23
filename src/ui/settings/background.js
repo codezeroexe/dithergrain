@@ -1,119 +1,202 @@
-import { createElement as h } from 'react';
-import { FIELDS, MONO_ONLY, AMOUNT } from '../../lib/data.js';
-import { DEFAULTS, amountOf, colorOf } from '../../lib/settings.js';
-import { Opt, opts, Meter } from '../controls.js';
-import { LiveThumb } from './live-thumb.js';
+import { createElement as h, Fragment, useRef } from 'react';
+import { LOOKS } from '../../field/looks.js';
+import { FIELDS, AMOUNT } from '../../lib/data.js';
+import { addPicture, dropPicture } from '../../lib/picture.js';
+import {
+  DEFAULTS,
+  amountOf,
+  colorOf,
+  fieldOpts,
+  fieldsOf,
+  glowOf,
+  knobOf,
+  paletteOf,
+  tintOf,
+} from '../../lib/settings.js';
+import { Meter } from '../controls.js';
+import { Thumb } from './thumb.js';
 
-const fieldOpts = FIELDS.map((f) => [f.value, f.title]);
+const without = (o, keys) => Object.fromEntries(Object.entries(o).filter(([k]) => !keys.includes(k)));
+const percent = (v) => `${v}%`;
+const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(' ')})`;
 
-export function BackgroundTab({ s, set, p, adv, row, group, patch, opt, tog, pick, meter, rmeter }) {
-  const amount = amountOf(s, s.field);
+// a palette's light, from bright to deep; the picture's own colours have none to show
+const swatch = (p) => (p ? p.slice(0, 3).map((c, i) => h('i', { key: i, style: { background: css(c) } })) : h('i'));
+
+// one choice out of the palettes, one ink, or a colour of your own
+function Colors({ s, set }) {
+  const { field } = s;
+  const mode = colorOf(s, field);
+  const palette = paletteOf(s, field);
+  const own = tintOf(s, field);
+  const choose = (color, name) =>
+    set({
+      colors: { ...s.colors, [field]: color },
+      ...(name && { palettes: { ...s.palettes, [field]: name } }),
+    });
+  const chip = (key, on, onClick, sw, cls = '') =>
+    h(
+      'button',
+      { key, type: 'button', role: 'radio', 'aria-checked': on, className: `pal${on ? ' on' : ''}${cls}`, onClick },
+      h('span', { className: 'sw', 'aria-hidden': true }, sw),
+      h('span', null, key),
+    );
+  return h(
+    'div',
+    { className: 'pals', role: 'radiogroup', 'aria-label': 'Color' },
+    Object.entries(LOOKS[field].palettes || {}).map(([name, p]) =>
+      chip(name, mode === 'color' && palette === name, () => choose('color', name), swatch(p), p ? '' : ' plain'),
+    ),
+    chip('Mono', mode === 'mono', () => choose('mono'), h('i', { style: { background: '#f4f4f4' } })),
+    chip('Your tint', mode === 'tint', () => choose('tint'), h('i', { style: { background: own } })),
+  );
+}
+
+// what the control of its own does, where its name does not say
+const KNOB = { image: 'How much the picture moves; 0 holds it still' };
+
+export function BackgroundTab({ s, set, p, adv, row, group, patch, opt, tog, pick, meter, rmeter, btn }) {
+  const { field } = s;
+  const file = useRef(null);
+  const choices = fieldsOf(s).map((f) => [f.value, f.title]);
+  // picking a background by hand ends the automatic change
+  const choose = (v, more) => {
+    const held = s.rotate !== 'Never';
+    set({ field: v, ...(held && { rotate: 'Never' }), ...more });
+    if (held) p.toast('Automatic change turned off');
+  };
+  const open = () => file.current.click();
+  const load = (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    addPicture(f).then(
+      (picture) => choose('image', { picture }),
+      () => p.toast('That file is not a picture this browser can read'),
+    );
+  };
+  // a slider whose value each background keeps for itself
+  const own = (label, hint, key, value) =>
+    row(
+      label,
+      hint,
+      rmeter(
+        h(Meter, {
+          label,
+          value,
+          min: 0,
+          max: 100,
+          step: 5,
+          format: percent,
+          onChange: (v) => set({ [key]: { ...s[key], [field]: v } }),
+        }),
+        s[key][field] != null,
+        () => {
+          set({ [key]: without(s[key], [field]) });
+        },
+      ),
+    );
+  const thumb = (f) => {
+    const on = field === f.value;
+    const empty = f.value === 'image' && !s.picture;
+    // a still picture has no use for these
+    const look = without(fieldOpts(s, f.value, false), ['speed', 'pointer', 'press', 'frost', 'tint', 'noise']);
+    return h(
+      'button',
+      {
+        key: f.value,
+        type: 'button',
+        role: 'radio',
+        'aria-checked': on,
+        className: `thumb${on ? ' on' : ''}`,
+        onClick: () => (empty ? open() : choose(f.value)),
+      },
+      empty
+        ? h('span', { className: 'tp tp-bare', 'aria-hidden': true }, '+ Add a picture')
+        : f.value === 'bare'
+          ? h('span', { className: 'tp tp-bare', 'aria-hidden': true }, '$ \u2588')
+          : h(Thumb, { opt: look }),
+      h('span', { className: 'tn' }, f.title),
+    );
+  };
   return [
     h(
       'section',
       { className: 'grp', key: 'bg' },
-      h(
-        'div',
-        { className: 'thumbs', role: 'radiogroup', 'aria-label': 'Background' },
-        FIELDS.map((f) => {
-          const on = s.field === f.value;
-          return h(
-            'button',
-            {
-              key: f.value,
-              type: 'button',
-              role: 'radio',
-              'aria-checked': on,
-              className: `thumb${on ? ' on' : ''}`,
-
-              onClick() {
-                if (s.rotate !== 'Never' && s.rotate) {
-                  set({ field: f.value, rotate: 'Never' });
-                  p.toast('Automatic change turned off');
-                } else set({ field: f.value });
-              },
-            },
-            h(LiveThumb, {
-              field: f.value,
-              color: colorOf(s, f.value) === 'color',
-              cell: s.cell,
-              amount: amountOf(s, f.value),
-              align: s.align,
-              scheme: s.driftScheme || 'dusk',
-            }),
-            h('span', { className: 'tn' }, f.title),
-          );
-        }),
-      ),
+      h('div', { className: 'thumbs', role: 'radiogroup', 'aria-label': 'Background' }, FIELDS.map(thumb)),
+      h('input', {
+        ref: file,
+        type: 'file',
+        accept: 'image/*',
+        hidden: true,
+        'aria-label': 'Your image',
+        onChange: load,
+      }),
     ),
-    group('Look', [
-      s.field === 'drift' && colorOf(s, s.field) === 'color'
-        ? row(
-            'Scheme',
+    field === 'image'
+      ? group('Your image', [
+          row(
+            'Picture',
+            'Stays on this computer',
+            h(
+              Fragment,
+              null,
+              btn('Remove', () => {
+                set({ picture: '', field: DEFAULTS.field });
+                dropPicture();
+              }),
+              btn('Replace', open),
+            ),
+          ),
+          row(
+            'Size',
             null,
-            h(Opt, {
-              label: 'Scheme',
-              options: opts([
-                ['dusk', 'Dusk'],
-                ['ember', 'Ember'],
-                ['sea', 'Sea'],
-                ['moss', 'Moss'],
-                ['rose', 'Rose'],
-                ['aurora', 'Aurora'],
-              ]),
-              value: s.driftScheme || 'dusk',
-              onChange(v) {
-                set({ driftScheme: v });
-              },
+            opt('pictureFit', [
+              ['fill', 'Fill the page'],
+              ['fit', 'Show all of it'],
+            ]),
+          ),
+          row('Swap light and dark', 'For drawings on white', tog('pictureInvert', 'Swap light and dark')),
+        ])
+      : null,
+    group('Look', [
+      field === 'bare' ? null : row('Color', null, h(Colors, { s, set }), true),
+      field !== 'bare' && colorOf(s, field) === 'tint'
+        ? row(
+            'Tint',
+            null,
+            h('input', {
+              type: 'color',
+              className: 'tin color',
+              'aria-label': 'Tint',
+              value: tintOf(s, field),
+              onChange: (e) => set({ tints: { ...s.tints, [field]: e.target.value } }),
             }),
           )
         : null,
-      MONO_ONLY[s.field]
-        ? row('Color', 'Mono only')
-        : row(
-            'Color',
-            null,
-            h(Opt, {
-              label: 'Color',
-              options: opts([
-                ['mono', 'Monochrome'],
-                ['color', 'Color'],
-              ]),
-              value: colorOf(s, s.field),
-              onChange(v) {
-                const c = Object.assign({}, s.colors);
-                c[s.field] = v;
-                set({ colors: c });
-              },
-            }),
-          ),
-      row(
-        'Amount',
-        AMOUNT[s.field],
-        rmeter(
-          h(Meter, {
-            label: 'Amount',
-            value: amount,
-            min: 0,
-            max: 100,
-            step: 5,
-            format(v) {
-              return `${v}%`;
-            },
-            onChange(v) {
-              const a = Object.assign({}, s.amount);
-              a[s.field] = v;
-              set({ amount: a });
-            },
-          }),
-          s.amount && s.amount[s.field] != null,
-          () => {
-            const a = Object.assign({}, s.amount);
-            delete a[s.field];
-            set({ amount: a });
-          },
-        ),
-      ),
+      LOOKS[field] ? own(LOOKS[field].knob.name, KNOB[field], 'knobs', knobOf(s, field)) : null,
+      LOOKS[field] ? own('Glow', null, 'glows', glowOf(s, field)) : null,
+      AMOUNT[field] ? own('Amount', AMOUNT[field], 'amount', amountOf(s, field)) : null,
+      field === 'ball-moon'
+        ? row(
+            'Phase',
+            s.moonPhase < 0 ? 'As it is today' : null,
+            rmeter(
+              h(Meter, {
+                label: 'Phase',
+                value: Math.max(0, s.moonPhase),
+                min: 0,
+                max: 100,
+                step: 5,
+                format: (v) => (s.moonPhase < 0 ? 'Today' : percent(v)),
+                onChange: (v) => patch('moonPhase', v),
+              }),
+              s.moonPhase >= 0,
+              () => patch('moonPhase', -1),
+              'Back to today',
+            ),
+          )
+        : null,
       row('Speed', null, meter('speed', 0, 10, 1)),
       adv
         ? row(
@@ -126,17 +209,11 @@ export function BackgroundTab({ s, set, p, adv, row, group, patch, opt, tog, pic
                 min: 8,
                 max: 22,
                 step: 1,
-                format(v) {
-                  return `${Math.round(1200 / (30 - v))}%`;
-                },
-                onChange(v) {
-                  patch('cell', 30 - v);
-                },
+                format: (v) => `${Math.round(1200 / (30 - v))}%`,
+                onChange: (v) => patch('cell', 30 - v),
               }),
               s.cell !== DEFAULTS.cell,
-              () => {
-                patch('cell', DEFAULTS.cell);
-              },
+              () => patch('cell', DEFAULTS.cell),
             ),
           )
         : null,
@@ -191,8 +268,8 @@ export function BackgroundTab({ s, set, p, adv, row, group, patch, opt, tog, pic
           'Change',
         ),
       ),
-      s.rotate === 'By time' ? row('By day', null, pick('dayField', fieldOpts, 'By day')) : null,
-      s.rotate === 'By time' ? row('By night', null, pick('nightField', fieldOpts, 'By night')) : null,
+      s.rotate === 'By time' ? row('By day', null, pick('dayField', choices, 'By day')) : null,
+      s.rotate === 'By time' ? row('By night', null, pick('nightField', choices, 'By night')) : null,
       s.rotate === 'By time'
         ? row(
             'Day starts',

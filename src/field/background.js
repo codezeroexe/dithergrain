@@ -1,6 +1,7 @@
 // The page's side of the field: puts the canvas in place, starts the worker, and tells it where
 // the parts of the page, the pointer and the settings are.
 import { reduce } from '../lib/env.js';
+import { pictureBlob } from '../lib/picture.js';
 import { scan, watch, forgetInk } from './panes.js';
 import { introOf } from './meta.js';
 
@@ -35,6 +36,18 @@ async function connect(canvas) {
 }
 
 const startWorker = () => new Worker(new URL('field.js', import.meta.url), { type: 'module', name: 'field' });
+
+// your image goes to a worker only when it is asked for, and once
+async function sendPicture(id, post) {
+  const blob = id ? await pictureBlob(id).catch(() => null) : null;
+  post({ id, blob });
+}
+let shown = null;
+function bringPicture() {
+  if (!send || opt.style !== 'image' || opt.picture === shown) return;
+  shown = opt.picture;
+  sendPicture(shown, (m) => send({ type: 'picture', ...m }));
+}
 
 function measure() {
   if (!send) return;
@@ -94,6 +107,7 @@ export const background = {
     const link = await connect(canvas);
     link({ type: 'start', opt, reduced: reduce.matches, anyway: anyway(), ...size() });
     send = link;
+    bringPicture();
     listen();
     rescan = watch(root, RESCAN_MS, measure);
     document.fonts?.ready.then(() => {
@@ -107,6 +121,7 @@ export const background = {
     if (Object.keys(o).every((k) => o[k] === opt[k])) return;
     opt = { ...opt, ...o };
     send?.({ type: 'set', opt });
+    bringPicture();
     rescan();
   },
 
@@ -156,26 +171,26 @@ export const background = {
 };
 
 // ---- previews -------------------------------------------------------------------
-// They get a worker of their own, so opening the settings never costs the page a frame. It is
-// closed soon after the last one goes.
+// Still pictures. They get a worker of their own, so opening the settings never costs the page a
+// frame. It is closed soon after the last one goes.
 let studio = null;
 let count = 0;
 let nextPreview = 1;
 let closing = 0;
 
 export function preview(canvas, o) {
-  if (!canvas.transferControlToOffscreen || typeof Worker === 'undefined') return { stop() {} };
+  if (!canvas.transferControlToOffscreen || typeof Worker === 'undefined') return { set() {}, stop() {} };
   clearTimeout(closing);
-  studio ||= startWorker();
+  studio ||= { worker: startWorker(), picture: null };
+  const { worker: to } = studio;
   const id = nextPreview++;
   count++;
+  const ask = (what, m, move) => to.postMessage({ type: 'preview', do: what, id, ...m }, move);
   const box = canvas.getBoundingClientRect();
   const off = canvas.transferControlToOffscreen();
-  studio.postMessage(
+  ask(
+    'add',
     {
-      type: 'preview',
-      do: 'add',
-      id,
       canvas: off,
       anyway: anyway(),
       opt: o,
@@ -183,21 +198,29 @@ export function preview(canvas, o) {
       h: Math.max(240, innerHeight),
       width: Math.max(1, Math.round(box.width * dpr())),
       height: Math.max(1, Math.round(box.height * dpr())),
-      still: !moves(),
     },
     [off],
   );
-  const io = new IntersectionObserver((e) =>
-    studio?.postMessage({ type: 'preview', do: 'show', id, visible: e[e.length - 1].isIntersecting }),
-  );
-  io.observe(canvas);
+  const bring = (p) => {
+    if (p.style !== 'image' || p.picture === studio.picture) return;
+    studio.picture = p.picture;
+    sendPicture(p.picture, (m) => ask('picture', m));
+  };
+  bring(o);
+  let last = JSON.stringify(o);
   return {
+    set(next) {
+      const key = JSON.stringify(next);
+      if (key === last) return;
+      last = key;
+      ask('set', { opt: next });
+      bring(next);
+    },
     stop() {
-      io.disconnect();
-      studio?.postMessage({ type: 'preview', do: 'remove', id });
+      ask('remove');
       if (--count) return;
       closing = setTimeout(() => {
-        studio?.terminate();
+        studio?.worker.terminate();
         studio = null;
       }, 2000);
     },

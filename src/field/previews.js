@@ -1,114 +1,86 @@
-// Small live fields for the settings sheet: the whole page, drawn at thumbnail size. They share
-// one canvas and take turns, a few milliseconds at a time.
-import { createField } from './controller.js';
+// Still pictures for the settings sheet: the whole page as it would look, drawn at thumbnail size.
+// One field draws them all, each once, and again only when one of its own settings changes.
+import { createField, readPicture } from './controller.js';
 import { makeCanvas } from './glyphs.js';
 
-const SLICE = 7; // ms of work per display frame, over all previews
-const EVERY = 1000 / 15;
-const WARM = 30; // frames run before the first picture: snow lands, curtains unfold
+const SLICE = 12; // ms of work per display frame
+const WARM = 30; // steps run before the picture: snow lands, fish spread out
 const CHAR = 3; // px; characters are drawn no smaller than this, then scaled down with the picture
+const AT = 52; // the moment each is drawn at, so that a picture looks the same every time
 
 export async function createPreviews(anyway) {
   const list = new Map();
-  const stage = makeCanvas(8, 8);
-  const shared = await createField(stage, anyway);
-  const gpu = shared.renderer?.kind === 'gpu';
-  let renderer = null;
-  let Field = null;
+  const canvas = makeCanvas(8, 8);
+  const field = await createField(canvas, anyway);
+  const gpu = field.renderer?.kind === 'gpu';
   let raf = 0;
-  if (!gpu) {
-    // the processor's fields each keep their own grid, and share what draws them
-    ({ Field } = await import('./engine.js'));
-    const [{ createGLRenderer }, { create2DRenderer }] = await Promise.all([
-      import('./render-gl.js'),
-      import('./render-2d.js'),
-    ]);
-    renderer = createGLRenderer(stage) || create2DRenderer(stage);
-  }
 
-  // one field on the graphics chip plays every preview in turn
-  function adopt(p) {
-    if (shared.W !== p.w || shared.H !== p.h || shared.dpr !== p.scale || shared.c !== p.opt.cell) {
-      shared.opt.cell = p.opt.cell;
-      shared.states = p.states;
-      shared.resize(p.w, p.h, p.scale);
-    }
-    Object.assign(shared.opt, p.opt);
-    shared.quality = 1;
-    shared.key = p.opt.style;
-    shared.states = p.states;
-    shared.presses = [];
-    shared.ent = 1;
-    shared.t = p.t;
-    shared.enter();
-    return shared;
-  }
-
-  function step(p, now) {
+  // true once it is drawn; false while its shader compiles
+  function draw(p) {
+    const { opt, w, h } = p;
+    const scale = gpu ? Math.max(p.canvas.width / w, (CHAR * 2) / opt.cell) : p.canvas.width / w;
+    const size = [w, h, scale, opt.cell].join();
+    Object.assign(field.opt, opt);
+    if (size !== field.size) field.resize(w, h, scale);
+    field.size = size;
+    field.useScene(opt.style);
+    field.ent = 1;
+    field.t = AT;
     if (gpu) {
-      const f = adopt(p);
-      for (; p.warm > 0; p.warm--) f.state?.step?.(1 / 12, (f.t += 1 / 12), f);
-      if (!f.frame(now, p.still ? 0 : Math.min(0.1, p.at ? (now - p.at) / 1000 : 1 / 15))) return;
-      p.t = f.t;
+      if (!field.compiled()) return false;
+      for (let i = 0; i < WARM; i++) field.state?.step?.(1 / 12, (field.t += 1 / 12), field);
     } else {
-      const f = p.field;
-      if (p.warm > 0) {
-        p.warm--;
-        // simulate only: the picture is not needed yet
-        f.renderer = { draw() {} };
-        f.frame(now, 1 / 12);
-        if (p.warm) return;
-        p.at = 0;
-      }
-      f.renderer = renderer;
-      f.frame(now, p.still ? 0 : Math.min(0.1, p.at ? (now - p.at) / 1000 : 1 / 15));
+      const { renderer } = field;
+      field.renderer = { draw() {} };
+      for (let i = 0; i < WARM; i++) field.frame(0, 1 / 12);
+      field.renderer = renderer;
     }
-    p.at = now;
-    const { pw, ph } = p.field || shared;
-    p.ctx.drawImage(stage, 0, 0, pw, ph, 0, 0, p.canvas.width, p.canvas.height);
-    p.drawn = true;
+    if (!field.frame(0, 0)) return false;
+    p.ctx.drawImage(canvas, 0, 0, field.pw, field.ph, 0, 0, p.canvas.width, p.canvas.height);
+    return true;
   }
 
-  function loop(now) {
-    raf = list.size ? requestAnimationFrame(loop) : 0;
+  function work() {
+    raf = 0;
     const t0 = performance.now();
-    const due = [...list.values()].filter((p) => p.visible && !(p.still && p.drawn) && (p.warm || now - p.at >= EVERY));
-    due.sort((a, b) => a.at - b.at);
+    const due = [...list.values()].filter((p) => p.due);
     for (const p of due) {
-      do step(p, now);
-      while (!gpu && p.warm && performance.now() - t0 < SLICE);
       if (performance.now() - t0 > SLICE) break;
+      try {
+        p.due = !draw(p);
+      } catch (e) {
+        p.due = false;
+        console.warn('Dithergrain: no preview.', e);
+      }
+      // still compiling: let the others start too
     }
+    wake();
+  }
+  function wake() {
+    if (!raf && [...list.values()].some((p) => p.due)) raf = requestAnimationFrame(work);
   }
 
   return {
-    add({ id, canvas, opt, w, h, width, height, still }) {
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
+    add({ id, canvas: cv, opt, w, h, width, height }) {
+      cv.width = width;
+      cv.height = height;
+      const ctx = cv.getContext('2d');
       ctx.imageSmoothingQuality = 'high';
-      const p = { canvas, ctx, w, h, warm: WARM, at: 0, visible: true, still, drawn: false };
-      p.opt = { ...opt, pointer: false, glass: false };
-      p.t = 40 + Math.random() * 20;
-      if (gpu) {
-        p.scale = Math.max(width / w, (CHAR * 2) / opt.cell);
-        p.states = new Map();
-      } else {
-        p.field = new Field(stage);
-        Object.assign(p.field.opt, p.opt);
-        p.field.resize(w, h, width / w);
-        p.field.useScene(opt.style);
-        p.field.t = p.t;
-      }
-      list.set(id, p);
-      if (!raf) raf = requestAnimationFrame(loop);
+      list.set(id, { canvas: cv, ctx, w, h, opt: { ...opt, pointer: false, glass: false }, due: true });
+      wake();
     },
-    show({ id, visible }) {
+    set({ id, opt }) {
       const p = list.get(id);
-      if (p) p.visible = visible;
+      if (!p) return;
+      Object.assign(p.opt, opt);
+      p.due = true;
+      wake();
     },
-    remove({ id }) {
-      list.delete(id);
+    async picture({ id, blob }) {
+      field.shot = await readPicture(id, blob);
+      for (const p of list.values()) if (p.opt.style === 'image') p.due = true;
+      wake();
     },
+    remove: ({ id }) => list.delete(id),
   };
 }

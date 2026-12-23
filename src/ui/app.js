@@ -6,7 +6,7 @@ import { FIELDS } from '../lib/data.js';
 import { api, useOnBattery, useIdle } from '../lib/env.js';
 import { sayGreeting, heldGreeting } from '../lib/greetings.js';
 import { setScale, uz } from '../lib/scale.js';
-import { timeField, fieldOpts } from '../lib/settings.js';
+import { fieldsOf, timeField, fieldOpts } from '../lib/settings.js';
 import { store } from '../lib/store.js';
 import { useNow } from '../lib/time.js';
 import { faceStyle } from '../lib/type.js';
@@ -234,7 +234,7 @@ function App(p) {
         { label: 'Play intro' },
       ]
         .concat(
-          FIELDS.map((f) => ({
+          fieldsOf(s).map((f) => ({
             label: `Field: ${f.title}`,
           })),
         )
@@ -245,7 +245,7 @@ function App(p) {
               label: `Open ${l.name}`,
             })),
         ),
-    [s.focus, s.links, edit],
+    [s.focus, s.links, edit, !!s.picture],
   );
   function pick(label) {
     setCmd(false);

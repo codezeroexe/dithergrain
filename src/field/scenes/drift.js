@@ -52,7 +52,7 @@ export default function (F) {
       const wind = t * 0.9,
         ent = F.ent,
         th = 0.62 - amt * 0.38,
-        pal = DRIFT[F.opt.scheme] || DRIFT.dusk;
+        pal = DRIFT[F.opt.palette.toLowerCase()] || DRIFT.dusk;
       // a quarter of the rows is worked out each frame: the fog moves less than a cell in four.
       // Previews run fewer, longer frames, so they take bigger shares
       const parts = fresh || dt > 0.07 ? 1 : dt > 0.04 ? 2 : 4;

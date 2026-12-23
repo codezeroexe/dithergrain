@@ -1,6 +1,7 @@
 import { createElement as h } from 'react';
 import * as D from '../../vendor/dithergrain.js';
 import { CLOCK_TEXT, CLOCK_CHANGE } from '../../lib/data.js';
+import { shrink } from '../../lib/picture.js';
 
 const LOGOS = [
   ['grain', 'Dithergrain'],
@@ -9,24 +10,6 @@ const LOGOS = [
   ['word', 'Word'],
   ['image', 'Your image'],
 ];
-
-function shrinkImage(file) {
-  return new Promise((ok, no) => {
-    const img = new Image(),
-      url = URL.createObjectURL(file);
-    img.onload = () => {
-      const k = Math.min(1, 320 / Math.max(img.width, img.height)),
-        c = document.createElement('canvas');
-      c.width = Math.round(img.width * k);
-      c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      ok({ src: c.toDataURL('image/png'), ratio: `${c.width} / ${c.height}` });
-    };
-    img.onerror = no;
-    img.src = url;
-  });
-}
 
 export function CenterTab({ s, set, p, row, group, opt, tog, pick, meter, face, btn }) {
   return [
@@ -156,9 +139,9 @@ export function CenterTab({ s, set, p, row, group, opt, tog, pick, meter, face, 
                     {
                       accept: 'image/*',
                       onFile(f) {
-                        shrinkImage(f).then(
+                        shrink(f, 320).then(
                           (r) => {
-                            set({ logoImage: r });
+                            set({ logoImage: { src: r.src, ratio: `${r.w} / ${r.h}` } });
                             p.toast('Logo set');
                           },
                           () => {
