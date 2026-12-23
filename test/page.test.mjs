@@ -371,6 +371,34 @@ test('Blur changes the glass over its whole range, and the glass ends in a hard 
   await done(p);
 });
 
+test('the corners of the glass are round or square, drawn with or without a graphics chip', async () => {
+  const p = await open({ field: 'koi', widgets: [], effects: 'Still', frost: 100 });
+  for (const chip of [false, true]) {
+    if (chip) {
+      await p.evaluate(() => localStorage.setItem('dg-gpu', 'anyway'));
+      await p.reload();
+      await p.waitForTimeout(2500);
+    }
+    // the top left corner of the search box's glass, and a part of its edge further along
+    const b = await p.locator('.search').boundingBox();
+    const shot = (dx) => p.screenshot({ clip: { x: b.x - 13 + dx, y: b.y - 13, width: 8, height: 8 } });
+    const before = [await shot(0), await shot(200)];
+    await settings(p);
+    await p.locator('.sfind').fill('rounded');
+    await p.locator('[role=switch][aria-label="Rounded corners"]').click();
+    await p.waitForTimeout(300);
+    assert.equal((await stored(p)).glassRound, chip);
+    await p.keyboard.press('Escape');
+    await p.keyboard.press('Escape');
+    await p.locator('.sheet').waitFor({ state: 'detached' });
+    await p.waitForTimeout(500);
+    assert.ok(!before[0].equals(await shot(0)), 'the corner changes');
+    assert.ok(before[1].equals(await shot(200)), 'the rest of the edge does not');
+  }
+  await p.evaluate(() => localStorage.removeItem('dg-gpu'));
+  await done(p);
+});
+
 test('what does not fit in the bar goes into More, and comes back up from there', async () => {
   const p = await open({ links: MANY });
   const n = await inBar(p);

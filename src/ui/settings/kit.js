@@ -13,6 +13,7 @@ const ALSO = {
   Tint: 'dark glass color',
   Grain: 'noise glass',
   'Behind text': 'blur glass pane',
+  'Rounded corners': 'square edge radius glass',
   Resolution: 'detail cell size',
   'Center piece': 'clock greeting logo',
   Hours: 'am pm 12 24',

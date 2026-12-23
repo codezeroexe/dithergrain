@@ -6,7 +6,7 @@ import { atlas, makeCanvas } from '../glyphs.js';
 import { LOOKS } from '../looks.js';
 import { rgb, sat } from '../math.js';
 import { introOf } from '../meta.js';
-import { blurs } from '../panes-look.js';
+import { blurs, cornerOf } from '../panes-look.js';
 import { Stage } from '../stage.js';
 import { HEAD, MAIN, RINGS } from './glsl.js';
 import { LAND } from './land.js';
@@ -546,7 +546,7 @@ export class GpuField extends Stage {
     const u = this.use('pane', [['S', a.t]], {
       RES: common.RES,
       FULL: [common.N[0] * common.FD, common.N[1] * common.FD],
-      RAD: 14 * d,
+      RAD: cornerOf(opt) * d,
       FROST: frost,
       TINTED: sat(opt.tint),
       NOISE: opt.noise,

@@ -100,7 +100,15 @@ export function BackgroundTab({ s, set, p, row, extra, group, patch, opt, tog, p
     const on = field === f.value;
     const empty = f.value === 'image' && !s.picture;
     // a still picture has no use for these
-    const look = without(fieldOpts(s, f.value, false), ['speed', 'pointer', 'press', 'frost', 'tint', 'noise']);
+    const look = without(fieldOpts(s, f.value, false), [
+      'speed',
+      'pointer',
+      'press',
+      'frost',
+      'tint',
+      'noise',
+      'round',
+    ]);
     return h(
       'button',
       {
@@ -244,6 +252,7 @@ export function BackgroundTab({ s, set, p, row, extra, group, patch, opt, tog, p
             : null,
           s.pane === 'glass' ? row('Tint', 'How dark the glass is', meter('tint', 0, 100, 5, percent, 'Tint')) : null,
           s.pane === 'glass' ? row('Grain', null, meter('glassGrain', 0, 100, 5, percent, 'Grain')) : null,
+          s.pane === 'glass' ? row('Rounded corners', null, tog('glassRound', 'Rounded corners')) : null,
         ]),
     group('Change by itself', [
       row(

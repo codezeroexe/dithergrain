@@ -92,6 +92,7 @@ const DEFAULTS = {
   frost: 60,
   tint: 30,
   glassGrain: 20,
+  glassRound: true,
   dateFmt: 'long',
   units: 'C',
   dayField: 'drift',
@@ -383,6 +384,7 @@ function fieldOpts(s, style, still) {
     frost: s.frost / 100,
     tint: s.tint / 100,
     noise: s.glassGrain / 100,
+    round: s.glassRound,
     align: s.align,
     press: s.press,
   };

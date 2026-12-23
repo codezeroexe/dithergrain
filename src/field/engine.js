@@ -2,6 +2,7 @@
 // the other one). A scene adds light to coarse cells, or to fine ones half their size, and the
 // engine picks a character for each and hands two small buffers to a renderer.
 import { BODY, COVER, G, SQ, SQS, atlas, makeCanvas, measureCover } from './glyphs.js';
+import { cornerOf } from './panes-look.js';
 import { fbm, hash, noise, rgb, sat, TH, TONE } from './math.js';
 import { introOf, sceneOf } from './meta.js';
 import { createGLRenderer } from './render-gl.js';
@@ -270,7 +271,7 @@ export class Field extends Stage {
         ? {
             panes: [...this.panes.values()],
             dpr: this.dpr,
-            radius: 14,
+            radius: cornerOf(opt),
             frost: sat(opt.frost),
             tint: sat(opt.tint),
             noise: opt.noise,

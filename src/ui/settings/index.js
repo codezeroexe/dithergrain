@@ -28,7 +28,7 @@ const TABS = {
 // what "Reset section" puts back; what you made yourself (shortcuts, widgets, a picture) stays
 const OWNS = {
   Background:
-    'field color colors palettes tints glows knobs amount density moonPhase pictureFit pictureInvert speed cell pointer press ripples pane frost tint glassGrain rotate dayField nightField dayAt nightAt',
+    'field color colors palettes tints glows knobs amount density moonPhase pictureFit pictureInvert speed cell pointer press ripples pane frost tint glassGrain glassRound rotate dayField nightField dayAt nightAt',
   Layout: 'uiScale align valign gap space focus showName hints btnFocus btnSettings',
   Center:
     'hero clock clockWeight clockStyle hours seconds heroSize greetLines greetFace greetWeight greetClock logoKind logoText logoFace logoWeight logoWord',

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Dithergrain Tab",
-  "version": "4.6.0",
+  "version": "4.6.1",
   "description": "A new tab made of grain: a live character field, a large clock, search with site shortcuts, and your bookmarks as a row of bracket buttons.",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
