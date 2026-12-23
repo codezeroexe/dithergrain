@@ -10,6 +10,9 @@ A new tab page for Chrome, Helium and other Chromium browsers, built from the Di
 3. Click **Load unpacked** and pick the unzipped folder (or the [`extension/`](extension) folder of this repo).
 4. Open a new tab.
 
+### Firefox
+`npm install && npm run build` writes a Firefox build to `dist/firefox`. Load it from `about:debugging`, This Firefox, **Load Temporary Add-on**, and pick its `manifest.json`. Needs Firefox 140 or later. This build passes the Mozilla add-ons linter but has not been run in Firefox yet.
+
 ## Screens
 
 **Koi pond**
@@ -33,7 +36,10 @@ A new tab page for Chrome, Helium and other Chromium browsers, built from the Di
 <img src="docs/screens/embers.webp" alt="Embers" width="100%">
 
 ## Repository
-- `extension/`: the extension as shipped in the latest release.
+- `src/`: the code. `field/` draws the background in a worker, `ui/` is the page and its settings, `widgets/` the widgets, `css/` one stylesheet per part.
+- `static/`: the page, fonts and icons.
+- `extension/`: the built Chromium extension, ready to load. Do not edit it: change `src/` and run `npm run build`.
+- `test/`: calendar rules, and the built extension driven in a real Chromium (`npm test`).
 - `docs/`: banner and screen previews.
 
 Fonts: Geist (SIL Open Font License, see `extension/fonts/OFL.txt`). The Helium and Chrome logo shapes used from v0.4.0 on come from GPL-3.0 sources and are trademarks of their owners.

@@ -1,0 +1,244 @@
+/* The settings sheet. */
+.sheetg {
+  position: fixed;
+  top: 12px;
+  bottom: 12px;
+  z-index: 50;
+  width: min(444px, calc(var(--vw) - 24px));
+}
+.sheetg.on-left {
+  left: 12px;
+}
+.sheetg.on-right {
+  right: 12px;
+}
+.sheetg > :is(div, span):not([class]) {
+  height: 100%;
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  height: calc(var(--vh) - 24px);
+  overflow: hidden;
+}
+.shead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 12px 14px 20px;
+}
+.shead h2 {
+  margin: 0 auto 0 0;
+  font: 500 20px/28px var(--font-sans);
+  letter-spacing: -0.03em;
+}
+.shead .op {
+  height: 28px;
+  font-size: 12.5px;
+}
+.sidx {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+}
+.sidx button {
+  height: 34px;
+  padding: 0 0 0 20px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: 400 13px/18px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.sidx button:not(:nth-child(3n)) {
+  box-shadow: inset -1px 0 0 var(--line-2);
+}
+.sidx button:nth-child(n + 4) {
+  border-top: 1px solid var(--line-2);
+}
+.sidx button:not(:nth-child(3n + 1)) {
+  padding-left: 14px;
+}
+.sidx button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.sidx button.on {
+  background: var(--ink);
+  color: var(--ground);
+}
+.sidx button:focus-visible {
+  outline-offset: -2px;
+}
+
+.sbody {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 28px;
+  min-height: 0;
+  padding: 20px 20px 32px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--gray-alpha-500) transparent;
+  scrollbar-width: thin;
+}
+.grp {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.grp h4 {
+  margin: 0;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line);
+  color: var(--soft);
+  font: 400 12px/16px var(--font-mono);
+}
+.card.pad {
+  padding: 10px 0;
+}
+.r {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 46px;
+  padding: 7px 0;
+  box-sizing: border-box;
+}
+.r + .r {
+  border-top: 1px solid var(--line-2);
+}
+.r.wide {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  padding: 11px 0;
+}
+.rl {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.rl b {
+  font: 500 13.5px/19px var(--font-sans);
+}
+.rl small {
+  color: var(--soft);
+  font: 400 12px/16px var(--font-sans);
+}
+.rc {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 76%;
+}
+.r.wide .rc {
+  justify-content: flex-start;
+  max-width: none;
+}
+.rc .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.r.wide .rc .row {
+  width: 100%;
+}
+.r.wide .rc .row .tin {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.rc > .meter,
+.rc > .mrow {
+  width: 236px;
+}
+.r.wide .rc > .meter,
+.r.wide .rc > .mrow {
+  width: 100%;
+}
+.r .off {
+  color: var(--soft);
+  font: 400 12px/16px var(--font-mono);
+}
+
+/* a picture per choice; the chosen one has its name filled */
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 8px;
+}
+.thumb {
+  display: grid;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--soft);
+  font: 400 12.5px/17px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.thumb .tp {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: var(--vw-ar, 16 / 10);
+  background: #000;
+}
+.thumb .tp canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.thumb .tp-bare {
+  padding: 10px 12px;
+  color: var(--ink);
+  font: 400 13px/18px var(--font-mono);
+}
+.thumb .tn {
+  padding: 6px 10px;
+}
+.thumb:hover {
+  box-shadow: inset 0 0 0 1px var(--soft);
+  color: var(--ink);
+}
+.thumb.on {
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.thumb.on .tn {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+/* while a slider is dragged only its own row stays, so the page can be seen */
+.sheet.peek {
+  background: transparent;
+  box-shadow: none;
+}
+.sheet.peek * {
+  visibility: hidden;
+}
+.sheet.peek .peeking,
+.sheet.peek .peeking * {
+  visibility: visible;
+}
+.sheet.peek .mreset:disabled {
+  visibility: hidden !important;
+}
+.sheet.peek .peeking {
+  margin-inline: -20px;
+  padding-inline: 20px;
+  border-color: transparent;
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--line);
+}

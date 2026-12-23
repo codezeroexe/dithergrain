@@ -1,0 +1,168 @@
+/* Shortcuts: a row along the top, or a block under the search. */
+.barg,
+.barg > *,
+.tb-wrap {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+.tb-wrap {
+  position: relative;
+  display: flex;
+}
+.bar-center .tb-wrap {
+  justify-content: center;
+}
+.bar-right .tb-wrap {
+  justify-content: flex-end;
+}
+/* a centered row centers on the page, not on what the date leaves over */
+.top.bar-center.has-info.has-bar > .gone:last-child {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+}
+.top.bar-center.info-right.has-info.has-bar > .gone:last-child {
+  right: 0;
+}
+.top.bar-center.info-left.has-info.has-bar > .gone:last-child {
+  left: 0;
+}
+.top.bar-center.has-info.has-bar .tb-wrap {
+  box-sizing: border-box;
+  padding: 0 min(280px, 22vw);
+}
+
+.tb {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  min-width: 0;
+  max-width: 100%;
+}
+.tb-row {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.tb-end {
+  margin-left: 8px;
+}
+.tb-row.measuring {
+  visibility: hidden;
+}
+.tb-end {
+  position: relative;
+  flex: none;
+}
+.bi {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.brk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  max-width: min(760px, calc(var(--vw) - 2 * var(--margin)));
+}
+.a-center .brk {
+  justify-content: center;
+}
+.a-right .brk {
+  justify-content: flex-end;
+}
+.links {
+  display: grid;
+  gap: 4px;
+  justify-items: inherit;
+}
+
+/* the brackets hug the word, and dig in as the pointer arrives */
+.bl {
+  padding: 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+.bl > span {
+  padding: 0 0.7ch;
+}
+.bl > s {
+  width: calc(var(--k, 0) * 1ch);
+}
+.bl > i:is(:first-child, :last-child) {
+  transform: none;
+}
+.bl > i {
+  color: var(--soft);
+}
+.bl:is(:hover, [aria-expanded='true']) > i {
+  color: var(--ink);
+}
+.bl:is(:hover, [aria-expanded='true']) > span {
+  background: var(--ink);
+  color: var(--ground);
+}
+.bl.still {
+  cursor: inherit;
+}
+.tb.edit,
+.tb.edit .tb-row,
+.brk.edit {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.edit .bi {
+  padding: 0 4px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: grab;
+}
+.edit .bi:active {
+  cursor: grabbing;
+}
+
+/* looks */
+:is(.tl-cells, .tl-plain, .tl-underline, .tl-index) .bl > :is(i, s),
+.tl-terminal .bl > :is(i, s) {
+  display: none;
+}
+:is(.tl-plain, .tl-underline, .tl-index, .tl-terminal) :is(.tb-row, .brk) {
+  gap: 4px 10px;
+}
+.tl-cells :is(.tb-row, .brk) {
+  gap: 0;
+}
+.tl-cells .bl {
+  margin-right: -1px;
+  padding: 0 6px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.tl-cells .bl:is(:hover, [aria-expanded='true']) {
+  background: var(--ink);
+}
+.tl-underline .bl > span {
+  padding: 0;
+  box-shadow: inset 0 -1px 0 var(--gray-alpha-500);
+}
+.tl-underline .bl {
+  margin: 0 6px;
+}
+.tl-underline .bl:hover > span {
+  background: none;
+  box-shadow: inset 0 -2px 0 var(--ink);
+  color: var(--ink);
+}
+.tl-terminal .bl {
+  font-family: var(--font-mono);
+}
+.tl-terminal .bl > span::before {
+  content: '>';
+  color: var(--faint);
+}
+.tl-index .bl {
+  font-variant-numeric: tabular-nums;
+}

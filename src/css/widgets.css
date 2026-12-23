@@ -1,0 +1,695 @@
+/* Widgets: squares of one unit on one grid. The glass under each comes from the field. */
+.wgrid,
+.wgrid-tray,
+.wghost {
+  --u: 168px;
+  --gp: 14px;
+  --g9: var(--soft);
+  --g6: var(--faint);
+  --l: var(--line);
+  --l2: var(--line-2);
+  color: var(--ink);
+  font: 400 14px/19px var(--font-sans);
+}
+.wgrid {
+  position: fixed;
+  z-index: 3;
+  display: flex;
+  gap: var(--gp);
+  pointer-events: none;
+}
+.wcol {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), var(--u));
+  grid-auto-flow: row dense;
+  grid-auto-rows: var(--u);
+  align-content: center;
+  gap: var(--gp);
+  pointer-events: auto;
+}
+.wgrid:is(.at-right, .at-left, .at-sides) {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.wgrid.at-right {
+  right: calc(var(--margin) / var(--fit, 1));
+}
+.wgrid.at-left {
+  left: calc(var(--margin) / var(--fit, 1));
+}
+.wgrid.at-sides {
+  right: calc(var(--margin) / var(--fit, 1));
+  left: calc(var(--margin) / var(--fit, 1));
+  justify-content: space-between;
+}
+.wgrid:is(.at-below, .at-above) {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.wgrid.at-below {
+  bottom: 92px;
+}
+.wgrid.at-above {
+  top: 92px;
+}
+.wgrid:is(.at-below, .at-above) .wcol {
+  grid-template: repeat(2, var(--u)) / none;
+  grid-auto-columns: var(--u);
+  grid-auto-flow: column dense;
+}
+.wmore {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  margin-top: 16px;
+  color: var(--soft);
+  font: 400 12px/16px var(--font-mono);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.wg {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 15px;
+  overflow: hidden;
+}
+.wg.M {
+  grid-column: span 2;
+}
+.wg.L {
+  grid-area: span 2 / span 2;
+}
+.wg.hid {
+  pointer-events: none;
+}
+.wgi {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.wgfx {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* the parts the designs are made of */
+.wg .hd {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: 8px;
+  overflow: hidden;
+  color: var(--soft);
+  font: 400 12.5px/16px var(--font-mono);
+  white-space: nowrap;
+}
+.wg .hd span:first-child {
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+}
+.wg .big {
+  font-size: 46px;
+  font-weight: var(--wbw, 550);
+  letter-spacing: -0.05em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.wg.L .big {
+  font-size: 76px;
+}
+.wg .wf {
+  font-family: inherit;
+}
+.wg .tab {
+  font-variant-numeric: tabular-nums;
+}
+.wg .ap {
+  margin-left: 0.25em;
+  color: var(--soft);
+  font: 400 0.3em var(--font-mono);
+  letter-spacing: 0;
+}
+.wg .m {
+  color: var(--soft);
+  font: 400 12.5px/17px var(--font-mono);
+}
+.wg .mi {
+  color: var(--ink);
+  font: 400 13px/17px var(--font-mono);
+}
+.wg .fill {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+}
+.wg .act {
+  align-self: flex-start;
+  padding: 4px 10px;
+  box-shadow: inset 0 0 0 1px var(--gray-alpha-500);
+  font: 400 12.5px/17px var(--font-mono);
+  cursor: pointer;
+}
+.wg .act:hover {
+  background: var(--ink);
+  color: var(--ground);
+}
+.wg .cells {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  border-top: 1px solid var(--line);
+}
+.wg .cells div {
+  padding: 7px 2px 0;
+  color: var(--soft);
+  font: 400 11.5px/15px var(--font-mono);
+  text-align: center;
+  white-space: nowrap;
+}
+.wg .cells div b {
+  display: block;
+  color: var(--ink);
+  font: 500 14px/19px var(--font-mono);
+}
+.wg .cells.v {
+  grid-auto-flow: row;
+}
+.wg .cells.v div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+  text-align: left;
+}
+.wg .cells.v div + div {
+  border-top: 1px solid var(--line-2);
+}
+.wg .bar {
+  position: relative;
+  flex: 1;
+  height: 5px;
+  background: var(--line);
+}
+.wg .bar i {
+  position: absolute;
+  inset-block: 0;
+  background: var(--ink);
+}
+.wg .dots {
+  display: grid;
+  gap: 3px;
+}
+.wg .dots i {
+  aspect-ratio: 1;
+  background: var(--line);
+}
+.wg .dots.sand i {
+  aspect-ratio: auto;
+}
+.wg .dots i:is(.f, .n) {
+  background: var(--ink);
+}
+.wg .dots i.n {
+  animation: cell 1.2s steps(1) infinite;
+}
+@keyframes cell {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.wg ul.td {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+.wg ul.td li {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  height: 30px;
+  border-bottom: 1px solid var(--line-2);
+  cursor: pointer;
+}
+.wg ul.td li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wg ul.td li i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  box-shadow: inset 0 0 0 1px var(--gray-alpha-500);
+  font: normal 400 11px/1 var(--font-mono);
+}
+.wg ul.td li.d {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+.wg ul.td li.d i {
+  background: var(--soft);
+  box-shadow: none;
+  color: var(--ground);
+}
+.wg :is(ul.td li em, .cx) {
+  padding: 0 2px;
+  color: var(--soft);
+  font-style: normal;
+  cursor: pointer;
+  opacity: 0;
+}
+.wg :is(ul.td li, .ev.city):hover :is(em, .cx) {
+  opacity: 1;
+}
+.wg ul.td li.blank {
+  border: 0;
+  pointer-events: none;
+}
+.wg ul.td li.add {
+  border: 0;
+  cursor: text;
+}
+.wg .tadd {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.wg .tadd::placeholder {
+  color: var(--soft);
+}
+.wterm {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--soft);
+  font: 400 13px/21px var(--font-mono);
+}
+.L .wterm {
+  line-height: 29px;
+}
+.wterm > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wterm > div[data-act] {
+  cursor: pointer;
+}
+.wterm b {
+  color: var(--ink);
+  font-weight: 400;
+}
+.wterm .blank {
+  color: var(--faint);
+}
+
+/* the timer's buttons */
+.wg .tb {
+  width: 100%;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.wg .tb span {
+  flex: 1;
+  padding: 6px 4px;
+  color: var(--soft);
+  font: 400 12.5px/16px var(--font-mono);
+  text-align: center;
+  cursor: pointer;
+}
+.wg .tb span + span {
+  box-shadow: inset 1px 0 0 var(--line);
+}
+.wg .tb span:is(.sel, :hover) {
+  color: var(--ink);
+}
+.wg .tb span.on {
+  flex: 1.4;
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.wg .cal {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(7, 1fr);
+}
+.wg .cal span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--soft);
+  font: 400 11.5px/1 var(--font-mono);
+}
+.wg.L .cal span {
+  font-size: 14px;
+}
+.wg .cal span.h {
+  color: var(--faint);
+}
+.wg .cal span.t {
+  background: var(--ink);
+  color: var(--ground);
+}
+.wg .cal span.e {
+  color: var(--ink);
+}
+.wg .cal span.e::after {
+  position: absolute;
+  right: 28%;
+  bottom: 1px;
+  left: 28%;
+  height: 2px;
+  background: currentColor;
+  content: '';
+}
+.wg .cal span.o {
+  color: var(--gray-alpha-500);
+}
+
+.wg .ev {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.wg .ev:last-child {
+  border: 0;
+}
+.wg .ev .m {
+  flex: none;
+  white-space: nowrap;
+}
+.wg .ev .et {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wg .cx {
+  position: absolute;
+  right: 0;
+  background: var(--ground);
+}
+.wg .ev.city {
+  position: relative;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.wg .cn {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.wg .cn .m {
+  overflow: hidden;
+  color: var(--ink);
+}
+.wg .cn .off {
+  color: var(--soft);
+  font-size: 11px;
+  line-height: 14px;
+}
+.wg .ct {
+  flex: none;
+  font: 400 15px/19px var(--font-mono);
+  white-space: nowrap;
+}
+.wg .addc {
+  cursor: pointer;
+}
+.wg .addc:not(:hover) .m {
+  color: var(--soft);
+}
+.wg .ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+.wg .ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wg .wc {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(11, 1fr);
+  align-content: space-between;
+  color: var(--gray-alpha-500);
+  font: 400 11.5px/1 var(--font-mono);
+  text-align: center;
+}
+.wg.L .wc {
+  font-size: 17px;
+}
+.wg .wc b {
+  color: var(--ink);
+  font-weight: var(--wbw, 550);
+}
+
+/* searching a city, inside the widget that asked */
+.csearch {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 15px;
+  background: var(--ground);
+}
+.csearch input {
+  padding: 0 30px 7px 0;
+  border: 0;
+  border-bottom: 1px solid var(--ink);
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 14px/18px var(--font-sans);
+}
+.csearch ul {
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.csearch li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 4px;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.csearch li:hover {
+  background: var(--ink);
+  color: var(--ground);
+}
+.csearch li small {
+  overflow: hidden;
+  opacity: 0.65;
+  font: 400 11px/19px var(--font-mono);
+  text-overflow: ellipsis;
+}
+.cclose {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: 400 11.5px/18px var(--font-mono);
+  cursor: pointer;
+}
+
+/* editing the layout */
+.is-edit .wg {
+  outline: 1px dashed var(--gray-alpha-500);
+  outline-offset: -1px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.is-edit .wgi {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.is-edit .wg.lifted {
+  opacity: 0.25;
+}
+.wslot {
+  outline: 1px dashed var(--line);
+  outline-offset: -1px;
+  pointer-events: auto;
+}
+.wslot.over,
+.is-edit .wg.over {
+  outline: 2px solid var(--ink);
+}
+.wedit {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(4, 27px);
+  height: 30px;
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.wedit button {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: inset 1px 0 0 var(--line);
+  color: var(--soft);
+  font: 400 12px/16px var(--font-mono);
+  cursor: pointer;
+}
+.wedit .wd-des {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  box-shadow: none;
+  color: var(--ink);
+}
+.wedit .wd-des span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wedit .wd-des i {
+  font-style: normal;
+}
+.wedit button:hover,
+.wedit button.on {
+  background: var(--ink);
+  color: var(--ground);
+}
+.wghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  background: var(--ground);
+  outline: 1px solid var(--ink);
+  pointer-events: none;
+}
+.wghost .wedit {
+  display: none;
+}
+
+.wgrid-tray {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  z-index: 40;
+  width: min(1100px, calc(var(--vw) - 40px));
+  transform: translateX(-50%);
+}
+.wtray {
+  padding: 14px 16px 10px;
+}
+.wtray-hd {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+  color: var(--soft);
+  font: 400 13px/18px var(--font-sans);
+}
+.wtray-hd b {
+  color: var(--ink);
+  font: 500 16px/22px var(--font-sans);
+}
+.wtray-act {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.wtray-list {
+  display: flex;
+  gap: 10px;
+  padding-bottom: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.wtile {
+  display: grid;
+  flex: none;
+  gap: 5px;
+  width: 108px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.wtile small {
+  overflow: hidden;
+  color: var(--soft);
+  font: 400 11px/14px var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wprev {
+  width: 108px;
+  height: 108px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.wprev .wg {
+  width: var(--u);
+  height: var(--u);
+  pointer-events: none;
+  transform: scale(0.643);
+  transform-origin: 0 0;
+}
+.wtile:hover .wprev {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}

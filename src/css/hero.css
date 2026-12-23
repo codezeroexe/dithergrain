@@ -1,0 +1,131 @@
+/* The center piece: clock, greeting or logo. */
+.hero {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  line-height: 1;
+}
+.clock {
+  align-items: baseline;
+  gap: 0.04em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+/* a big digit carries empty space on its left: pull the ink onto the margin */
+.main:not(.a-center, .a-right) .clock {
+  margin-left: -0.055em;
+}
+.clock .ampm {
+  position: relative;
+  top: -0.6em;
+  padding-bottom: 0.4em;
+  color: var(--soft);
+  font: 400 14px/20px var(--font-mono);
+  letter-spacing: 0;
+}
+.ddig {
+  display: inline-flex;
+}
+.ddig :is(.dgw, .dg, .sepc) {
+  display: inline-block;
+}
+.ddig :is(.dgw, .dg) {
+  text-align: center;
+}
+.ddig .sepc {
+  padding: 0 0.02em;
+}
+.dgd {
+  position: relative;
+  display: inline-block;
+}
+.dgd .dgc {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* split-flap digits */
+.flap {
+  position: relative;
+  display: inline-block;
+}
+.flap.go {
+  perspective: 4em;
+}
+.flap .fl {
+  transform-origin: 50% 50%;
+}
+.flap .fl.top {
+  clip-path: inset(0 0 50% 0);
+}
+.flap .fl.bot {
+  clip-path: inset(50% 0 0 0);
+}
+.flap.go .fl {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.flap.go .fl.top:first-child {
+  position: relative;
+  display: block;
+}
+.flap .fl.a {
+  z-index: 2;
+  animation: flap-out calc(var(--fd) * 0.5) cubic-bezier(0.55, 0, 0.85, 0.35) both;
+}
+.flap .fl.b {
+  z-index: 2;
+  animation: flap-in calc(var(--fd) * 0.5) calc(var(--fd) * 0.5) cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+@keyframes flap-out {
+  to {
+    transform: rotateX(-90deg);
+  }
+}
+@keyframes flap-in {
+  from {
+    transform: rotateX(90deg);
+  }
+}
+
+.hero.greet {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.main.a-center .hero.greet {
+  align-items: center;
+}
+.main.a-right .hero.greet {
+  align-items: flex-end;
+}
+.gline {
+  max-width: 18ch;
+  margin: 0;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.gline.one {
+  max-width: none;
+  white-space: nowrap;
+}
+.gtime {
+  display: inline-flex;
+  gap: 0.5ch;
+  margin: 0;
+  color: var(--soft);
+  font: 400 16px/24px var(--font-mono);
+  white-space: nowrap;
+}
+.logo-word {
+  max-width: 100%;
+  white-space: nowrap;
+}
+.logo-mark,
+.dglock {
+  display: block;
+}
