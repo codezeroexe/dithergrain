@@ -1,12 +1,23 @@
 // Runs a field: takes messages, keeps the frame loop, decides how often to draw. The worker and
 // the in-page fallback both use this, so there is one code path to get right.
-import { Field } from './engine.js';
 import { resetAtlases } from './glyphs.js';
+import { GpuField } from './gpu/field.js';
 
 const LIGHT_MS = 1000 / 30;
 
-export function createController(canvas) {
-  const field = new Field(canvas);
+// The graphics chip draws the field. A machine without one gets the lighter field of 4.0, worked out
+// on the processor and loaded only then.
+export async function createField(canvas, anyway) {
+  try {
+    return new GpuField(canvas, { anyway });
+  } catch {
+    const { Field } = await import('./engine.js');
+    return new Field(canvas);
+  }
+}
+
+export async function createController(canvas, { anyway } = {}) {
+  let field = await createField(canvas, anyway);
   let running = false;
   let still = false;
   let hidden = false;
@@ -14,6 +25,7 @@ export function createController(canvas) {
   let last = 0; // last frame drawn
   let tick = 0; // last display frame
   let queued = false;
+  let size = null;
 
   // The governor. A frame may use about half of a display frame; a scene that needs more is drawn
   // every second, third... display frame instead of missing them unevenly. If the display itself
@@ -30,12 +42,43 @@ export function createController(canvas) {
     const room = gov.display * 0.55;
     const want = Math.max(1, Math.ceil(gov.cost / room), gov.late > 0.6 ? Math.round(LIGHT_MS / gov.display) : 1);
     // slow down at once, speed up only with room to spare
+    // on a chip that cannot reach 60 fps, sample the scene more coarsely before dropping frames
+    if (want > gov.every && field.quality > 1 && gov.display * gov.every > 15) {
+      field.quality = 1;
+      field.gpuMs = gov.cost = gov.late = 0;
+      return;
+    }
     if (want > gov.every || gov.cost < room * (gov.every - 1) * 0.8) gov.every = Math.min(want, 8);
   }
 
+  // true once there is a picture
   function draw(now, dt) {
-    field.frame(now, dt);
+    try {
+      if (!field.frame(now, dt)) return false;
+    } catch (e) {
+      if (field.renderer?.kind !== 'gpu') throw e;
+      giveUp(e);
+      return false;
+    }
     last = now;
+    return true;
+  }
+
+  // a driver that refuses a shader: carry on with the processor's field, on the same canvas
+  async function giveUp(why) {
+    console.warn('Dithergrain: drawing without the graphics chip.', why);
+    const old = field;
+    old.W = 0;
+    const { Field } = await import('./engine.js');
+    const next = new Field(canvas);
+    Object.assign(next.opt, old.opt);
+    next.panes = old.panes;
+    next.fxTo = old.fxTo;
+    next.resize(size.w, size.h, size.dpr);
+    next.useScene(next.opt.style);
+    field = next;
+    play();
+    refresh();
   }
 
   let skip = 0;
@@ -48,12 +91,12 @@ export function createController(canvas) {
     if (++skip < gov.every) return;
     skip = 0;
     const t0 = performance.now();
-    draw(now, Math.min(0.1, last ? (now - last) / 1000 : 1 / 60));
-    if (!budget) govern(dt, performance.now() - t0);
+    const drawn = draw(now, Math.min(0.1, last ? (now - last) / 1000 : 1 / 60));
+    if (drawn && !budget) govern(dt, Math.max(performance.now() - t0, field.gpuMs || 0));
   }
 
   function play() {
-    if (hidden || !field.cols) return;
+    if (hidden || !field.W) return;
     if (still || field.opt.cap === 0) {
       stop();
       field.ent = 1;
@@ -73,11 +116,11 @@ export function createController(canvas) {
 
   // one frame, for a field that does not move
   function refresh() {
-    if (running || queued || hidden || !field.cols) return;
+    if (running || queued || hidden || !field.W) return;
     queued = true;
     requestAnimationFrame((now) => {
       queued = false;
-      if (!running) draw(now, 0);
+      if (!running && !draw(now, 0) && field.W) refresh();
     });
   }
 
@@ -85,12 +128,12 @@ export function createController(canvas) {
     const was = { ...field.opt };
     Object.assign(field.opt, o);
     const { opt } = field;
-    if (!field.cols) return;
+    if (!field.W) return;
     if (opt.cell !== was.cell) field.resize(field.W, field.H, field.dpr);
     if (opt.style !== was.style) {
       field.useScene(opt.style);
       if (!still && opt.cap) field.intro(1, performance.now());
-    } else if (opt.density !== was.density || opt.align !== was.align) field.scene.resize?.();
+    } else if (opt.density !== was.density || opt.align !== was.align) field.rearrange();
     if (opt.cap !== was.cap) play();
     refresh();
   }
@@ -98,6 +141,7 @@ export function createController(canvas) {
   const on = {
     start({ opt, w, h, dpr, reduced }) {
       still = reduced;
+      size = { w, h, dpr };
       Object.assign(field.opt, opt);
       field.resize(w, h, dpr);
       field.useScene(field.opt.style);
@@ -105,6 +149,7 @@ export function createController(canvas) {
     },
     set: ({ opt }) => set(opt),
     size({ w, h, dpr }) {
+      size = { w, h, dpr };
       field.resize(w, h, dpr);
       refresh();
     },
@@ -122,7 +167,7 @@ export function createController(canvas) {
       field.py = y;
       field.ptarget = inside ? 1 : 0;
     },
-    press: ({ x, y }) => field.scene?.press?.(x, y),
+    press: ({ x, y }) => field.press(x, y),
     pulse: ({ x, y, s }) => field.pulse(x, y, s, performance.now()),
     scatter: ({ x, y, cols, ink }) => running && field.scatter(x, y, cols, ink, performance.now()),
     intro({ k }) {
@@ -136,12 +181,20 @@ export function createController(canvas) {
     },
     fonts() {
       resetAtlases();
-      field.scene?.fonts?.();
+      field.resetFonts();
       refresh();
     },
     stats: (_, reply) =>
-      reply({ cost: gov.cost, every: gov.every, display: gov.display, running, renderer: field.renderer?.kind }),
+      reply({
+        cost: gov.cost,
+        gpu: field.gpuMs,
+        quality: field.quality,
+        every: gov.every,
+        display: gov.display,
+        running,
+        renderer: field.renderer?.kind,
+      }),
   };
 
-  return { handle: (m, reply) => on[m.type]?.(m, reply), field };
+  return { handle: (m, reply) => on[m.type]?.(m, reply) };
 }

@@ -19,14 +19,19 @@ const loaded = Promise.all(
 let main = null;
 let previews = null;
 
-self.onmessage = async ({ data: m }) => {
-  await loaded; // messages keep their order: each waits on the same promise
+async function handle(m) {
   if (m.type === 'preview') {
     if (!previews) resetAtlases();
-    previews ||= createPreviews();
-    previews[m.do](m);
+    previews ||= createPreviews(m.anyway);
+    (await previews)[m.do](m);
     return;
   }
-  if (m.type === 'start') main = createController(m.canvas);
+  if (m.type === 'start') main = await createController(m.canvas, m);
   main?.handle(m, (r) => self.postMessage(r));
+}
+
+// one after another, in the order they came
+let turn = loaded;
+self.onmessage = ({ data }) => {
+  turn = turn.then(() => handle(data)).catch((e) => console.error(e));
 };

@@ -55,15 +55,9 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);
  gl_FragColor=vec4(g,m*veil);}`;
 
 export function createGLRenderer(canvas) {
-  const gl = canvas.getContext('webgl', {
-    alpha: false,
-    antialias: false,
-    depth: false,
-    stencil: false,
-    preserveDrawingBuffer: false,
-    powerPreference: 'low-power',
-    desynchronized: false,
-  });
+  const look = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' };
+  // the second is a canvas the graphics chip's field already had, and gave up on
+  const gl = canvas.getContext('webgl', look) || canvas.getContext('webgl2');
   if (!gl) return null;
 
   const shader = (type, src) => {

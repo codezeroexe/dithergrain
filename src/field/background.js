@@ -2,7 +2,7 @@
 // the parts of the page, the pointer and the settings are.
 import { reduce } from '../lib/env.js';
 import { scan, watch, forgetInk } from './panes.js';
-import { INTRO, sceneOf } from './meta.js';
+import { introOf } from './meta.js';
 
 const RESCAN_MS = 120;
 
@@ -16,6 +16,9 @@ const dpr = () => Math.min(2, devicePixelRatio || 1);
 const zoomOf = () => window.DG_Z || 1;
 const size = () => ({ w: innerWidth, h: innerHeight, dpr: dpr() });
 
+// localStorage['dg-gpu'] = 'anyway' draws the full field without a graphics chip, very slowly: for tests
+const anyway = () => localStorage.getItem('dg-gpu') === 'anyway';
+
 const moves = () => !reduce.matches && opt.cap !== 0;
 
 async function connect(canvas) {
@@ -27,7 +30,7 @@ async function connect(canvas) {
   // an old browser: the same engine, on the page's own thread
   await document.fonts?.load('500 12px "Geist Mono"').catch(() => {});
   const { createController } = await import('./controller.js');
-  const c = createController(canvas);
+  const c = await createController(canvas, { anyway: anyway() });
   return (m) => c.handle(m, () => {});
 }
 
@@ -89,7 +92,7 @@ export const background = {
     canvas.setAttribute('aria-hidden', 'true');
     document.body.prepend(canvas);
     const link = await connect(canvas);
-    link({ type: 'start', opt, reduced: reduce.matches, ...size() });
+    link({ type: 'start', opt, reduced: reduce.matches, anyway: anyway(), ...size() });
     send = link;
     listen();
     rescan = watch(root, RESCAN_MS, measure);
@@ -112,7 +115,7 @@ export const background = {
     if (!moves()) return 0;
     const k = quick ? 0.5 : 1;
     send({ type: 'intro', k });
-    return INTRO[sceneOf(opt.style).name] * (opt.motion || 1) * k;
+    return introOf(opt.style) * (opt.motion || 1) * k;
   },
 
   // a ring of light
@@ -174,6 +177,7 @@ export function preview(canvas, o) {
       do: 'add',
       id,
       canvas: off,
+      anyway: anyway(),
       opt: o,
       w: Math.max(320, innerWidth),
       h: Math.max(240, innerHeight),
