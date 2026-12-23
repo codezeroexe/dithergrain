@@ -14,7 +14,8 @@ const WD = (() => {
     return x - Math.floor(x);
   };
   const transparent = (c) => !c || c === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(c);
-  const read = (c) => 0.72 * c.v + 0.28 * c.u;
+  // a picture fills along its own length once the figure stands; the rest reads top to bottom
+  const read = (c) => (c.in('.gr') ? 0.3 + 0.6 * c.L('.gr').u : 0.72 * c.v + 0.28 * c.u);
   const hd = (c) => (c.in('.hd') ? 0.06 * c.u + 0.02 : null);
   const ctr = (c, sel) => {
     const l = c.L(sel);

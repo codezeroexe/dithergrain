@@ -3,6 +3,8 @@ import * as React from 'react';
 import { findZones, KINDS } from './data.js';
 import { WD } from './dither.js';
 import { widgetHTML } from './render.js';
+import { BracketLink } from '../ui/bracket-link.js';
+import { Opt } from '../ui/controls.js';
 
 function CitySearch(p) {
   const st = useState(''),
@@ -102,7 +104,7 @@ function Widget(p) {
   return h(
     'div',
     {
-      className: `wg ${w.z} k-${w.k}${p.edit ? ' editing' : ''}${p.over ? ' over' : ''}${p.lift ? ' lifted' : ''}${p.show === false && !p.edit ? ' hid' : ''}`,
+      className: `wg ${w.z} k-${w.k}${p.edit ? ' editing' : ''}${p.sel ? ' sel' : ''}${p.lift ? ' lifted' : ''}${p.show === false && !p.edit ? ' hid' : ''}`,
       'data-object': pane || p.edit ? 'flush' : null,
       'data-leaving': want ? null : '',
       'data-snap': p.lift ? '' : null,
@@ -111,8 +113,22 @@ function Widget(p) {
       'data-idx': p.i,
       onPointerDown: p.edit
         ? (e) => {
-            if (e.button || e.target.closest('.wedit')) return;
-            p.grab(e, `move:${p.i}`);
+            if (e.button || e.target.closest('button')) return;
+            p.grab(e, w);
+          }
+        : null,
+      tabIndex: p.edit ? 0 : null,
+      'aria-label': p.edit ? `${KINDS[w.k].n}, ${des.find((d) => d[0] === w.d)[1]}, size ${w.z}` : null,
+      onKeyDown: p.edit
+        ? (e) => {
+            const z = e.key.toUpperCase();
+            if (e.key === 'Delete' || e.key === 'Backspace') p.remove();
+            else if (['S', 'M', 'L'].includes(z)) p.setZ(z);
+            else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') p.nudge(-1);
+            else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') p.nudge(1);
+            else if (e.key === 'Enter') p.select();
+            else return;
+            e.preventDefault();
           }
         : null,
     },
@@ -125,87 +141,186 @@ function Widget(p) {
     p.adding ? h(CitySearch, { close: p.closeAdd, pick: p.pickCity }) : null,
     p.edit
       ? h(
-          'div',
-          { className: 'wedit' },
+          'button',
+          { type: 'button', className: 'wx', title: 'Remove', 'aria-label': 'Remove', onClick: p.remove },
+          '\u00d7',
+        )
+      : null,
+    p.edit
+      ? h(
+          'button',
+          {
+            type: 'button',
+            className: 'wsize',
+            title: `Size ${w.z}. Drag to change`,
+            'aria-label': `Size ${w.z}, next size`,
+            onPointerDown: p.stretch,
+          },
           h(
-            'button',
-            { type: 'button', className: 'wd-des', title: 'Next design', onClick: p.cycleD },
-            h('span', null, des.find((d) => d[0] === w.d)[1]),
-            h('i', null, des.length > 1 ? '\u203a' : ''),
+            'svg',
+            { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': true },
+            h('path', {
+              d: 'M11 4.5V11H4.5M11 11L1.5 1.5M1 6V1h5',
+              fill: 'none',
+              stroke: 'currentColor',
+              strokeWidth: 1.5,
+            }),
           ),
-          ['S', 'M', 'L'].map((z) =>
-            h(
-              'button',
-              {
-                key: z,
-                type: 'button',
-                className: `wd-z${w.z === z ? ' on' : ''}`,
-                title: `Size ${z}`,
-                onClick() {
-                  p.setZ(z);
-                },
-              },
-              z,
-            ),
-          ),
-          h('button', { type: 'button', className: 'wd-x', title: 'Remove', onClick: p.remove }, '\u00d7'),
         )
       : null,
   );
 }
 
-// the panel of every widget, to drag onto the page while editing
-function Tray(p) {
-  const items = [];
-  Object.keys(KINDS).forEach((k) => {
-    KINDS[k].d.forEach((d) => {
-      items.push({ k, d: d[0], n: `${KINDS[k].n} \u00b7 ${d[1]}` });
-    });
-  });
+const SPAN = { S: [1, 1], M: [2, 1], L: [2, 2] };
+const AREA = { S: 1, M: 2, L: 4 };
+
+// the squares of the grid, as they are taken now, and what the widget in hand would add
+function RoomMap({ used, total, cols, plus }) {
   return h(
-    'div',
-    { className: 'wtray', 'data-object': '', 'data-own-glass': '' },
+    'span',
+    { className: 'map', style: { gridTemplateColumns: `repeat(${cols}, 7px)` }, 'aria-hidden': true },
+    Array.from({ length: total }, (_, i) => h('i', { key: i, className: i < used ? 'f' : i < used + plus ? 'n' : '' })),
+  );
+}
+
+// Every widget there is: the kind on the left, its designs on the right at the size they will have.
+// With a widget of the page selected, the same panel changes that one instead of adding.
+function Picker(p) {
+  const { kind, size, sel } = p;
+  const des = KINDS[kind].d;
+  const used = p.list.reduce((n, w) => n + AREA[w.z], 0);
+  const free = p.total - used;
+  const fits = AREA[size] <= free;
+  const [hot, setHot] = useState(null);
+  const [cw, ch] = SPAN[size].map((n) => n * 168 + (n - 1) * 14);
+  const wide = size !== 'S' && des.length < 3;
+  const box = wide ? 350 : 216;
+  const k = Math.min(1, (box - (size === 'S' ? 24 : 0)) / cw);
+  const frameH = wide ? (size === 'L' ? 230 : 168) : size === 'S' ? 192 : Math.max(128, ch * k);
+  const scale = wide && size === 'L' ? frameH / ch : k;
+  return h(
+    'section',
+    {
+      className: 'wpick surface',
+      role: 'dialog',
+      'aria-label': 'Widgets',
+      style: p.style,
+      'data-object': '',
+      'data-own-glass': '',
+    },
     h(
-      'div',
-      { className: 'wtray-hd' },
-      h('b', null, 'Widgets'),
-      h('span', null, 'Drag a widget onto a free square or onto another widget. Click to add at the end.'),
+      'header',
+      null,
+      h('h2', null, 'Widgets'),
       h(
-        'div',
-        { className: 'wtray-act' },
-        h('button', { type: 'button', className: 'sbtn', onClick: p.cancel }, 'Cancel'),
-        h('button', { type: 'button', className: 'sbtn on', onClick: p.save }, 'Save layout'),
+        'span',
+        { className: 'wroom' },
+        `${used} of ${p.total} squares`,
+        h(RoomMap, { used, total: p.total, cols: p.cols, plus: hot && !sel ? AREA[size] : 0 }),
       ),
     ),
     h(
-      'div',
-      { className: 'wtray-list' },
-      items.map((it) =>
-        h(
-          'div',
+      'nav',
+      { className: 'wkinds', role: 'tablist', 'aria-label': 'Widgets' },
+      Object.keys(KINDS).map((id) => {
+        const n = p.list.filter((w) => w.k === id).length;
+        return h(
+          'button',
           {
-            key: it.k + it.d,
-            className: 'wtile',
-            onPointerDown(e) {
-              if (e.button) return;
-              p.grab(e, `new:${it.k}:${it.d}`, () => {
-                p.add(it.k, it.d);
-              });
-            },
+            key: id,
+            type: 'button',
+            role: 'tab',
+            'aria-selected': id === kind,
+            className: id === kind ? 'on' : '',
+            title: n ? `${n} on the page` : null,
+            onClick: () => p.setKind(id),
           },
-          h(
-            'div',
-            { className: 'wprev' },
-            h('div', {
-              className: 'wg S',
-              dangerouslySetInnerHTML: { __html: widgetHTML({ k: it.k, d: it.d, z: 'S' }, p.s, p.now, p.fc, p.ics) },
-            }),
-          ),
-          h('small', null, it.n),
-        ),
+          KINDS[id].n,
+          n ? h('small', null, n) : null,
+        );
+      }),
+    ),
+    h(
+      'div',
+      { className: 'wshow' },
+      h(
+        'div',
+        { className: 'wbar' },
+        h('span', null, sel ? 'Change this widget' : fits ? 'Add to the page' : `No room for size ${size}`),
+        h(Opt, {
+          label: 'Size',
+          value: size,
+          options: ['S', 'M', 'L'].map((v) => ({ v, label: v })),
+          onChange: p.setSize,
+        }),
       ),
+      h(
+        'div',
+        { className: `wcards${wide ? ' one' : ''}` },
+        des.map(([d, name]) => {
+          const on = sel && sel.k === kind && sel.d === d;
+          const add = () => (sel ? p.change({ d }) : fits && p.add(kind, d));
+          return h(
+            'div',
+            {
+              key: d,
+              className: `wcard${on ? ' on' : ''}`,
+              onPointerEnter() {
+                setHot(d);
+                p.hover(!sel && fits ? { k: kind, d, z: size, n: name } : null);
+              },
+              onPointerLeave() {
+                setHot(null);
+                p.hover(null);
+              },
+              onPointerDown(e) {
+                if (e.button || e.target.closest('button')) return;
+                if (sel || !fits) {
+                  if (sel) add();
+                  return;
+                }
+                p.grab(e, { id: `w${Date.now()}`, k: kind, d, z: size }, add);
+              },
+            },
+            h(
+              'div',
+              { className: 'wframe', style: { height: `${frameH}px` } },
+              h('div', {
+                className: `wg ${size}`,
+                style: { width: `${cw}px`, height: `${ch}px`, zoom: scale },
+                dangerouslySetInnerHTML: {
+                  __html: `<div class="wgi">${widgetHTML({ k: kind, d, z: size }, p.s, p.now, p.fc, p.ics)}</div>`,
+                },
+              }),
+            ),
+            h(
+              'div',
+              { className: 'wcap' },
+              h('span', null, name),
+              on
+                ? h('em', null, 'In use')
+                : fits || sel
+                  ? h(
+                      BracketLink,
+                      { size: 'sm', onClick: add, title: `${sel ? 'Use' : 'Add'} ${name}` },
+                      sel ? 'Use' : 'Add',
+                    )
+                  : null,
+            ),
+          );
+        }),
+      ),
+    ),
+    h(
+      'footer',
+      null,
+      h('p', null, sel ? 'Drag its corner to resize, drag it to move.' : 'Drag one where you want it, or press Add.'),
+      sel ? h('button', { type: 'button', className: 'sbtn', onClick: p.removeSel }, 'Remove') : null,
+      h('button', { type: 'button', className: 'sbtn', disabled: !p.canUndo, onClick: p.undo }, 'Undo'),
+      h('button', { type: 'button', className: 'sbtn', onClick: p.cancel }, 'Cancel'),
+      h('button', { type: 'button', className: 'sbtn on', onClick: p.save }, 'Save layout'),
     ),
   );
 }
 
-export { CitySearch, Widget, Tray };
+export { CitySearch, Widget, Picker };

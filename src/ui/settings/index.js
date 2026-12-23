@@ -25,7 +25,7 @@ const TABS = {
   Data: DataTab,
 };
 
-const SHEET_W = 444;
+const SHEET_W = 616;
 
 // how much of these parts a strip of the window would cover
 function covered(sel, x0, x1) {
@@ -101,9 +101,27 @@ export function Settings(p) {
         onPointerDown: peek,
       },
       h(
-        'header',
-        { className: 'shead' },
+        'div',
+        { className: 'srail' },
         h('h2', null, 'Settings'),
+        h(
+          'nav',
+          { className: 'sidx', role: 'tablist', 'aria-label': 'Sections' },
+          Object.keys(TABS).map((k) =>
+            h(
+              'button',
+              {
+                key: k,
+                type: 'button',
+                role: 'tab',
+                'aria-selected': cur === k,
+                className: cur === k ? 'on' : '',
+                onClick: () => jump(k),
+              },
+              k,
+            ),
+          ),
+        ),
         h(Opt, {
           label: 'Detail',
           value: s.advanced ? 'adv' : 'simple',
@@ -113,40 +131,31 @@ export function Settings(p) {
           ],
           onChange: (v) => set({ advanced: v === 'adv' }),
         }),
-        h(
-          'button',
-          { type: 'button', className: 'px', 'aria-label': 'Close settings', title: 'Close (Esc)', onClick: onClose },
-          h(
-            'svg',
-            { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': true },
-            h('path', {
-              d: 'M2.5 2.5l7 7M9.5 2.5l-7 7',
-              stroke: 'currentColor',
-              strokeWidth: 1.4,
-              strokeLinecap: 'square',
-            }),
-          ),
-        ),
       ),
       h(
-        'nav',
-        { className: 'sidx', role: 'tablist', 'aria-label': 'Sections' },
-        Object.keys(TABS).map((k) =>
+        'section',
+        { className: 'sbody', ref: body, 'aria-label': cur },
+        h(
+          'header',
+          { className: 'shead' },
+          h('h2', null, cur),
           h(
             'button',
-            {
-              key: k,
-              type: 'button',
-              role: 'tab',
-              'aria-selected': cur === k,
-              className: cur === k ? 'on' : '',
-              onClick: () => jump(k),
-            },
-            k,
+            { type: 'button', className: 'px', 'aria-label': 'Close settings', title: 'Close (Esc)', onClick: onClose },
+            h(
+              'svg',
+              { viewBox: '0 0 12 12', width: 14, height: 14, 'aria-hidden': true },
+              h('path', {
+                d: 'M2 2l8 8M10 2l-8 8',
+                stroke: 'currentColor',
+                strokeWidth: 1.2,
+                strokeLinecap: 'square',
+              }),
+            ),
           ),
         ),
+        h(TABS[cur], { key: cur, ...kit(p) }),
       ),
-      h('section', { className: 'sbody', ref: body, 'aria-label': cur }, h(TABS[cur], { key: cur, ...kit(p) })),
     ),
   );
 }

@@ -77,7 +77,7 @@
   padding-right: 160px;
 }
 .name {
-  font: 400 20px/24px var(--font-serif);
+  font: 400 23px/26px var(--font-serif);
   letter-spacing: -0.035em;
 }
 .keys {
@@ -85,7 +85,7 @@
   align-items: center;
   gap: 6px;
   color: var(--soft);
-  font: 400 12px/18px var(--font-mono);
+  font: 400 13px/20px var(--font-sans);
   white-space: pre;
 }
 @media (max-width: 860px) {
@@ -130,7 +130,7 @@
   position: fixed;
   right: var(--margin);
   bottom: calc(var(--margin) - 8px);
-  z-index: 30;
+  z-index: 3;
   width: auto;
 }
 .pill {
@@ -142,8 +142,8 @@
 .o-ib {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 0;
   border-radius: 0;

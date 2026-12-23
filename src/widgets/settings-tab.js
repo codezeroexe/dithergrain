@@ -1,5 +1,6 @@
 import { createElement as h, useState } from 'react';
 import { allow, REFUSED } from '../lib/permissions.js';
+import { PageMap } from '../ui/settings/looks.js';
 import { CALENDAR_URL, icsList } from './calendar.js';
 
 // the calendar's address, from its secret iCal link
@@ -29,9 +30,10 @@ export function WidgetsTab({ s, set, p, row, group, btn, tog, opt, face, meter }
     setTimeout(() => dispatchEvent(new Event('dg-wedit')), 50);
   }
   return [
-    group('Widgets', [
+    group('', [
       row('Show widgets', null, tog('widgetsOn', 'Show widgets')),
       row('Layout', `${s.widgets.length} on the page. Drag, add, resize`, btn('Edit layout', edit)),
+      s.widgetsOn && s.widgets.length ? h(PageMap, { key: 'map', watch: s.widgets, onClick: edit }) : null,
       row('Big type', null, face('widgetFace', [{ v: 'main', label: 'Main clock font' }])),
       row(
         'Big type weight',
