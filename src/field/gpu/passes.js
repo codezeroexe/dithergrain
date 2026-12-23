@@ -120,21 +120,23 @@ void main(){vec2 u=gl_FragCoord.xy/N;vec3 c=texture(S,u).rgb*.227;
 // a pane: frameless, tinted, its edge melting into the field; it arrives cell by cell in an
 // ordered dither, like everything else on the page
 export const PANE = `${TOP}
-uniform sampler2D S;uniform vec2 RES,FULL;uniform vec4 BOX;uniform float RAD,SOFT,FROST,TINTED,NOISE,ON,FD;
+uniform sampler2D S;uniform vec2 RES,FULL;uniform vec4 BOX;uniform float RAD,FROST,TINTED,NOISE,ON,FD;
 float bayer2(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}
 float bayer(vec2 a){return bayer2(a*.5)*.25+bayer2(a);}
 void main(){vec2 p=vec2(gl_FragCoord.x,RES.y-gl_FragCoord.y);
  vec2 c=(BOX.xy+BOX.zw)*.5,h=(BOX.zw-BOX.xy)*.5;float rad=min(RAD,min(h.x,h.y));
  vec2 q=abs(p-c)-h+rad;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-rad;
- float m=1.-smoothstep(-SOFT,SOFT*.35,d);
+ float m=clamp(.5-d,0.,1.); // a hard edge, smooth over one pixel only
  if(ON<1.&&bayer(p/FD)>=ON)m=0.;
  if(m<=0.)discard;
  vec3 b=texture(S,p/FULL).rgb;
  b*=1.9-1.25*TINTED;
  float l=max(b.r,max(b.g,b.b));b*=1./(1.+l*(1.6+5.*TINTED)); // light under text stays dark enough to read it
- vec3 g=b+vec3(.018,.019,.022)*(1.+FROST);
- float n=fract(sin(dot(floor(p),vec2(12.9898,78.233)))*43758.5453)-.5;g+=n*NOISE*.07;
- o=vec4(g,m*(.86+.14*FROST));}`;
+ // no blur is clear glass: the characters stay, only darker; they are gone from a third of the way
+ float veil=mix(.42+.4*TINTED,1.,smoothstep(0.,.34,FROST));
+ vec3 g=b*smoothstep(0.,.34,FROST)+vec3(.018,.019,.022)*(1.+FROST);
+ float n=fract(sin(dot(floor(p),vec2(12.9898,78.233)))*43758.5453)-.5;g+=n*NOISE*(.03+.17*NOISE);
+ o=vec4(g,m*veil);}`;
 
 // ---- the clock's grains: one character each, over the glass ----------------------------------
 export const BITS_VERT = `#version 300 es

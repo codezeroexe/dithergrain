@@ -20,7 +20,6 @@ import { safeUrl, domain } from './url.js';
 // Every setting and what a new install starts with. A stored value is kept only if its key is here.
 const DEFAULTS = {
   v: 2,
-  hideMore: false,
   searchPanel: 'Match',
   searchSites: 'Match',
   field: 'night',
@@ -109,7 +108,6 @@ const DEFAULTS = {
   findHist: false,
   findClosed: false,
   findLive: false,
-  advanced: false,
   logoFace: 'pixel',
   logoWord: true,
   userName: '',
@@ -118,6 +116,9 @@ const DEFAULTS = {
   tile: 'S',
   linksPlace: 'top',
   linksAlign: 'auto',
+  linksMax: 0, // how many shortcuts show at most; 0: as many as fit
+  linksRows: 1,
+  linksMore: 'always',
   infoSide: 'right',
   links: [
     { name: 'Mail', url: 'https://mail.google.com' },
@@ -142,6 +143,7 @@ function cleanLinks(list) {
     if (!url) return;
     const o = { name: String(l.name || domain(url)).slice(0, 60), url };
     if (typeof l.bid === 'string' && /^[\w-]{1,40}$/.test(l.bid)) o.bid = l.bid;
+    if (o.bid && l.own === true) o.own = true;
     out.push(o);
   });
   return out;
@@ -254,7 +256,7 @@ const ONE_OF = {
   searchStyle: SEARCH_STYLES,
   searchPanel: ['Match', ...PANEL_STYLES],
   searchSites: ['Match', ...PANEL_STYLES],
-  searchPlace: ['with', 'top', 'center', 'bottom'],
+  searchPlace: ['with', 'top', 'bottom'],
   searchAlign: ['left', 'center', 'right'],
   searchSize: ['S', 'M', 'L'],
   engine: Object.keys(ENGINES),
@@ -269,6 +271,8 @@ const ONE_OF = {
   space: Object.keys(SPACE),
   tile: ['S', 'M', 'L'],
   linksPlace: ['top', 'center'],
+  linksRows: [1, 2, 3],
+  linksMore: ['always', 'needed'],
   linksAlign: ['auto', 'left', 'center', 'right'],
   color: ['mono', 'color'],
   pictureFit: ['fill', 'fit'],
@@ -305,6 +309,9 @@ function migrate(s, raw = s) {
   if (s.clockStyle === 'type') s.clockStyle = 'roll';
   // 3.0.3: each ball scene became a background
   if (s.field === 'ball' && raw?.ballStyle && raw.ballStyle !== 'bayer') s.field = `ball-${raw.ballStyle}`;
+  // 4.6: More has a choice of its own, and a block of shortcuts keeps its rows
+  if (raw?.hideMore === true && raw.linksMore == null) s.linksMore = 'needed';
+  if (raw?.linksPlace === 'center' && raw.linksRows == null) s.linksRows = 3;
   // 4.5: Drift's scheme became its palette
   if (typeof raw?.driftScheme === 'string' && !raw.palettes) {
     const name = raw.driftScheme[0]?.toUpperCase() + raw.driftScheme.slice(1);
@@ -314,6 +321,8 @@ function migrate(s, raw = s) {
   for (const k of ['field', 'dayField', 'nightField']) if (s[k] === 'image' && !s.picture) s[k] = DEFAULTS[k];
   if (!/^\d\d:\d\d$/.test(s.dayAt)) s.dayAt = DEFAULTS.dayAt;
   if (!/^\d\d:\d\d$/.test(s.nightAt)) s.nightAt = DEFAULTS.nightAt;
+  s.linksMax = Math.max(0, Math.min(20, Math.round(s.linksMax)));
+  s.uiScale = Math.max(60, Math.min(140, s.uiScale));
   s.cell = Math.max(8, Math.min(22, Math.round(s.cell)));
   s.v = DEFAULTS.v;
   return s;

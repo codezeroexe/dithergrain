@@ -36,26 +36,39 @@
 }
 
 .tb {
-  display: flex;
-  align-items: center;
-  width: max-content;
+  position: relative;
   min-width: 0;
   max-width: 100%;
 }
 .tb-row {
   display: flex;
-  gap: 20px;
+  gap: 4px 20px;
   min-width: 0;
 }
-.tb-row:not(:empty) + .tb-end {
-  margin-left: 20px;
+:is(.tall, .edit) > .tb-row {
+  flex-wrap: wrap;
+}
+.bar-center .tb-row,
+.a-center .tb-row {
+  justify-content: center;
+}
+.bar-right .tb-row,
+.a-right .tb-row {
+  justify-content: flex-end;
 }
 .tb-row.measuring {
   visibility: hidden;
 }
-.tb-end {
-  position: relative;
-  flex: none;
+/* every button at its natural size, only to be measured */
+.tb > .tb-ruler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
 }
 .bi {
   display: flex;
@@ -63,23 +76,14 @@
   align-items: center;
   gap: 2px;
 }
-.brk {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 20px;
-  max-width: min(760px, calc(var(--vw) - 2 * var(--margin)));
+.main .tb-wrap {
+  max-width: 760px;
 }
-.a-center .brk {
+.main.a-center .tb-wrap {
   justify-content: center;
 }
-.a-right .brk {
+.main.a-right .tb-wrap {
   justify-content: flex-end;
-}
-.links {
-  display: grid;
-  gap: 4px;
-  justify-items: inherit;
 }
 
 /* the brackets hug the word, and dig in as the pointer arrives */
@@ -114,10 +118,7 @@
 .bl.still {
   cursor: inherit;
 }
-.tb.edit,
-.tb.edit .tb-row,
-.brk.edit {
-  flex-wrap: wrap;
+.edit > .tb-row {
   gap: 8px;
 }
 .edit .bi {
@@ -134,14 +135,11 @@
 .tl-terminal .bl > :is(i, s) {
   display: none;
 }
-:is(.tl-plain, .tl-underline, .tl-index, .tl-terminal) :is(.tb-row, .brk) {
+:is(.tl-plain, .tl-underline, .tl-index, .tl-terminal) .tb-row {
   gap: 4px 14px;
 }
-.tl-cells :is(.tb-row, .brk) {
-  gap: 0;
-}
-.tl-cells .tb-row + .tb-end {
-  margin-left: 0;
+.tl-cells .tb-row {
+  gap: 4px 0;
 }
 .tl-cells .bl {
   margin-right: -1px;

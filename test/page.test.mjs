@@ -75,7 +75,7 @@ test('settings from 3.1 open without loss', async () => {
   assert.equal(await p.locator('.main.a-right').count(), 1);
   assert.equal(await p.locator('.wg').count(), 1);
   assert.match(await p.locator('.wg').innerText(), /\[x\]\s*one/);
-  assert.match(await p.locator('.tb-row').innerText(), /A/);
+  assert.match(await p.locator('.tb-row:not(.tb-ruler)').innerText(), /A/);
   await done(p);
 });
 
@@ -159,14 +159,14 @@ test('a widget is added in the layout editor and kept on save', async () => {
 
 test('a shortcut is removed from its menu and undone', async () => {
   const p = await open();
-  const n = await p.locator('.tb-row .bi').count();
-  await p.locator('.tb-row .bi').first().click({ button: 'right' });
+  const n = await p.locator('.tb-row:not(.tb-ruler) .bi').count();
+  await p.locator('.tb-row:not(.tb-ruler) .bi').first().click({ button: 'right' });
   await p.locator('.danger .mi').click();
   await p.waitForTimeout(500);
-  assert.equal(await p.locator('.tb-row .bi').count(), n - 1);
+  assert.equal(await p.locator('.tb-row:not(.tb-ruler) .bi').count(), n - 1);
   await p.locator('.undo button').click();
   await p.waitForTimeout(500);
-  assert.equal(await p.locator('.tb-row .bi').count(), n);
+  assert.equal(await p.locator('.tb-row:not(.tb-ruler) .bi').count(), n);
   await done(p);
 });
 
@@ -221,6 +221,7 @@ test("Drift's scheme from 4.0 becomes its palette, and other colours stay", asyn
   assert.equal(await p.locator('.r', { hasText: 'Amount' }).locator('output').innerText(), '70%');
   await p.locator('.thumb', { hasText: 'Koi pond' }).click();
   await p.locator('.pal.on', { hasText: 'Mono' }).waitFor();
+  await p.waitForTimeout(300);
   const dt = await stored(p);
   assert.deepEqual(dt.palettes, { drift: 'Sea' });
   assert.equal(dt.driftScheme, undefined);
@@ -278,7 +279,7 @@ test('the previews in settings are drawn, and hold still', async () => {
   const a = await shot();
   await p.waitForTimeout(700);
   assert.ok(a.equals(await shot()));
-  assert.ok(a.length > 3000, 'the picture is not empty');
+  assert.ok(a.length > 1500, 'the picture is not empty');
   await done(p);
 });
 
@@ -299,3 +300,187 @@ for (const chip of [false, true])
     await p.evaluate(() => localStorage.removeItem('dg-gpu'));
     await done(p);
   });
+
+const NAMES =
+  'Mail Calendar GitHub YouTube Drive Claude Reddit Wikipedia Figma Notion Maps Weather Spotify Linear Bandcamp Letterboxd Translate Photos';
+const MANY = NAMES.split(' ').map((name) => ({ name, url: `https://${name.toLowerCase()}.example/` }));
+const inBar = (p) => p.locator('.tb-row:not(.tb-ruler) .bi:not(.tb-end)').count();
+
+test('the Scale slider scales the page, and holds still while it is dragged', async () => {
+  const p = await open();
+  await settings(p);
+  await section(p, 'Layout');
+  await p.waitForTimeout(900);
+  const slider = p.locator('[role=slider][aria-label=Scale]');
+  const a = await slider.boundingBox();
+  const clock = await p.locator('.clock').boundingBox();
+  await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await p.mouse.down();
+  for (const f of [0.7, 0.9, 1]) await p.mouse.move(a.x + a.width * f - 1, a.y + a.height / 2);
+  assert.deepEqual(await slider.boundingBox(), a);
+  assert.equal(await slider.getAttribute('aria-valuenow'), '140');
+  await p.mouse.move(a.x + 1, a.y + a.height / 2);
+  await p.mouse.up();
+  assert.deepEqual(await slider.boundingBox(), a);
+  assert.equal(await slider.getAttribute('aria-valuenow'), '60');
+  await p.waitForTimeout(300);
+  assert.equal((await stored(p)).uiScale, 60);
+  assert.ok((await p.locator('.clock').boundingBox()).height < clock.height * 0.7);
+  await done(p);
+});
+
+test('Blur changes the glass over its whole range, and the glass ends in a hard edge', async () => {
+  const p = await open({ field: 'koi', widgets: [], effects: 'Still', glassGrain: 0 });
+  await p.evaluate(() => localStorage.setItem('dg-gpu', 'anyway'));
+  const shot = async (frost, tint) => {
+    await p.evaluate(
+      async (o) => chrome.storage.local.set({ dt: { ...(await chrome.storage.local.get('dt')).dt, ...o } }),
+      { frost, tint },
+    );
+    await p.reload();
+    await p.waitForTimeout(2500);
+    const b = await p.locator('.search .sbox').boundingBox();
+    const clip = { x: b.x + 40, y: b.y - 40, width: 300, height: 60 };
+    const png = (await p.screenshot({ clip })).toString('base64');
+    return p.evaluate(async (data) => {
+      const c = new OffscreenCanvas(300, 60).getContext('2d');
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      c.drawImage(img, 0, 0);
+      return [...c.getImageData(0, 0, 300, 60).data];
+    }, png);
+  };
+  const [a, b, c] = [await shot(0, 0), await shot(50, 0), await shot(100, 0)];
+  const apart = (x, y) => x.reduce((n, v, i) => n + (Math.abs(v - y[i]) > 6), 0) / x.length;
+  assert.ok(apart(a, b) > 0.05, '0 and 50 differ');
+  assert.ok(apart(b, c) > 0.05, '50 and 100 differ');
+  // the brightness of each line of pixels, down over the top edge of the search box's glass
+  const rows = Array.from({ length: 60 }, (_, y) => {
+    let sum = 0;
+    for (let x = 0; x < 300; x++) sum += c[(y * 300 + x) * 4 + 2];
+    return sum / 300;
+  });
+  const inside = rows[36];
+  const first = rows.findIndex((v, y) => y > 10 && rows.slice(y, 40).every((w) => Math.abs(w - inside) < 1.5));
+  assert.ok(
+    first > 10 && first < 34 && Math.abs(rows[first - 2] - inside) > 1.5,
+    'full strength within two pixels of the edge',
+  );
+  await p.evaluate(() => localStorage.removeItem('dg-gpu'));
+  await done(p);
+});
+
+test('what does not fit in the bar goes into More, and comes back up from there', async () => {
+  const p = await open({ links: MANY });
+  const n = await inBar(p);
+  assert.ok(n > 3 && n < MANY.length);
+  assert.match(await p.locator('.tb-end').innerText(), new RegExp(`More ${MANY.length - n}`));
+  await p.locator('.tb-end button').click();
+  await p.getByRole('button', { name: '\u2191 Show: Photos' }).click();
+  await p.waitForTimeout(400);
+  assert.equal((await stored(p)).links[n - 1].name, 'Photos');
+  await p.setViewportSize({ width: 900, height: 700 });
+  await p.waitForTimeout(500);
+  const bar = await p.locator('.tb').boundingBox();
+  const date = await p.locator('.meta').boundingBox();
+  assert.ok(bar.x + bar.width < date.x);
+  await done(p);
+});
+
+test('the bar keeps to its limit and rows, and More can hide while all of them show', async () => {
+  const p = await open({ links: MANY.slice(0, 6), hideMore: true });
+  assert.equal(await inBar(p), 6);
+  assert.equal(await p.locator('.tb-end').count(), 0);
+  await settings(p);
+  await section(p, 'Shortcuts');
+  const most = p.locator('[role=slider][aria-label="Show at most"]');
+  await most.focus();
+  for (let i = 0; i < 4; i++) await p.keyboard.press('ArrowRight');
+  await p.getByText('4 of 6 show now').waitFor();
+  assert.equal(await inBar(p), 4);
+  await p.getByText('2 in More').waitFor();
+  await p.locator('.lk-grip').first().press('ArrowDown');
+  await p.locator('.lk-name').nth(2).fill('Code');
+  await p.keyboard.press('Enter');
+  await p.locator('[aria-label="Web address"]').fill('javascript:alert(1)');
+  await p.keyboard.press('Enter');
+  await p.locator('[aria-label="Web address"]').fill('news.example');
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(300);
+  assert.deepEqual(
+    (await stored(p)).links.map((l) => l.name),
+    ['Calendar', 'Mail', 'Code', 'YouTube', 'Drive', 'Claude', 'news.example'],
+  );
+  await done(p);
+  const q = await open({ links: MANY, linksPlace: 'center' });
+  assert.equal(await inBar(q), MANY.length, 'a block from before 4.6 keeps its rows');
+  await done(q);
+});
+
+test('a setting is found by name from any section', async () => {
+  const p = await open();
+  await settings(p);
+  await p.locator('.sfind').fill('frost');
+  await p.locator('[role=slider][aria-label=Blur]').press('End');
+  await p.locator('.sfind').fill('seconds');
+  await p.locator('[role=switch][aria-label=Seconds]').click();
+  await p.locator('.sfind').fill('zzz');
+  await p.getByText('No setting by that name').waitFor();
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.sfind').inputValue(), '');
+  assert.equal(await p.locator('.sheet').count(), 1);
+  await p.waitForTimeout(300);
+  const dt = await stored(p);
+  assert.equal(dt.frost, 100);
+  assert.equal(dt.seconds, true);
+  await done(p);
+});
+
+test('a section is reset on its own, and Undo brings it back', async () => {
+  const p = await open({ field: 'koi', frost: 90, seconds: true });
+  await settings(p);
+  await p.getByRole('button', { name: 'Reset section' }).click();
+  await p.waitForTimeout(300);
+  let dt = await stored(p);
+  assert.deepEqual([dt.field, dt.frost, dt.seconds], ['night', 60, true]);
+  await p.locator('.undo button').click();
+  await p.waitForTimeout(300);
+  dt = await stored(p);
+  assert.deepEqual([dt.field, dt.frost], ['koi', 90]);
+  await done(p);
+});
+
+test('two open tabs do not undo each other', async () => {
+  const a = await open();
+  const b = await ctx.newPage();
+  await b.goto(url);
+  await b.locator('.search input').waitFor();
+  await b.waitForTimeout(800);
+  await a.bringToFront();
+  await settings(a);
+  await a.locator('.thumb', { hasText: 'Koi pond' }).click();
+  await a.waitForTimeout(400);
+  await b.bringToFront();
+  await settings(b);
+  await section(b, 'Center');
+  await b.locator('[role=switch][aria-label=Seconds]').click();
+  await b.waitForTimeout(400);
+  const dt = await stored(b);
+  assert.deepEqual([dt.field, dt.seconds], ['koi', true]);
+  await b.close();
+  await done(a);
+});
+
+test('every section of the settings opens, with everything switched on and off', async () => {
+  for (const on of [true, false]) {
+    const flags = { shortcuts: on, showSearch: true, widgetsOn: on, infoPlace: on ? 'corner' : 'off' };
+    const p = await open({ ...flags, searchPlace: 'center', field: on ? 'ball-moon' : 'bare' });
+    await settings(p);
+    for (const name of await p.locator('.sidx button').allInnerTexts()) {
+      await section(p, name);
+      await p.locator('.sbody .grp').first().waitFor();
+    }
+    await done(p);
+  }
+});

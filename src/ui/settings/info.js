@@ -21,7 +21,7 @@ async function findCity(name) {
   return { name: String(hit.name || name).slice(0, 80), lat: +hit.latitude, lon: +hit.longitude };
 }
 
-export function InfoTab({ s, set, p, row, group, patch, opt, tog, pick, looks, face, btn }) {
+export function InfoTab({ s, set, p, row, group, opt, tog, pick, looks, face, btn }) {
   const d = new Date();
   const [city, setCity] = useState('');
   const [busy, setBusy] = useState(false);
@@ -39,8 +39,31 @@ export function InfoTab({ s, set, p, row, group, patch, opt, tog, pick, looks, f
       .catch(() => p.toast('Weather service unreachable'))
       .then(() => setBusy(false));
   }
+  const place = [
+    row(
+      'Place',
+      null,
+      opt('infoPlace', [
+        ['corner', 'Top corner'],
+        ['center', 'Center'],
+        ['off', 'Off'],
+      ]),
+    ),
+    s.infoPlace === 'corner'
+      ? row(
+          'Corner',
+          null,
+          opt('infoSide', [
+            ['left', 'Left'],
+            ['right', 'Right'],
+          ]),
+        )
+      : null,
+  ];
+  if (s.infoPlace === 'off') return [group('', place)];
   return [
     group('', [
+      ...place,
       row('Date', null, tog('showDate', 'Date')),
       s.showDate
         ? row(
@@ -58,7 +81,9 @@ export function InfoTab({ s, set, p, row, group, patch, opt, tog, pick, looks, f
             ),
           )
         : null,
-      row('Time', null, tog('infoTime', 'Time')),
+      s.hero === 'clock'
+        ? row('Time', 'Shows when the center piece is not the clock', h('span', { className: 'off' }, 'In the clock'))
+        : row('Time', null, tog('infoTime', 'Time')),
       row('Weather', 'From Open-Meteo', tog('showWeather', 'Weather')),
       s.showWeather
         ? row(
@@ -93,25 +118,6 @@ export function InfoTab({ s, set, p, row, group, patch, opt, tog, pick, looks, f
             ]),
           )
         : null,
-      row(
-        'Place',
-        null,
-        opt('infoPlace', [
-          ['corner', 'Top corner'],
-          ['center', 'Center'],
-          ['off', 'Off'],
-        ]),
-      ),
-      s.infoPlace === 'corner'
-        ? row(
-            'Corner',
-            null,
-            opt('infoSide', [
-              ['left', 'Left'],
-              ['right', 'Right'],
-            ]),
-          )
-        : null,
       row('Font', null, face('infoFace')),
       row(
         'Style',
@@ -131,34 +137,6 @@ export function InfoTab({ s, set, p, row, group, patch, opt, tog, pick, looks, f
           (v) => h(Info, { s: { ...s, ...small(v) }, place: 'look', weather: p.weather }),
         ),
         true,
-      ),
-    ]),
-    group('Corners', [
-      h(
-        'div',
-        { key: 'cb', className: 'cyc-pick two' },
-        [
-          ['showName', 'Name', 'bottom left'],
-          ['hints', 'Key legend', 'bottom'],
-          ['btnFocus', 'Focus button', 'bottom right'],
-          ['btnSettings', 'Settings button', 'or press ,'],
-        ].map((c) => {
-          const on = !!s[c[0]];
-          return h(
-            'label',
-            { key: c[0], className: `cbx${on ? ' on' : ''}` },
-            h('input', {
-              type: 'checkbox',
-              checked: on,
-              onChange() {
-                patch(c[0], !on);
-              },
-            }),
-            h('i', { 'aria-hidden': true }, on ? '\u00d7' : ''),
-            h('span', null, c[1]),
-            h('small', null, c[2]),
-          );
-        }),
       ),
     ]),
   ];

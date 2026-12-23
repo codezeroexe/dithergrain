@@ -1,4 +1,4 @@
-import { createElement as h, useState, useRef, useEffect, useMemo } from 'react';
+import { createElement as h, useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import * as D from '../vendor/dithergrain.js';
 import { hasBookmarksApi, flatBookmarks } from '../lib/bookmarks.js';
 import { background } from '../field/background.js';
@@ -6,8 +6,8 @@ import { FIELDS } from '../lib/data.js';
 import { api, useOnBattery, useIdle } from '../lib/env.js';
 import { sayGreeting, heldGreeting } from '../lib/greetings.js';
 import { setScale, uz } from '../lib/scale.js';
-import { fieldsOf, timeField, fieldOpts } from '../lib/settings.js';
-import { store } from '../lib/store.js';
+import { clean, fieldsOf, migrate, timeField, fieldOpts } from '../lib/settings.js';
+import { onSaved, save } from '../lib/store.js';
 import { useNow } from '../lib/time.js';
 import { faceStyle } from '../lib/type.js';
 import { go } from '../lib/url.js';
@@ -20,7 +20,7 @@ import { LinkMenu } from './menus.js';
 import { Gone, Quiet, Swap } from './motion.js';
 import { Search } from './search.js';
 import { Settings } from './settings/index.js';
-import { TopBar, Shortcuts } from './shortcuts.js';
+import { Shortcuts } from './shortcuts.js';
 import { Terminal } from './terminal.js';
 import { Grid } from '../widgets/grid.js';
 
@@ -118,7 +118,7 @@ function App(p) {
   function set(patch) {
     setS((prev) => {
       const n = { ...prev, ...patch };
-      store.set(n);
+      save(n);
       return n;
     });
   }
@@ -158,14 +158,15 @@ function App(p) {
               changed = true;
               return;
             }
-            if (b.url !== l.url || b.name !== l.name) {
+            const name = l.own ? l.name : b.name; // a name you gave it stays
+            if (b.url !== l.url || name !== l.name) {
               changed = true;
-              links.push({ name: b.name, url: b.url, bid: l.bid });
+              links.push({ ...l, name, url: b.url });
             } else links.push(l);
           });
           if (!changed) return prev;
           const n = Object.assign({}, prev, { links });
-          store.set(n);
+          save(n);
           return n;
         });
       },
@@ -177,7 +178,18 @@ function App(p) {
     document.documentElement.dataset.pane = s.pane;
     background.set(fieldOpts(s, liveField, battery));
   }, [s, liveField, battery]);
-  useEffect(() => setScale(s.uiScale), [s.uiScale]);
+  useLayoutEffect(() => setScale(s.uiScale), [s.uiScale]);
+  // another tab changed something: take it over, but keep this tab's own turn of the backgrounds
+  useEffect(
+    () =>
+      onSaved((raw) =>
+        setS((prev) => {
+          const n = migrate(clean(raw), raw);
+          return n.rotate === 'Never' ? n : { ...n, field: prev.field };
+        }),
+      ),
+    [],
+  );
 
   // type anywhere to search; / to focus; , for settings; Ctrl or Cmd K for commands
   useEffect(() => {
@@ -290,7 +302,7 @@ function App(p) {
   }
   function renameLink(i, n) {
     const l = s.links.slice();
-    l[i] = Object.assign({}, l[i], { name: n });
+    l[i] = { ...l[i], name: n, ...(l[i].bid && { own: true }) };
     set({ links: l });
     toast(`Renamed to ${n}`);
   }
@@ -306,6 +318,28 @@ function App(p) {
       setCtx({ i, x: r.left / uz(), y: (r.bottom + 8) / uz(), row });
     };
   }
+  const [fit, setFit] = useState(null); // how many shortcuts show, for the settings
+  const bar = (row) =>
+    h(Shortcuts, {
+      links: s.links,
+      max: s.linksMax,
+      rows: s.linksRows,
+      more: s.linksMore,
+      tile: s.tile,
+      look: s.tileLook,
+      folderLook: s.folderLook,
+      folderView: s.folderView,
+      face: faceStyle(s.tileFace),
+      edit,
+      setEdit,
+      toast,
+      onFit: setFit,
+      onAdd: () => setAdd(true),
+      onMenu: openMenu(row),
+      setLinks: (links) => set({ links }),
+      remove: removeLink,
+      move: moveLink,
+    });
   const info = h(Info, { s, weather, place: s.infoPlace });
   const page = h(
     'div',
@@ -313,35 +347,7 @@ function App(p) {
     h(
       'header',
       { className: `top${topLinks ? ' has-bar' : ''} info-${infoSide} bar-${barAlign}${infoTop ? ' has-info' : ''}` },
-      h(
-        Gone,
-        { k, show: stage >= 3 && topLinks, cls: 'barg' },
-        h(
-          Quiet,
-          { hide: idle && !edit },
-          h(TopBar, {
-            links: s.links,
-            noMore: !!s.hideMore,
-            tile: s.tile,
-            look: s.tileLook,
-            folderLook: s.folderLook,
-            folderView: s.folderView,
-            edit,
-            setEdit,
-            onAdd() {
-              setAdd(true);
-            },
-            toast,
-            onMenu: openMenu(true),
-            face: faceStyle(s.tileFace),
-            setLinks(l) {
-              set({ links: l });
-            },
-            remove: removeLink,
-            move: moveLink,
-          }),
-        ),
-      ),
+      h(Gone, { k, show: stage >= 3 && topLinks, cls: 'barg' }, h(Quiet, { hide: idle && !edit }, bar(true))),
       h(Gone, { k, show: stage >= 4 && !s.focus && s.infoPlace === 'corner' }, h(Quiet, { hide: idle }, info)),
     ),
     h(
@@ -404,44 +410,7 @@ function App(p) {
       h(
         Gone,
         { k, show: stage >= 3 && !s.focus && s.shortcuts && s.linksPlace === 'center' },
-        h(
-          Quiet,
-          { hide: idle && !edit },
-          h(
-            Swap,
-            { on: anim, id: s.tile + s.tileFace + s.align },
-            h(
-              'div',
-              { className: `links faced tl-${s.tileLook || 'brackets'}`, style: faceStyle(s.tileFace) },
-              h(Shortcuts, {
-                links: s.links,
-                edit,
-                tile: s.tile,
-                onAdd() {
-                  setAdd(true);
-                },
-                remove: removeLink,
-                move: moveLink,
-                onMenu: openMenu(false),
-              }),
-              h(
-                'div',
-                { className: 'under', 'data-hug': '' },
-                h(
-                  D.Button,
-                  {
-                    variant: 'quiet',
-                    size: 'sm',
-                    onClick() {
-                      setEdit(!edit);
-                    },
-                  },
-                  edit ? 'Done editing' : 'Edit shortcuts',
-                ),
-              ),
-            ),
-          ),
-        ),
+        h(Quiet, { hide: idle && !edit }, h(Swap, { on: anim, id: s.tile + s.tileFace + s.align }, bar(false))),
       ),
     ),
     (s.searchPlace || 'with') !== 'with'
@@ -577,9 +546,10 @@ function App(p) {
       toast,
       replay,
       undo: offerUndo,
-      onAdd() {
-        setAdd(true);
-      },
+      fit: s.shortcuts && !s.focus ? fit : null,
+      remove: removeLink,
+      move: moveLink,
+      rename: renameLink,
     }),
     h(AddShortcut, {
       open: addOpen,

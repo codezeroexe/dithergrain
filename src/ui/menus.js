@@ -187,13 +187,13 @@ function LinkMenu(p) {
   );
 }
 
-function menuEntry(key, name, url, pin) {
+function menuEntry(key, name, url, pin, pinText = '+ Add') {
   return h(
     'li',
     { key },
     h('a', { href: url, rel: 'noreferrer', title: url }, h('b', null, name), h('small', null, domain(url))),
     pin
-      ? h('button', { type: 'button', className: 'pin', onClick: pin, 'aria-label': `Add ${name} to the row` }, '+ Row')
+      ? h('button', { type: 'button', className: 'pin', onClick: pin, 'aria-label': `${pinText}: ${name}` }, pinText)
       : null,
   );
 }
@@ -290,7 +290,7 @@ function FolderMenu(p) {
   const got = f ? folderSections(f, 300) : null;
   return h(
     Pop,
-    { cls: 'pop-menu', style: { left: `${p.left}px` } },
+    { cls: 'pop-menu', style: { left: `${p.at.left}px`, top: `${p.at.top}px` } },
     h(
       'div',
       { className: 'tb-menu fm', role: 'dialog', 'aria-label': `${p.name} folder` },
@@ -360,11 +360,11 @@ function MoreMenu(p) {
     }
     byPath[b.path].push(b);
   });
-  const spillLinks = p.spill.filter((l) => !l.folder),
+  const spillLinks = p.spill.map((l, i) => ({ ...l, i })).filter((l) => !l.folder),
     spillFolders = p.spill.filter(isFolder);
   return h(
     Pop,
-    { cls: 'pop-menu' },
+    { cls: 'pop-menu', style: { left: `${p.at.left}px`, top: `${p.at.top}px` } },
     h(
       'div',
       { className: 'tb-menu', role: 'dialog', 'aria-label': 'More bookmarks' },
@@ -372,11 +372,13 @@ function MoreMenu(p) {
         ? h(
             'section',
             null,
-            h('h5', null, 'In the row, no room'),
+            h('h5', null, 'Your shortcuts'),
             h(
               'ul',
               null,
-              spillLinks.map((l, i) => menuEntry(`s${i}`, l.name, l.url, null)),
+              spillLinks.map((l) =>
+                menuEntry(`s${l.i}`, l.name, l.url, p.bringUp && (() => p.bringUp(l.i)), '\u2191 Show'),
+              ),
             ),
           )
         : null,
@@ -437,7 +439,7 @@ function MoreMenu(p) {
               }),
               groups.length
                 ? null
-                : h('p', { className: 'hint' }, needle ? 'Nothing matches.' : 'Every bookmark is already in the row.'),
+                : h('p', { className: 'hint' }, needle ? 'Nothing matches.' : 'Every bookmark is already a shortcut.'),
               groups.map((g) =>
                 h(
                   'div',
@@ -461,7 +463,7 @@ function MoreMenu(p) {
         'div',
         { className: 'row mfoot' },
         h(D.Button, { variant: 'quiet', size: 'sm', onClick: p.onAdd }, '+ Add'),
-        p.links.length ? h(D.Button, { variant: 'quiet', size: 'sm', onClick: p.onEdit }, 'Edit row') : null,
+        p.links.length ? h(D.Button, { variant: 'quiet', size: 'sm', onClick: p.onEdit }, 'Edit shortcuts') : null,
       ),
     ),
   );

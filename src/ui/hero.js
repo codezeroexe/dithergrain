@@ -1,7 +1,7 @@
 import { createElement as h } from 'react';
 import * as D from '../vendor/dithergrain.js';
 import { FACES } from '../lib/data.js';
-import { useViewport } from '../lib/scale.js';
+import { useViewport, uz } from '../lib/scale.js';
 import { clockText, useNow } from '../lib/time.js';
 import { fitLine } from '../lib/type.js';
 import { DitherDigits } from './digits.js';
@@ -14,7 +14,9 @@ function Hero(p) {
   // Sized against a 1440 by 900 window. A smaller window shrinks it gently (by the square root of the
   // change, never below half), so a narrow or short window keeps a readable clock; only a window too
   // narrow for the line itself makes it smaller still.
-  const fit = Math.min(vp[0] / 1440, vp[1] / 900),
+  // That is the window's part; the Scale setting then takes the clock along with everything else.
+  const own = uz() / (window.DG_BASE || uz()),
+    fit = Math.min(vp[0] / 1440, vp[1] / 900) * own,
     soft = Math.max(0.5, Math.min(1.35, Math.sqrt(fit)));
   let base = Math.max(40, (187 * soft * s.heroSize) / 100);
   base = Math.max(32, Math.min(base, (vp[0] - 64) / (s.seconds ? 3.6 : 3.4), (vp[1] - 220) / 0.95));
