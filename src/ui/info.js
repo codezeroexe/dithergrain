@@ -26,6 +26,7 @@ function Info(p) {
     w = p.weather,
     parts = [],
     st = s.infoStyle || 'plain';
+  const town = s.city ? s.city.name.split(',')[0] : ''; // the country is known to whoever lives there
   if (s.showDate) parts.push({ k: 'date', key: 'd', v: dateText(s, now) });
   if (s.infoTime && s.hero !== 'clock') parts.push({ k: 'time', key: 't', v: h(D.Roll, { value: clockText(s, now) }) });
   if (s.showWeather && s.city) {
@@ -33,9 +34,9 @@ function Info(p) {
       k: 'weather',
       key: 'w',
       v: !w
-        ? s.city.name
+        ? town
         : w.error
-          ? `${s.city.name}, weather unavailable`
+          ? `${town}, weather unavailable`
           : [
               st === 'meters' ? wxMark(w.word) : null,
               h(
@@ -43,10 +44,8 @@ function Info(p) {
                 { key: 'b' },
                 h(D.Roll, { value: s.units === 'F' ? Math.round((w.temp * 9) / 5 + 32) : Math.round(w.temp) }),
               ),
-              s.units === 'F' ? '\u00b0F ' : '\u00b0C ',
-              w.word,
-              ', ',
-              s.city.name,
+              s.units === 'F' ? '\u00b0F' : '\u00b0C',
+              h('span', { key: 'w', className: 'wd' }, ` ${w.word}, ${town}`),
             ],
     });
   }
@@ -64,11 +63,8 @@ function Info(p) {
         ),
       );
     else if (st === 'cells')
-      out.push(
-        h('span', { key: x.key, className: 'it' }, h('span', { className: 'lb' }, x.k === 'weather' ? 'wx' : x.k), x.v),
-      );
-    else if (st === 'prompt')
-      out.push(h('span', { key: x.key, className: 'it' }, h('em', null, `${x.k === 'weather' ? 'wx' : x.k}=`), x.v));
+      out.push(h('span', { key: x.key, className: 'it' }, h('span', { className: 'lb' }, x.k), x.v));
+    else if (st === 'prompt') out.push(h('span', { key: x.key, className: 'it' }, h('em', null, `${x.k}=`), x.v));
     else out.push(h('span', { key: x.key, className: 'it' }, x.v));
   });
   // no box: like the clock and the buttons, the field keeps an even clear space around the text

@@ -31,6 +31,15 @@ function Ico(p) {
       h('circle', Object.assign({ key: 1, cx: 8, cy: 8, r: 5.5 }, line)),
       h('path', { key: 2, d: 'M8 2.5a5.5 5.5 0 0 0 0 11z', fill: 'currentColor' }),
     ],
+    widgets: [
+      h(
+        'path',
+        Object.assign(
+          { key: 1, d: 'M2.5 2.5h4.5v4.5H2.5zM2.5 9.5h4.5v4H2.5zM9.5 2.5h4v4.5h-4zM11.5 9.25v4.5M9.25 11.5h4.5' },
+          line,
+        ),
+      ),
+    ],
     set: [
       h('path', Object.assign({ key: 1, d: 'M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6' }, line)),
       h('circle', Object.assign({ key: 2, cx: 10, cy: 5, r: 1.5 }, line)),
@@ -76,6 +85,13 @@ function Pill(p) {
       'div',
       { className: 'pill', 'data-object': '' },
       b(s.btnFocus, s.focus ? 'Show all' : 'Focus', 'focus', p.onFocus, s.focus),
+      b(
+        s.btnSettings && s.widgetsOn && !s.focus,
+        'Edit widgets',
+        'widgets',
+        () => dispatchEvent(new Event('dg-wedit')),
+        false,
+      ),
       b(s.btnSettings, 'Settings', 'set', p.onSettings, p.open),
     ),
   );
