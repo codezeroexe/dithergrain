@@ -1,0 +1,499 @@
+/* The settings sheet. */
+.sheetg {
+  position: fixed;
+  top: 12px;
+  bottom: 12px;
+  z-index: 50;
+  width: min(616px, calc(var(--vw) - 24px));
+}
+.sheetg.on-left {
+  left: 12px;
+}
+.sheetg.on-right {
+  right: 12px;
+}
+.sheetg > :is(div, span):not([class]) {
+  height: 100%;
+}
+.sheet {
+  display: flex;
+  height: calc(var(--vh) - 24px);
+  overflow: hidden;
+}
+.srail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 168px;
+  border-right: 1px solid var(--line);
+}
+.srail h2 {
+  margin: 0;
+  padding: 24px 20px 22px;
+  color: var(--soft);
+  font: 400 15px/20px var(--font-sans);
+}
+.srail .opts {
+  display: flex;
+  margin: auto 12px 12px;
+}
+.srail .op {
+  flex: 1;
+  padding: 0;
+  font-size: 13px;
+}
+.sidx {
+  display: grid;
+}
+.sidx button {
+  height: 38px;
+  padding: 0 20px;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: 400 15px/20px var(--font-sans);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sidx button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.sidx button.on {
+  background: var(--ink);
+  color: var(--ground);
+}
+.sidx button:focus-visible {
+  outline-offset: -2px;
+}
+
+.sbody {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 36px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 24px 40px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--gray-alpha-500) transparent;
+  scrollbar-width: thin;
+}
+.shead {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -24px -28px;
+  padding: 18px 16px 14px 24px;
+  background: var(--ground);
+}
+.shead h2 {
+  margin: 0;
+  font: 550 30px/36px var(--font-sans);
+  letter-spacing: -0.05em;
+}
+.grp {
+  display: grid;
+  min-width: 0;
+}
+.grp h3 {
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font: 500 19px/24px var(--font-sans);
+  letter-spacing: -0.03em;
+}
+.card.pad {
+  padding: 10px 0;
+}
+.r {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 8px 0;
+  box-sizing: border-box;
+}
+.r + .r {
+  border-top: 1px solid var(--line-2);
+}
+.r.wide {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 14px 0;
+}
+.rl {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.rl b {
+  font: 400 15px/20px var(--font-sans);
+}
+.rl small {
+  color: var(--soft);
+  font: 400 13px/18px var(--font-sans);
+}
+.rc {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 76%;
+}
+.r.wide .rc {
+  justify-content: flex-start;
+  max-width: none;
+}
+.rc .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.r.wide .rc .row {
+  width: 100%;
+}
+.r.wide .rc .row .tin {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.rc > .meter,
+.rc > .mrow {
+  width: 272px;
+}
+.r.wide .rc > .meter,
+.r.wide .rc > .mrow {
+  width: 100%;
+}
+.r .off {
+  color: var(--soft);
+  font: 400 12px/16px var(--font-mono);
+}
+
+/* a picture per choice; the chosen one has its name filled */
+.thumbs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 8px;
+}
+.thumb {
+  display: grid;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--soft);
+  font: 400 14px/18px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.thumb .tp {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: var(--vw-ar, 16 / 10);
+  background: #000;
+}
+.thumb .tp canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.thumb .tp-bare {
+  padding: 10px 12px;
+  color: var(--ink);
+  font: 400 13px/18px var(--font-mono);
+}
+.thumb .tn {
+  padding: 6px 10px;
+}
+.thumb:hover {
+  box-shadow: inset 0 0 0 1px var(--soft);
+  color: var(--ink);
+}
+.thumb.on {
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.thumb.on .tn {
+  background: var(--ink);
+  color: var(--ground);
+}
+
+/* palettes, each with its own light */
+.pals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.pal {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--soft);
+  font: 400 13px/18px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.pal .sw {
+  display: flex;
+  height: 16px;
+  margin: 1px 1px 0;
+}
+.pal .sw i {
+  flex: 1;
+}
+.pal.plain .sw {
+  background: linear-gradient(90deg, #d8553f, #d9b24a, #57a86b, #4a7fd0, #9a5bc4);
+}
+.pal span + span {
+  overflow: hidden;
+  padding: 5px 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pal:hover {
+  box-shadow: inset 0 0 0 1px var(--soft);
+  color: var(--ink);
+}
+.pal.on {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.pal.on span + span {
+  background: var(--ink);
+  color: var(--ground);
+}
+.tin.color {
+  width: 72px;
+  padding: 4px;
+  cursor: pointer;
+}
+.rc .sbtn + .sbtn {
+  margin-left: 8px;
+}
+
+/* while a slider is dragged only its own row stays, so the page can be seen */
+.sheet.peek {
+  background: transparent;
+  box-shadow: none;
+}
+.sheet.peek * {
+  visibility: hidden;
+}
+.sheet.peek .peeking,
+.sheet.peek .peeking * {
+  visibility: visible;
+}
+.sheet.peek .mreset:disabled {
+  visibility: hidden !important;
+}
+.sheet.peek .peeking {
+  margin-inline: -24px;
+  padding-inline: 24px;
+  border-color: transparent;
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+/* looks, each drawn as itself */
+.looks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+.look {
+  display: grid;
+  grid-template-rows: 76px auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--soft);
+  font: 400 14px/18px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.look .lp {
+  display: grid;
+  align-content: center;
+  overflow: hidden;
+  padding: 0 14px;
+  color: var(--ink);
+  pointer-events: none;
+}
+.look .ln {
+  padding: 6px 14px;
+}
+.look:hover {
+  box-shadow: inset 0 0 0 1px var(--soft);
+  color: var(--ink);
+}
+.look.on {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.look.on .ln {
+  background: var(--ink);
+  color: var(--ground);
+}
+.lp .search {
+  --h: 38px;
+  --fs: 16px;
+  display: block;
+  width: 100%;
+}
+.lp .search .q {
+  overflow: hidden;
+  color: var(--soft);
+  font: 400 var(--fs) / 1.3 var(--font-sans);
+  letter-spacing: -0.02em;
+}
+.lp .s-brackets .sbox,
+.lp .s-crop-marks .sbox {
+  padding: 0 16px;
+}
+.lp .s-cells .etag {
+  margin-right: 12px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+.lp .s-tab {
+  --h: 32px;
+  padding-top: 22px;
+}
+.lp .s-tab .tlbl {
+  top: -22px;
+  height: 22px;
+  padding: 0 10px;
+  font-size: 13px;
+  line-height: 22px;
+}
+.lp .s-tab .sbox {
+  padding: 0 10px;
+}
+.lp .s-bare {
+  --fs: 26px;
+}
+.lp .meta {
+  flex-wrap: nowrap;
+  font-size: 13px;
+}
+.lp .meta.is-cells .it {
+  padding: 0 9px;
+}
+.lp .meta.is-cells .lb {
+  margin-right: 6px;
+}
+.lp .meta .wd {
+  display: none;
+}
+
+/* where on the page */
+.spot {
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.spot button {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  background: none;
+  box-shadow: inset 0 0 0 0.5px var(--line-2);
+  cursor: pointer;
+}
+.spot i {
+  width: 18px;
+  height: 5px;
+  background: var(--faint);
+}
+.spot i + i {
+  width: 26px;
+  height: 2px;
+}
+.spot .at-center i {
+  justify-self: center;
+}
+.spot .at-right i {
+  justify-self: end;
+}
+.spot button:hover {
+  background: var(--hover);
+}
+.spot button.on {
+  background: var(--ink);
+}
+.spot button.on i {
+  background: var(--ground);
+}
+
+/* the page in small */
+.pmap {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+  cursor: pointer;
+}
+.pmap:hover {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.pmap i {
+  position: absolute;
+  background: var(--ink);
+}
+.pmap .c {
+  background: radial-gradient(var(--soft) 0.8px, transparent 1px) 0 0 / 5px 5px;
+}
+.card .r + .pmap + .r {
+  border-top: 1px solid var(--line-2);
+}
+
+/* a narrow window: the sections go on top */
+@media (width < 560px) {
+  .sheet {
+    flex-direction: column;
+  }
+  .srail {
+    width: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .srail h2 {
+    display: none;
+  }
+  .sidx {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .sidx button {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .srail .opts {
+    margin: 8px 12px;
+  }
+}

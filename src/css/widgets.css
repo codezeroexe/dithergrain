@@ -1,0 +1,1229 @@
+/* Widgets: squares of one unit on one grid. The glass under each comes from the field. */
+.wgrid,
+.wgrid-tray,
+.wpick,
+.wghost {
+  --u: 168px;
+  --gp: 14px;
+  --g9: var(--soft);
+  --g6: var(--faint);
+  --l: var(--line);
+  --l2: var(--line-2);
+  color: var(--ink);
+  font: 400 14px/19px var(--font-sans);
+}
+.wgrid {
+  position: fixed;
+  z-index: 3;
+  display: flex;
+  gap: var(--gp);
+  pointer-events: none;
+}
+.wcol {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), var(--u));
+  grid-auto-flow: row dense;
+  grid-auto-rows: var(--u);
+  align-content: center;
+  gap: var(--gp);
+  pointer-events: auto;
+}
+.wgrid:is(.at-right, .at-left, .at-sides) {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.wgrid.at-right {
+  right: calc(var(--margin) / var(--fit, 1));
+}
+.wgrid.at-left {
+  left: calc(var(--margin) / var(--fit, 1));
+}
+.wgrid.at-sides {
+  right: calc(var(--margin) / var(--fit, 1));
+  left: calc(var(--margin) / var(--fit, 1));
+  justify-content: space-between;
+}
+.wgrid:is(.at-below, .at-above) {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.wgrid.at-below {
+  bottom: 92px;
+}
+.wgrid.at-above {
+  top: 92px;
+}
+.wgrid:is(.at-below, .at-above) .wcol {
+  grid-template: repeat(2, var(--u)) / none;
+  grid-auto-columns: var(--u);
+  grid-auto-flow: column dense;
+}
+.wmore {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  margin-top: 16px;
+  color: var(--soft);
+  font: 400 12px/16px var(--font-mono);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.wg {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.wg.M {
+  grid-column: span 2;
+}
+.wg.L {
+  grid-area: span 2 / span 2;
+}
+.wg.hid {
+  pointer-events: none;
+}
+.wgi {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 15px;
+}
+.wgfx {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* the picture: ink, a softer ink, and the dots of the empty grid */
+.gr {
+  display: block;
+  flex: none;
+  fill: var(--ink);
+  shape-rendering: crispEdges;
+}
+.gr .g1 {
+  opacity: 0.5;
+}
+.gr .g0 {
+  opacity: 0.3;
+}
+.gr.floor {
+  margin-top: auto;
+}
+.gr.over {
+  margin: auto 0 7px;
+}
+.gr.ctr {
+  margin: auto;
+}
+
+/* small and exact */
+.wg :is(.hd, .m, .facts, .hrs, small, .wk, .say p, .act) {
+  color: var(--soft);
+  font: 400 13.5px/18px var(--font-sans);
+}
+.wg :is(.m, .hd span + span, .facts dd, .hrs, small, .wk) {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: -0.02em;
+}
+.wg p {
+  margin: 0;
+}
+.wg .hd {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: nowrap;
+}
+.wg .hd span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wg .hd span:first-child {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* and large */
+.wg .big {
+  margin-left: -0.045em;
+  font-size: 60px;
+  font-weight: var(--wbw, 550);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.wg .wf {
+  font-family: inherit;
+}
+.wg .ap {
+  margin-left: 0.3em;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.wg .hd + .big {
+  margin-top: 6px;
+}
+.wg.L .hd + .big {
+  margin-top: 4px;
+}
+.duo {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+.duo.top {
+  align-items: flex-start;
+  margin: 0 0 14px;
+}
+.hl {
+  display: grid;
+  font: 400 15px/21px var(--font-mono);
+  text-align: right;
+  color: var(--soft);
+}
+.hl b {
+  color: var(--ink);
+  font-weight: 400;
+}
+.facts {
+  display: flex;
+  gap: 22px;
+  margin: 0;
+  padding-bottom: 5px;
+}
+.facts dd {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 20px;
+}
+.L .gr.over {
+  margin-bottom: 12px;
+}
+.M .duo {
+  margin-top: 0;
+}
+.M .facts {
+  padding-bottom: 7px;
+}
+.side.slim {
+  grid-template-columns: 76px minmax(0, 1fr);
+}
+.duo.top .hd {
+  flex: 1;
+}
+.L .facts {
+  justify-content: space-between;
+  margin-top: 14px;
+}
+.hrs {
+  display: grid;
+  flex: none;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+.hrs b {
+  color: var(--ink);
+  font-weight: 400;
+}
+.hrs.even {
+  display: flex;
+  justify-content: space-between;
+}
+.end {
+  margin-top: auto;
+}
+.side {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 122px minmax(0, 1fr);
+  gap: 20px;
+  min-height: 0;
+}
+.side > .tall {
+  display: flex;
+  flex-direction: column;
+}
+.tall .m {
+  margin-top: 6px;
+}
+.say {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-top: 8px;
+}
+.say p {
+  max-width: 24ch;
+}
+
+/* an action is type in brackets, as everywhere on the page */
+.wg .act {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wg .act::before,
+.wg .act::after {
+  color: var(--soft);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  transition: transform var(--duration-150) var(--ease-standard);
+  content: '[';
+}
+.wg .act::after {
+  content: ']';
+}
+.wg .act:hover::before {
+  color: var(--ink);
+  transform: translateX(3px);
+}
+.wg .act:hover::after {
+  color: var(--ink);
+  transform: translateX(-3px);
+}
+/* a choice is a fill */
+.pickm {
+  display: flex;
+  margin-left: auto;
+}
+.pickm span {
+  padding: 3px 6px;
+  color: var(--soft);
+  font: 400 13px/18px var(--font-mono);
+  cursor: pointer;
+}
+.pickm span:hover {
+  color: var(--ink);
+}
+.pickm span.on {
+  background: var(--ink);
+  color: var(--ground);
+}
+.ctl {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 9px;
+}
+.S .ctl {
+  gap: 4px;
+  margin-top: 9px;
+}
+.glass {
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+}
+.M .glass {
+  gap: 24px;
+}
+.glass > div {
+  display: flex;
+  flex-direction: column;
+}
+.M .glass .ctl {
+  gap: 11px;
+}
+.glass .ctl {
+  margin-top: auto;
+}
+.glass .big + .m {
+  margin-top: 2px;
+}
+
+.tally {
+  display: grid;
+  gap: 3px;
+}
+.tally i {
+  aspect-ratio: 1;
+  background: var(--ink);
+  opacity: 0.16;
+}
+.tally i.f {
+  opacity: 0.62;
+}
+.tally i.n {
+  opacity: 1;
+  animation: cell 1.2s steps(1) infinite;
+}
+@keyframes cell {
+  50% {
+    opacity: 0.2;
+  }
+}
+.yr {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  align-self: end;
+  justify-items: center;
+}
+.yr div {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+.yr span {
+  color: var(--soft);
+  font: 400 12.5px/16px var(--font-mono);
+}
+
+/* the week */
+.wk {
+  display: grid;
+  flex: 1;
+}
+.wk.s {
+  align-content: space-between;
+}
+.wk.s > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.wk.s span {
+  width: 30px;
+}
+.wk b {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 400;
+}
+.wk.s b {
+  width: 28px;
+  text-align: right;
+}
+.wk i {
+  font-style: normal;
+}
+.wk.m {
+  grid-template-columns: repeat(7, 1fr);
+}
+.wk.m > div {
+  display: grid;
+  align-content: space-between;
+  justify-items: center;
+}
+.wk.m > div:first-child {
+  justify-items: start;
+}
+.wk.m > div:last-child {
+  justify-items: end;
+}
+.wk.l > div {
+  display: grid;
+  grid-template-columns: 42px 66px 34px 110px minmax(0, 1fr);
+  align-items: center;
+}
+.wk.l em {
+  font: 400 13.5px/18px var(--font-sans);
+}
+.wk.l b {
+  font-size: 32px;
+  font-weight: var(--wbw, 550);
+  letter-spacing: -0.055em;
+  text-align: right;
+}
+
+/* to-do */
+.td {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+.td li {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 27px;
+  font: 400 15px/20px var(--font-sans);
+  cursor: pointer;
+}
+.L .td li {
+  min-height: 29px;
+}
+.td li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.td li > i {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  box-shadow: inset 0 0 0 1px var(--soft);
+}
+.td li:hover > i {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+/* done: the box fills with grain and the words step back */
+.td li.d {
+  color: var(--faint);
+}
+.td li.d span {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.td li.d > i {
+  background: conic-gradient(var(--soft) 25%, transparent 0 50%, var(--soft) 0 75%, transparent 0) 0.5px 0.5px / 4px 4px;
+}
+.td li em,
+.cx {
+  padding: 0 2px;
+  color: var(--soft);
+  font: 400 15px/18px var(--font-mono);
+  cursor: pointer;
+  opacity: 0;
+}
+:is(.td li, .ev.city):hover :is(em, .cx),
+.ev.city:hover .cx {
+  opacity: 1;
+}
+:is(.td li em, .cx):hover {
+  color: var(--ink);
+}
+.td li.next {
+  display: block;
+  position: relative;
+  margin-top: 8px;
+}
+.td li.next span {
+  display: -webkit-box;
+  font: 500 18px/21px var(--font-sans);
+  letter-spacing: -0.025em;
+  text-indent: 22px;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.td li.next > i {
+  position: absolute;
+  top: 4px;
+}
+.td li.next em {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: var(--ground);
+}
+.td li.more {
+  min-height: 0;
+  margin-top: 4px;
+  color: var(--soft);
+  font-size: 13.5px;
+  pointer-events: none;
+}
+.td li.add {
+  margin-top: auto;
+  color: var(--soft);
+  cursor: text;
+}
+.td li.add > i,
+.td li.add:hover > i {
+  background:
+    linear-gradient(var(--soft), var(--soft)) 50% 50% / 9px 1px no-repeat,
+    linear-gradient(var(--soft), var(--soft)) 50% 50% / 1px 9px no-repeat;
+  box-shadow: none;
+}
+.wg .tadd {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.wg .tadd::placeholder {
+  color: var(--soft);
+}
+.wterm {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin-top: 6px;
+  color: var(--soft);
+  font: 400 14px/25px var(--font-mono);
+  letter-spacing: -0.03em;
+}
+.wterm > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wterm i {
+  font-style: normal;
+}
+.wterm b {
+  color: var(--ink);
+  font-weight: 400;
+}
+.wterm .d b {
+  color: var(--faint);
+}
+.wterm > div:hover {
+  background: var(--ink);
+}
+.wterm > div:hover * {
+  color: var(--ground);
+}
+.wterm .tl {
+  display: flex;
+  gap: 1ch;
+  margin-top: auto;
+}
+
+/* clocks */
+.wg .mid {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  margin: -8px;
+}
+.ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  text-align: center;
+}
+.ring .gr {
+  position: absolute;
+  inset: 0;
+}
+.ring > div {
+  position: relative;
+}
+.ring .big {
+  margin: 0;
+}
+.side.ringm {
+  grid-template-columns: 145px minmax(0, 1fr);
+  margin: -5px 0 -5px -5px;
+}
+.ringm .rows {
+  padding: 5px 0;
+}
+.rows {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+.wg .ev.city {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.wg .ev.city b {
+  overflow: hidden;
+  font: 500 14px/18px var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cn {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.wg .cx {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: var(--ground);
+  font-style: normal;
+}
+.ct {
+  font-size: 25px;
+  font-weight: var(--wbw, 550);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+.rows.L .ev.city {
+  gap: 16px;
+}
+.rows.L .ct {
+  font-size: 44px;
+}
+.towns {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+.wg .towns .ev.city {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+.towns .ct {
+  margin: 12px 0 9px;
+  font-size: 26px;
+}
+.towns b,
+.towns small {
+  max-width: 100%;
+}
+.phrase {
+  margin-top: auto;
+  font-size: 30px;
+  font-weight: var(--wbw, 550);
+  letter-spacing: -0.045em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+.phrase.wide {
+  font-size: 54px;
+}
+.wc {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(11, 1fr);
+  grid-auto-rows: 1fr;
+  place-items: center;
+}
+.wc i {
+  width: 4px;
+  height: 4px;
+  background: var(--ink);
+  opacity: 0.18;
+}
+.wc b {
+  font: 600 24px/1 var(--font-mono);
+}
+
+/* the calendar */
+.wg .ev {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.wg .ev .m {
+  flex: none;
+  white-space: nowrap;
+}
+.wg .ev .d {
+  width: 28px;
+}
+.wg .ev .t {
+  min-width: 40px;
+}
+.wg .et {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: 400 15px/20px var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wg .ev.two {
+  display: grid;
+  gap: 0;
+}
+.wg .ev.two .et {
+  font-weight: 500;
+}
+.ttl {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 8px;
+  font-size: 25px;
+  font-weight: var(--wbw, 550);
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ttl + .m {
+  margin-top: 7px;
+}
+.ttl.L {
+  font-size: 56px;
+}
+.nx {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.nx .ttl {
+  margin: 0 0 12px;
+  font-size: 28px;
+}
+.later {
+  display: grid;
+  gap: 7px;
+  margin-top: 26px;
+}
+.ag {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+}
+.ag section {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+}
+.ag .dt {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: var(--soft);
+  font: 400 13px/1 var(--font-mono);
+}
+.ag .dt b {
+  color: var(--ink);
+  font-size: 34px;
+  font-weight: var(--wbw, 550);
+  letter-spacing: -0.055em;
+  line-height: 0.9;
+}
+.ag section > div:last-child {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.ag.L {
+  justify-content: space-between;
+}
+.ag.L .ev {
+  padding-top: 5px;
+}
+.ag.S section {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.ag.S .dt b {
+  font-size: 48px;
+}
+.ag.M {
+  flex-direction: row;
+}
+.ag.M section {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.ag.M .dt b {
+  font-size: 48px;
+}
+.cal {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(7, 1fr);
+  margin: -5px -4px;
+}
+.cal span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  font: 400 12.5px/1 var(--font-mono);
+  letter-spacing: -0.03em;
+}
+.L .cal span {
+  font-size: 15px;
+}
+.cal :is(.h, .p) {
+  color: var(--faint);
+}
+.cal .t {
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 500;
+}
+/* one mark under the number for each event of the day */
+.cal u {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  gap: 2px;
+  width: 12px;
+}
+.L .cal u {
+  bottom: 5px;
+}
+.cal u i {
+  flex: 1;
+  height: 2px;
+  background: currentColor;
+}
+.L .cal u {
+  width: 16px;
+}
+.side.calm {
+  grid-template-columns: 168px minmax(0, 1fr);
+}
+.wg.L .cal + .ev {
+  margin-top: 14px;
+}
+
+/* searching a city, inside the widget that asked */
+.csearch {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 15px;
+  background: var(--ground);
+}
+.csearch input {
+  padding: 0 30px 7px 0;
+  border: 0;
+  border-bottom: 1px solid var(--ink);
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 14px/18px var(--font-sans);
+}
+.csearch ul {
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.csearch li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 4px;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.csearch li:hover {
+  background: var(--ink);
+  color: var(--ground);
+}
+.csearch li small {
+  overflow: hidden;
+  opacity: 0.65;
+  font: 400 11px/19px var(--font-mono);
+  text-overflow: ellipsis;
+}
+.cclose {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--soft);
+  font: 400 11.5px/18px var(--font-mono);
+  cursor: pointer;
+}
+
+/* editing the layout: the widgets stay as they are; the one in hand gets a frame, a cross and a corner */
+.is-edit .wg {
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.is-edit .wgi {
+  pointer-events: none;
+}
+.is-edit .wg:hover {
+  outline-color: var(--soft);
+}
+.is-edit .wg.sel {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.is-edit .wg.lifted {
+  outline: 1px dashed var(--soft);
+}
+.is-edit .wg.lifted .wgi {
+  opacity: 0.25;
+}
+.wslot {
+  background: radial-gradient(circle, var(--gray-alpha-500) 1px, transparent 1.4px) 50% 50% / 14px 14px;
+  outline: 1px solid var(--line-2);
+  outline-offset: -1px;
+}
+.wmaybe {
+  display: grid;
+  place-items: center;
+  background: conic-gradient(var(--gray-alpha-500) 25%, transparent 0 50%, var(--gray-alpha-500) 0 75%, transparent 0) 0
+    0 / 10px 10px;
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.wmaybe.M {
+  grid-column: span 2;
+}
+.wmaybe.L {
+  grid-area: span 2 / span 2;
+}
+.wmaybe span {
+  padding: 3px 9px;
+  background: var(--ink);
+  color: var(--ground);
+  font: 500 14px/20px var(--font-sans);
+}
+.wx,
+.wsize {
+  position: absolute;
+  right: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: var(--ink);
+  color: var(--ground);
+  font: 400 17px/1 var(--font-mono);
+  cursor: pointer;
+}
+.wx {
+  top: 0;
+}
+.wsize {
+  bottom: 0;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.wg:not(:hover, .sel) > :is(.wx, .wsize),
+.wg.lifted > :is(.wx, .wsize) {
+  visibility: hidden;
+}
+.wghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  box-sizing: border-box;
+  background: var(--ground);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  pointer-events: none;
+}
+.wghost > :is(.wx, .wsize) {
+  display: none;
+}
+
+/* the picker: what there is on the left, how it looks on the right, at the size it will have */
+.wpick {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / 176px minmax(0, 1fr);
+  width: 680px;
+}
+.wpick > header {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  height: 72px;
+  padding: 0 20px 0 24px;
+}
+.wpick h2 {
+  margin: 0;
+  font: 500 24px/30px var(--font-sans);
+  letter-spacing: -0.035em;
+}
+.wroom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--soft);
+  font: 400 13px/18px var(--font-mono);
+}
+.wroom .map {
+  display: grid;
+  grid-auto-flow: row;
+  gap: 2px;
+}
+.wroom .map i {
+  width: 7px;
+  height: 7px;
+  background: var(--gray-alpha-400);
+}
+.wroom .map i.f {
+  background: var(--soft);
+}
+.wroom .map i.n {
+  background: var(--ink);
+}
+.wkinds {
+  display: grid;
+  align-content: start;
+  border-top: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+.wkinds button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 16px 0 24px;
+  border: 0;
+  border-bottom: 1px solid var(--line-2);
+  background: none;
+  color: var(--soft);
+  font: 400 15px/20px var(--font-sans);
+  cursor: pointer;
+}
+.wkinds button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.wkinds button.on {
+  background: var(--ink);
+  color: var(--ground);
+}
+.wkinds small {
+  font: 400 13px/1 var(--font-mono);
+}
+.wkinds .note {
+  margin: 0;
+  padding: 18px 16px 0 24px;
+  color: var(--soft);
+  font: 400 13px/18px var(--font-sans);
+}
+.wshow {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  border-top: 1px solid var(--line);
+}
+.wbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line-2);
+  color: var(--soft);
+  font: 400 14px/20px var(--font-sans);
+}
+.wbar > span:first-child {
+  color: var(--ink);
+}
+.wcards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 24px 20px;
+  overflow: auto;
+  padding: 20px;
+  scrollbar-width: thin;
+}
+.wcards.one {
+  grid-template-columns: 350px;
+}
+.wcard {
+  display: grid;
+  gap: 10px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.wframe {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle, var(--line) 1px, transparent 1.4px) 50% 50% / 14px 14px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.wframe .wg {
+  flex: none;
+  background: #000;
+  box-shadow: 0 0 0 1px var(--line);
+  pointer-events: none;
+}
+.wcard:hover .wframe,
+.wcard:focus-visible .wframe {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.wcard.on .wframe {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.wcap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  font: 500 15px/20px var(--font-sans);
+}
+.wcap .d-btn {
+  font-size: 14px;
+}
+.wcap em {
+  color: var(--soft);
+  font: 400 13px/18px var(--font-mono);
+}
+.wpick > footer {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  height: 64px;
+  padding: 0 20px 0 24px;
+  border-top: 1px solid var(--line);
+}
+.wpick > footer p {
+  margin: 0 auto 0 0;
+  color: var(--soft);
+  font: 400 13px/18px var(--font-sans);
+}

@@ -1,0 +1,550 @@
+/* The search: one line, seven looks. Its results wear the menu surface in the same look. */
+.search {
+  --h: 60px;
+  --fs: 22px;
+  position: relative;
+  width: min(720px, 100%);
+}
+.search.z-S {
+  --h: 48px;
+  --fs: 18px;
+  width: min(520px, 100%);
+}
+.search.z-L {
+  --h: 76px;
+  --fs: 28px;
+  width: min(960px, 100%);
+}
+.sbox {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  height: var(--h);
+  outline: 0;
+  cursor: text;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 var(--fs) / 1.3 var(--face, var(--font-sans));
+  letter-spacing: -0.02em;
+  caret-color: var(--ink);
+  caret-shape: block;
+}
+.search input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.search .hint {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  color: var(--soft);
+  font: 400 14px/20px var(--font-sans);
+}
+.search kbd {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  color: var(--ink);
+  font: 400 13px/1 var(--font-mono);
+}
+.search .chip {
+  flex: none;
+  padding: 0 9px;
+  background: var(--ink);
+  color: var(--ground);
+  font: 500 14px/26px var(--font-sans);
+  white-space: nowrap;
+}
+
+/* Brackets: drawn the full height of the line, and they close in on it when it is in use */
+.s-brackets .sbox {
+  padding: 0 24px;
+}
+.s-brackets .br {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  box-sizing: border-box;
+  width: 11px;
+  border: 1.5px solid var(--soft);
+  border-right: 0;
+  transition: transform var(--duration-200) var(--ease-standard);
+}
+.s-brackets .br:last-child {
+  right: 0;
+  left: auto;
+  border-right: 1.5px solid var(--soft);
+  border-left: 0;
+}
+.s-brackets .sbox:is(:hover, :focus-within) .br {
+  border-color: var(--ink);
+  transform: translateX(5px);
+}
+.s-brackets .sbox:is(:hover, :focus-within) .br:last-child {
+  transform: translateX(-5px);
+}
+/* Cells: the engine, the words, the key */
+.s-cells .sbox {
+  gap: 0;
+  box-shadow: inset 0 0 0 1px var(--gray-alpha-500);
+}
+.s-cells .etag {
+  display: grid;
+  flex: none;
+  align-self: stretch;
+  place-items: center;
+  padding: 0 20px;
+  box-shadow: inset -1px 0 0 var(--gray-alpha-500);
+  color: var(--soft);
+  font: 500 15px/20px var(--font-sans);
+}
+.s-cells input {
+  padding: 0 20px;
+}
+.s-cells .hint {
+  align-self: stretch;
+  box-shadow: inset 1px 0 0 var(--gray-alpha-500);
+}
+.s-cells .hint kbd {
+  width: var(--h);
+  height: 100%;
+  box-shadow: none;
+  font-size: 16px;
+}
+.s-cells .sbox:focus-within {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.s-cells .sbox:focus-within .etag {
+  background: var(--ink);
+  color: var(--ground);
+}
+/* Ruler: the scale fills under the words, exactly as far as they reach */
+.s-ruler .sbox {
+  padding-bottom: 14px;
+}
+.s-ruler .sbox::after,
+.s-ruler .rfill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 12px;
+  background:
+    linear-gradient(var(--c), var(--c)) 0 100% / 100% 1px no-repeat,
+    repeating-linear-gradient(90deg, var(--c) 0 1px, transparent 1px 60px) 0 100% / 100% 12px no-repeat,
+    repeating-linear-gradient(90deg, var(--c) 0 1px, transparent 1px 12px) 0 100% / 100% 6px no-repeat;
+  content: '';
+  pointer-events: none;
+}
+.s-ruler .sbox::after {
+  right: 0;
+  --c: var(--gray-alpha-500);
+}
+.s-ruler .rfill {
+  z-index: 1;
+  overflow: hidden;
+  max-width: 100%;
+  border-right: 2px solid var(--ink);
+  --c: var(--ink);
+}
+.s-ruler .rfill span {
+  visibility: hidden;
+  font: 400 var(--fs) / 1.3 var(--face, var(--font-sans));
+  letter-spacing: -0.02em;
+  white-space: pre;
+}
+/* Prompt: a line of a terminal */
+.s-prompt .sbox {
+  gap: 1ch;
+  font-family: var(--font-mono);
+}
+.s-prompt .ptag {
+  flex: none;
+  color: var(--soft);
+  font: 400 calc(var(--fs) * 0.82) / 1.3 var(--font-mono);
+}
+.s-prompt .ptag em {
+  color: var(--faint);
+  font-style: normal;
+}
+/* Crop marks: four corners that open as you type */
+.s-crop-marks .sbox {
+  padding: 0 22px;
+}
+.s-crop-marks .cm i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 0 solid var(--soft);
+  transition:
+    width var(--duration-200) var(--ease-standard),
+    height var(--duration-200) var(--ease-standard);
+}
+.s-crop-marks .cm i:nth-child(-n + 2) {
+  top: 0;
+  border-top-width: 1.5px;
+}
+.s-crop-marks .cm i:nth-child(n + 3) {
+  bottom: 0;
+  border-bottom-width: 1.5px;
+}
+.s-crop-marks .cm i:nth-child(odd) {
+  left: 0;
+  border-left-width: 1.5px;
+}
+.s-crop-marks .cm i:nth-child(even) {
+  right: 0;
+  border-right-width: 1.5px;
+}
+.s-crop-marks .sbox:is(:hover, :focus-within) .cm i {
+  width: 24px;
+  height: 20px;
+  border-color: var(--ink);
+}
+/* Tab: the engine sits on the box like the tab of a folder */
+.s-tab {
+  padding-top: 28px;
+}
+.s-tab .sbox {
+  padding: 0 18px;
+  box-shadow: inset 0 0 0 1px var(--gray-alpha-500);
+}
+.s-tab .tlbl {
+  position: absolute;
+  top: -28px;
+  left: 0;
+  height: 28px;
+  padding: 0 14px;
+  background: var(--gray-300);
+  color: var(--soft);
+  font: 500 14px/28px var(--font-sans);
+}
+.s-tab .sbox:focus-within {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.s-tab .sbox:focus-within .tlbl {
+  background: var(--ink);
+  color: var(--ground);
+}
+/* Bare: nothing but the words, large */
+.s-bare {
+  --fs: 38px;
+}
+.s-bare.z-S {
+  --fs: 28px;
+}
+.s-bare.z-L {
+  --fs: 52px;
+}
+.s-bare input {
+  letter-spacing: -0.045em;
+}
+
+/* the results: what Enter does first, then what was found, then the other sites */
+.popd.pop-rp {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  left: 0;
+  z-index: 5;
+}
+.sfloat.at-bottom .popd.pop-rp {
+  top: auto;
+  bottom: calc(100% + 14px);
+}
+.rp {
+  position: relative;
+  max-height: 460px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--line);
+  scrollbar-width: none;
+  text-align: left;
+}
+.rp ul {
+  margin: 0;
+  padding: 8px 0;
+  list-style: none;
+}
+.rp li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 38px;
+  padding: 0 24px;
+  color: var(--soft);
+  cursor: pointer;
+}
+.rp .rn {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font: 400 16px/22px var(--face, var(--font-sans));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp ul:not(.bangs) li:first-child .rn {
+  font-weight: 500;
+}
+.rp .rd {
+  color: var(--faint);
+  font: 400 13px/18px var(--font-mono);
+}
+.rp .rk {
+  min-width: 64px;
+  color: var(--soft);
+  font: 400 13px/18px var(--font-mono);
+  text-align: right;
+}
+.rp .rx {
+  color: var(--faint);
+  font: 400 13px/18px var(--font-mono);
+}
+.rp li.first {
+  margin-top: 17px;
+}
+.rp li.first::before {
+  position: absolute;
+  top: -9px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--line);
+  content: '';
+}
+.rp .rans {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.rp .rans b {
+  font: 550 44px/1 var(--face, var(--font-sans));
+  letter-spacing: -0.055em;
+}
+.rp .rans button {
+  all: unset;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--soft);
+  font: 400 14px/20px var(--font-sans);
+  cursor: pointer;
+}
+.rp .rft {
+  position: sticky;
+  bottom: 0;
+  background: var(--ground);
+  display: flex;
+  gap: 20px;
+  padding: 0 24px;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+  font: 400 13px/40px var(--font-sans);
+}
+.rft span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* the row in hand is filled, unless its look marks it another way */
+.rp li.on,
+.rp li.on * {
+  background: var(--ink);
+  color: var(--ground);
+}
+.p-brackets li.on,
+.p-brackets li.on *,
+.p-crop-marks li.on,
+.p-crop-marks li.on *,
+.p-bare li.on,
+.p-bare li.on * {
+  background-color: transparent;
+  color: var(--ink);
+}
+.p-brackets li.on::after {
+  position: absolute;
+  inset: 3px 10px;
+  border: solid var(--ink);
+  border-width: 0 1.5px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 8px 1.5px,
+    linear-gradient(var(--ink), var(--ink)) 100% 0 / 8px 1.5px,
+    linear-gradient(var(--ink), var(--ink)) 0 100% / 8px 1.5px,
+    linear-gradient(var(--ink), var(--ink)) 100% 100% / 8px 1.5px;
+  background-repeat: no-repeat;
+  content: '';
+}
+.p-crop-marks li.on::after {
+  position: absolute;
+  inset: 3px 10px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 10px 1.5px,
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 1.5px 10px,
+    linear-gradient(var(--ink), var(--ink)) 100% 0 / 10px 1.5px,
+    linear-gradient(var(--ink), var(--ink)) 100% 0 / 1.5px 10px,
+    linear-gradient(var(--ink), var(--ink)) 0 100% / 10px 1.5px,
+    linear-gradient(var(--ink), var(--ink)) 0 100% / 1.5px 10px,
+    linear-gradient(var(--ink), var(--ink)) 100% 100% / 10px 1.5px,
+    linear-gradient(var(--ink), var(--ink)) 100% 100% / 1.5px 10px;
+  background-repeat: no-repeat;
+  content: '';
+}
+.p-cells ul {
+  padding: 0;
+}
+.p-cells li {
+  height: 42px;
+  padding-right: 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.p-cells li.first {
+  margin-top: 0;
+  border-top: 1px solid var(--gray-alpha-500);
+}
+.p-cells li.first::before {
+  display: none;
+}
+.p-cells .rk {
+  box-sizing: border-box;
+  width: 132px;
+  padding: 0 24px 0 0;
+  line-height: 41px;
+  box-shadow: inset 1px 0 0 var(--line-2);
+}
+.p-ruler li:not(.on) {
+  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 12px) 0 100% / 100% 4px no-repeat;
+}
+.p-prompt :is(.rn, li) {
+  font-family: var(--font-mono);
+}
+.p-prompt li {
+  height: 32px;
+}
+.p-prompt .rn {
+  font-size: 15px;
+}
+.p-tab {
+  background: none;
+  box-shadow: none;
+}
+.p-tab .rgrp,
+.p-tab > ul,
+.p-tab .rans {
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.p-tab .rans {
+  margin-bottom: 12px;
+  border: 0;
+}
+.p-tab .rlbl {
+  display: inline-block;
+  height: 26px;
+  padding: 0 14px;
+  background: var(--gray-300);
+  color: var(--soft);
+  font: 500 13px/26px var(--font-sans);
+}
+.p-tab .rgrp + .rgrp {
+  margin-top: 12px;
+}
+.p-tab .rgrp.has .rlbl {
+  background: var(--ink);
+  color: var(--ground);
+}
+.p-tab li.first {
+  margin-top: 0;
+}
+.p-tab li.first::before,
+.p-tab .rft {
+  display: none;
+}
+.p-bare li {
+  height: 44px;
+}
+.p-bare .rn {
+  color: var(--faint);
+  font-size: 26px;
+  line-height: 32px;
+  letter-spacing: -0.04em;
+}
+
+/* holding Shift: the sites in turn */
+.search .cyc {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  color: var(--soft);
+  font: 400 16px/22px var(--face, var(--font-sans));
+}
+.cyc span {
+  padding: 5px 12px;
+}
+.cyc span.on {
+  background: var(--ink);
+  color: var(--ground);
+}
+.cyc small {
+  margin-left: auto;
+  color: var(--soft);
+  font: 400 13px/18px var(--font-sans);
+}
+.y-cells span,
+.y-tab span {
+  margin-right: -5px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.y-brackets span.on,
+.y-crop-marks span.on,
+.y-bare span.on {
+  background: none;
+  color: var(--ink);
+}
+.y-brackets span.on {
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 1.5px 100%,
+    linear-gradient(var(--ink), var(--ink)) 100% 0 / 1.5px 100%,
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 7px 1.5px,
+    linear-gradient(var(--ink), var(--ink)) 100% 0 / 7px 1.5px,
+    linear-gradient(var(--ink), var(--ink)) 0 100% / 7px 1.5px,
+    linear-gradient(var(--ink), var(--ink)) 100% 100% / 7px 1.5px;
+  background-repeat: no-repeat;
+}
+.y-crop-marks span.on {
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 8px 1.5px,
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 1.5px 8px,
+    linear-gradient(var(--ink), var(--ink)) 100% 100% / 8px 1.5px,
+    linear-gradient(var(--ink), var(--ink)) 100% 100% / 1.5px 8px;
+  background-repeat: no-repeat;
+}
+.search .y-prompt {
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+.search .y-bare {
+  font-size: 24px;
+  line-height: 30px;
+  letter-spacing: -0.04em;
+}

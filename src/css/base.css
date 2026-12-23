@@ -1,0 +1,68 @@
+/* The page itself, and the names every other file draws with.
+   One ink on one ground, square corners, hairlines, fill to select. */
+:root {
+  --ink: var(--gray-1000);
+  --soft: var(--gray-900);
+  --faint: var(--gray-600);
+  --ground: var(--background-100);
+  --line: #ffffff24;
+  --line-2: #ffffff14;
+  --hover: #ffffff12;
+  --gray-alpha-300: #ffffff26;
+
+  /* the page's one margin and one gap: every block starts and ends on them */
+  --margin: 44px;
+  --gap: 28px;
+  --vw: calc(100vw / var(--uz, 1));
+  --vh: calc(100vh / var(--uz, 1));
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--background-200);
+}
+body {
+  user-select: none;
+}
+input,
+textarea {
+  user-select: text;
+}
+#root {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+}
+.field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+:is(button, a, [role='slider'], [role='tab'], .thumb):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.muted {
+  margin: 0;
+  color: var(--soft);
+  font: 400 14px/20px var(--font-sans);
+}
+kbd {
+  padding: 1px 5px;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--soft);
+  font: 400 12px/17px var(--font-mono);
+}
+.faced :is(.d-btn, input, .mi, .fm-t, .chip),
+.meta.faced b {
+  font-family: var(--face);
+}

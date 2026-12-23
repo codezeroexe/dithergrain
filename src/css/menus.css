@@ -1,0 +1,409 @@
+/* Everything that opens over the page wears the same surface. */
+.surface,
+.tb-menu,
+.o-dialog,
+.o-command,
+.o-toast,
+.undo-in,
+.wtray {
+  border: 0;
+  border-radius: 0;
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+}
+dialog::backdrop {
+  background: #00000080;
+}
+
+.popd.pop-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 35;
+}
+.popd.pop-ctx {
+  position: fixed;
+  z-index: 60;
+}
+.tb-menu {
+  display: grid;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 380px;
+  max-height: min(520px, calc(var(--vh) - 140px));
+  padding: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  text-align: left;
+}
+.tb-menu.ctx {
+  gap: 0;
+  width: 248px;
+  padding: 0;
+}
+.fm-t {
+  display: grid;
+  margin: 0;
+  overflow: hidden;
+  font: 500 16px/22px var(--face, var(--font-sans));
+  letter-spacing: -0.02em;
+}
+.ctx .fm-t {
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.ctx ul {
+  padding: 6px 0;
+}
+.ctx .danger {
+  margin-top: 13px;
+}
+.ctx .danger::before {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 1px;
+  margin-top: -50px;
+  background: var(--line);
+  content: '';
+}
+.fm-t small,
+.bmk-n small,
+.tb-menu li small {
+  overflow: hidden;
+  color: var(--soft);
+  font: 400 13px/18px var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-menu section {
+  display: grid;
+  gap: 4px;
+}
+.tb-menu h5,
+.bmk-g h5 {
+  flex: 1;
+  min-width: 0;
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--soft);
+  font: 500 14px/20px var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-menu ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tb-menu li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.tb-menu li a {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  color: inherit;
+  text-decoration: none;
+}
+.tb-menu li b {
+  overflow: hidden;
+  font: 400 15px/20px var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-menu .mi {
+  flex: 1;
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.tb-menu li:is(:hover, :focus-within):not(:has(ul)) {
+  background: var(--ink);
+  color: var(--ground);
+}
+.tb-menu li:is(:hover, :focus-within):not(:has(ul)) small {
+  color: inherit;
+}
+.tb-menu li.danger {
+  color: var(--red-900);
+}
+.tb-menu li.danger:is(:hover, :focus-within) {
+  background: var(--red-900);
+  color: var(--on-danger);
+}
+.tb-menu .pin {
+  flex: none;
+  height: 24px;
+  margin-right: 5px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  box-shadow: inset 0 0 0 1px currentColor;
+  color: inherit;
+  font: 400 12px/16px var(--font-mono);
+  cursor: pointer;
+}
+.tb-menu .pin:hover {
+  background: var(--ground);
+  color: var(--ink);
+}
+.tb-menu .row,
+.bmk .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tb-menu .mfoot {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.tb-menu .ren {
+  display: flex;
+  gap: 6px;
+  padding: 2px;
+}
+.tb-menu .ren .tin {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.tb-menu .d-btn,
+.bmk .d-btn {
+  font-size: 12.5px;
+  line-height: 30px;
+}
+
+/* folders as a tree */
+.ftree {
+  display: grid;
+  padding-left: calc(var(--d) * 14px);
+}
+.fhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 400 15px/20px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.fhead i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  box-shadow: inset 0 0 0 1px var(--gray-alpha-500);
+  font: normal 400 12px/1 var(--font-mono);
+}
+.fhead span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fhead small {
+  color: var(--faint);
+  font: 400 11.5px/16px var(--font-mono);
+}
+.fhead:hover {
+  background: var(--hover);
+}
+.fnode.open > .fhead i {
+  background: var(--ink);
+  box-shadow: none;
+  color: var(--ground);
+}
+
+/* picking bookmarks */
+.bmk,
+.bmk-g {
+  display: grid;
+  gap: 8px;
+}
+.bmk-g {
+  gap: 0;
+}
+.bmk-top,
+.bmk-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.bmk-top small {
+  flex: none;
+  color: var(--soft);
+  font: 400 12px/16px var(--font-mono);
+}
+.bmk-n {
+  display: grid;
+  min-width: 0;
+}
+.bmk-n b {
+  overflow: hidden;
+  font: 400 15px/20px var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bmk .d-row {
+  min-height: 40px;
+  margin: 0;
+  padding: 0 10px 0 6px;
+  gap: 6px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.bmk .d-row:hover {
+  background: var(--hover);
+}
+.bmk-h .d-row {
+  flex: none;
+  min-height: 28px;
+}
+.d-row.is-on .bmk-n :is(b, small),
+.d-x .bmk-n :is(b, small) {
+  color: inherit;
+}
+
+/* dialogs, commands, toasts, undo: over the vendor's */
+.set {
+  display: grid;
+  gap: 20px;
+}
+.o-dialog-in {
+  gap: 20px;
+  padding: 20px;
+}
+.o-dialog header {
+  align-items: center;
+}
+.o-dialog h4 {
+  font: 500 20px/28px var(--font-sans);
+  letter-spacing: -0.03em;
+}
+.o-dialog .o-btn {
+  border-radius: 0;
+}
+.o-dialog .o-field > label {
+  color: var(--soft);
+  font: 400 12px/16px var(--font-mono);
+}
+.o-dialog .o-field-box {
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.o-dialog .o-field-box:focus-within {
+  outline: 0;
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.o-command {
+  width: min(560px, calc(100vw - 32px));
+  overflow: hidden;
+}
+.o-command label {
+  height: 52px;
+  border-color: var(--line);
+}
+.o-command input {
+  height: 52px;
+  font-size: 17px;
+}
+.o-command ul {
+  max-height: 324px;
+  padding: 0;
+  scrollbar-width: thin;
+}
+.o-command li {
+  box-sizing: border-box;
+  align-items: center;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 0;
+  font-size: 14px;
+}
+.o-command li kbd:empty {
+  display: none;
+}
+.o-toasts {
+  right: auto;
+  bottom: calc(var(--margin) - 8px);
+  left: 50%;
+  justify-items: center;
+  transform: translateX(-50%);
+}
+.o-toast,
+.undo-in {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 14px;
+  font: 400 14px/20px var(--font-sans);
+}
+.o-toast > b {
+  display: none;
+}
+.undo {
+  position: fixed;
+  bottom: calc(var(--margin) - 8px);
+  left: 50%;
+  z-index: 41;
+  transform: translateX(-50%);
+}
+.undo-in {
+  padding-right: 6px;
+}
+.undo-in .o-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 0;
+  font-size: 13px;
+}
+
+/* commands */
+.o-command {
+  width: min(620px, calc(var(--vw) - 40px));
+}
+.o-command label {
+  height: 64px;
+  padding: 0 20px;
+}
+.o-command input {
+  font: 400 20px/28px var(--font-sans);
+  letter-spacing: -0.02em;
+}
+.o-command ul {
+  max-height: 400px;
+  padding: 8px 0;
+}
+.o-command li {
+  height: 40px;
+  padding: 0 20px;
+  font: 400 15px/40px var(--font-sans);
+}
