@@ -2,6 +2,7 @@ import { createElement as h, useState, useEffect } from 'react';
 import * as React from 'react';
 import { useICS, icsList } from './calendar.js';
 import { area, DEF } from './data.js';
+import { onZoom } from '../lib/scale.js';
 import { useNow } from '../lib/time.js';
 import { useForecast } from './forecast.js';
 import { Widget, Picker } from './widget.js';
@@ -190,6 +191,7 @@ function Grid(p) {
       bump((n) => n + 1);
     };
     addEventListener('resize', f);
+    const still = onZoom(f);
     const t1 = setTimeout(f, 60),
       t2 = setTimeout(f, 1600),
       t3 = setTimeout(f, 4000);
@@ -197,6 +199,7 @@ function Grid(p) {
     ro && ro.observe(document.querySelector('main.main'));
     return () => {
       removeEventListener('resize', f);
+      still();
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
@@ -224,6 +227,7 @@ function Grid(p) {
             B = -1e9;
           Array.prototype.forEach.call(m.querySelectorAll('.gone *'), (g) => {
             if ((g.children.length && g.tagName !== 'INPUT') || g.tagName === 'CANVAS') return;
+            if (g.closest('.tb-ruler')) return; // measured, never seen
             let r = g.getBoundingClientRect();
             if (r.width < 2 || r.height < 2 || r.width > innerWidth * 0.9) return;
             if (g.tagName === 'INPUT') {

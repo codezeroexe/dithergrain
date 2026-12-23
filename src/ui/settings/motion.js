@@ -1,6 +1,6 @@
 import { INTRO_TEXT } from '../../lib/data.js';
 
-export function MotionTab({ s, p, adv, row, group, opt, tog, pick, meter, btn }) {
+export function MotionTab({ s, p, row, group, opt, tog, pick, meter, btn }) {
   return [
     group('Intro', [
       row(
@@ -12,14 +12,12 @@ export function MotionTab({ s, p, adv, row, group, opt, tog, pick, meter, btn })
           ['None', 'None'],
         ]),
       ),
-      adv ? row('Play on', null, pick('introWhen', ['First tab', 'Every tab', 'Never'], 'Play on')) : null,
-      adv
-        ? row(
-            'Animation speed',
-            null,
-            meter('motion', 0.5, 2, 0.25, (v) => `${v}\u00d7`, 'Animation speed'),
-          )
-        : null,
+      row('Play on', null, pick('introWhen', ['First tab', 'Every tab', 'Never'], 'Play on')),
+      row(
+        'Animation speed',
+        null,
+        meter('motion', 0.5, 2, 0.25, (v) => `${v}\u00d7`, 'Animation speed'),
+      ),
       row(
         'Play intro',
         null,

@@ -6,6 +6,29 @@ import { Looks, Meter, Opt, opts, Pick, Tog } from '../controls.js';
 
 const faces = Object.entries(FACE_OPTS).map(([label, v]) => ({ v, label, style: { fontFamily: FACES[v].font } }));
 
+// other words people look for
+const ALSO = {
+  Scale: 'zoom size bigger smaller',
+  Blur: 'frost glass',
+  Tint: 'dark glass color',
+  Grain: 'noise glass',
+  'Behind text': 'blur glass pane',
+  'Rounded corners': 'square edge radius glass',
+  Resolution: 'detail cell size',
+  'Center piece': 'clock greeting logo',
+  Hours: 'am pm 12 24',
+  Font: 'typeface text',
+  'Show at most': 'limit count overflow how many',
+  Rows: 'wrap lines overflow',
+  'More button': 'hide overflow',
+  'Frame rate': 'fps performance speed',
+  'On battery': 'power performance',
+  Change: 'rotate random',
+  Entrance: 'intro animation',
+  Export: 'backup save',
+  Import: 'restore backup load',
+};
+
 // one row: label and hint on the left, the control on the right; wide controls go under the label
 function row(label, hint, ctl, wide) {
   return h(
@@ -42,16 +65,23 @@ function rmeter(meter, changed, reset, label = 'Reset to default') {
   );
 }
 
-export function kit(p) {
+// find: what is typed in "Find a setting"; only rows that match it are built then
+export function kit(p, section = '', find = '') {
   const { s, set } = p;
   const patch = (key, v) => set({ [key]: v });
   const bind = (key, label) => ({ label, value: s[key], onChange: (v) => patch(key, v) });
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = (...text) => {
+    const all = [section, ...text].join(' ').toLowerCase();
+    return words.every((w) => all.includes(w));
+  };
   return {
     p,
     s,
     set,
-    adv: s.advanced,
-    row,
+    row: (label, hint, ...rest) => (found(label, hint, ALSO[label]) ? row(label, hint, ...rest) : null),
+    // a part that is not a row, and the words it is found by
+    extra: (text, el) => (found(text) ? el : null),
     group,
     btn,
     rmeter,

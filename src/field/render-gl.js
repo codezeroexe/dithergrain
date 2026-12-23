@@ -2,6 +2,7 @@
 // character), and a fragment shader stamps the characters from the atlases. Glass is cheap: the
 // light texture itself (a few hundred pixels wide) is blurred, never the full-size picture, and
 // each pane is drawn as its own small quad.
+import { blurs } from './panes-look.js';
 import { FULL, GLYPHS } from './glyphs.js';
 
 const VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
@@ -35,13 +36,13 @@ void main(){vec2 uv=gl_FragCoord.xy/uOut;vec3 c=texture2D(uSrc,uv).rgb*.227;
 
 // a pane: frameless, tinted, its edge melting into the field; it arrives cell by cell in an
 // ordered dither, like everything else on the page
-const PANE = `precision highp float;uniform sampler2D uBlur,uMeta;uniform vec2 uRes,uFC;uniform vec4 uR;uniform float uRad,uFe,uFrost,uTint,uNoise,uOn,uCd;
+const PANE = `precision highp float;uniform sampler2D uBlur,uMeta;uniform vec2 uRes,uFC;uniform vec4 uR;uniform float uRad,uFrost,uTint,uNoise,uOn,uCd;
 float bayer2(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}
 float bayer(vec2 a){return bayer2(a*.5)*.25+bayer2(a);}
 void main(){vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);
  vec2 c=(uR.xy+uR.zw)*.5,h=(uR.zw-uR.xy)*.5;float rad=min(uRad,min(h.x,h.y));
  vec2 q=abs(p-c)-h+rad;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-rad;
- float m=1.-smoothstep(-uFe,uFe*.35,d);
+ float m=clamp(.5-d,0.,1.); // a hard edge, smooth over one pixel only
  if(uOn<1.&&bayer(p/uCd)>=uOn)m=0.;
  if(m<=0.)discard;
  vec4 cell=texture2D(uMeta,(floor(p/uCd)+.5)/uFC);if(cell.a<.5&&cell.r>0.)discard;
@@ -49,9 +50,9 @@ void main(){vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);
  vec3 b=texture2D(uBlur,uv).rgb;
  b*=1.9-1.25*uTint;
  float l=max(b.r,max(b.g,b.b));b*=1./(1.+l*(1.6+5.*uTint)); // light under text stays dark enough to read it
- vec3 g=b+vec3(.018,.019,.022)*(1.+uFrost);
- float n=fract(sin(dot(floor(p),vec2(12.9898,78.233)))*43758.5453)-.5;g+=n*uNoise*.07;
- float veil=.86+.14*uFrost;
+ float veil=mix(.42+.4*uTint,1.,smoothstep(0.,.34,uFrost));
+ vec3 g=b*smoothstep(0.,.34,uFrost)+vec3(.018,.019,.022)*(1.+uFrost);
+ float n=fract(sin(dot(floor(p),vec2(12.9898,78.233)))*43758.5453)-.5;g+=n*uNoise*(.03+.17*uNoise);
  gl_FragColor=vec4(g,m*veil);}`;
 
 export function createGLRenderer(canvas) {
@@ -95,7 +96,7 @@ export function createGLRenderer(canvas) {
       field: program(FIELD, 'uCol uMeta uAC uAF uRes uFC uCd uFd uTC uTF'),
       gather: program(GATHER, 'uCol uFC uOut'),
       blur: program(BLUR, 'uSrc uOut uStep'),
-      pane: program(PANE, 'uBlur uMeta uRes uFC uR uRad uFe uFrost uTint uNoise uOn uCd'),
+      pane: program(PANE, 'uBlur uMeta uRes uFC uR uRad uFrost uTint uNoise uOn uCd'),
     };
     buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -159,7 +160,7 @@ export function createGLRenderer(canvas) {
     gl.useProgram(P.blur.p);
     gl.uniform1i(P.blur.u.uSrc, 0);
     gl.uniform2f(P.blur.u.uOut, w, h);
-    for (const r of [0.7 + amount, 1 + amount * 2.2]) {
+    for (const r of blurs(amount)) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, B.f);
       bind(0, A.t);
       gl.uniform2f(P.blur.u.uStep, r / w, 0);
@@ -237,7 +238,6 @@ export function createGLRenderer(canvas) {
       gl.uniform2f(g.uFC, f.fc, f.fr);
       gl.uniform2f(g.uRes, f.w, f.h);
       gl.uniform1f(g.uRad, glass.radius * d);
-      gl.uniform1f(g.uFe, 8 * d);
       gl.uniform1f(g.uFrost, glass.frost);
       gl.uniform1f(g.uTint, glass.tint);
       gl.uniform1f(g.uNoise, glass.noise);

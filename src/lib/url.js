@@ -66,3 +66,12 @@ function openRow(r, bg, eng) {
 }
 
 export { domain, safeUrl, go, looksLikeUrl, openUrl, openRow };
+
+// what someone typed, as a shortcut; null unless it is a web address
+export function linkFrom(name, typed) {
+  let url = typed.trim();
+  if (!url) return null;
+  if (!/^[a-z][\w+.-]*:/i.test(url)) url = `https://${url}`;
+  url = safeUrl(url); // no javascript:, data: or file: links
+  return url ? { name: (name.trim() || domain(url)).slice(0, 60), url } : null;
+}

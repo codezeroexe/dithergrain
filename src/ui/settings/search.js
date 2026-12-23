@@ -4,14 +4,16 @@ import { CYCLE, SEARCH_STYLES, ENGINES, PANEL_STYLES, BANGS } from '../../lib/da
 import { Tog } from '../controls.js';
 import { SearchLook } from './looks.js';
 
-export function SearchTab({ s, set, p, adv, row, group, patch, opt, tog, pick, looks, face }) {
+export function SearchTab({ s, set, p, row, extra, group, patch, opt, tog, pick, looks, face }) {
   const ask = (key, need) => (on) => {
     if (!on) return patch(key, false);
     allow(need).then((ok) => (ok ? patch(key, true) : p.toast(REFUSED)));
   };
+  const box = row('Search box', null, tog('showSearch', 'Search box'));
+  if (!s.showSearch) return [group('', [box])];
   return [
     group('', [
-      row('Search box', null, tog('showSearch', 'Search box')),
+      box,
       row(
         'Style',
         null,
@@ -24,7 +26,6 @@ export function SearchTab({ s, set, p, adv, row, group, patch, opt, tog, pick, l
         opt('searchPlace', [
           ['with', 'With clock'],
           ['top', 'Top'],
-          ['center', 'Center'],
           ['bottom', 'Bottom'],
         ]),
       ),
@@ -43,30 +44,33 @@ export function SearchTab({ s, set, p, adv, row, group, patch, opt, tog, pick, l
       row('Results', null, pick('searchPanel', ['Match'].concat(PANEL_STYLES), 'Results')),
       row('Sites and cycle', null, pick('searchSites', ['Match'].concat(PANEL_STYLES), 'Sites and cycle')),
       row('Shift+Enter cycles', 'Hold Shift, press Enter to step through the ticked sites, let go to open'),
-      h(
-        'div',
-        { key: 'cyc', className: 'cyc-pick' },
-        BANGS.map((b) => {
-          const cur = s.cycle && s.cycle.length ? s.cycle : CYCLE,
-            on = cur.includes(b.key);
-          return h(
-            'label',
-            { key: b.key, className: `cbx${on ? ' on' : ''}` },
-            h('input', {
-              type: 'checkbox',
-              checked: on,
-              onChange() {
-                const n = on ? cur.filter((k) => k !== b.key) : cur.concat([b.key]);
-                if (n.length) set({ cycle: n });
-              },
-            }),
-            h('i', { 'aria-hidden': true }, on ? '\u00d7' : ''),
-            h('span', null, b.name),
-            h('small', null, `!${b.key}`),
-          );
-        }),
+      extra(
+        `Shift+Enter cycles sites ${BANGS.map((b) => b.name).join(' ')}`,
+        h(
+          'div',
+          { key: 'cyc', className: 'cyc-pick' },
+          BANGS.map((b) => {
+            const cur = s.cycle && s.cycle.length ? s.cycle : CYCLE,
+              on = cur.includes(b.key);
+            return h(
+              'label',
+              { key: b.key, className: `cbx${on ? ' on' : ''}` },
+              h('input', {
+                type: 'checkbox',
+                checked: on,
+                onChange() {
+                  const n = on ? cur.filter((k) => k !== b.key) : cur.concat([b.key]);
+                  if (n.length) set({ cycle: n });
+                },
+              }),
+              h('i', { 'aria-hidden': true }, on ? '\u00d7' : ''),
+              h('span', null, b.name),
+              h('small', null, `!${b.key}`),
+            );
+          }),
+        ),
       ),
-      adv ? row('Size', null, opt('searchSize', ['S', 'M', 'L'])) : null,
+      row('Size', null, opt('searchSize', ['S', 'M', 'L'])),
       row('Font', null, face('searchFace')),
     ]),
     group('Find as you type', [
@@ -101,6 +105,6 @@ export function SearchTab({ s, set, p, adv, row, group, patch, opt, tog, pick, l
       row('Paste and go', null, tog('pasteGo', 'Paste and go')),
       row('Keys', 'Ctrl/Cmd + Enter: background. Alt + Enter: all sites'),
     ]),
-    h('p', { className: 'hint', key: 'h' }, 'Type ! for a site, a sum such as 12*7, or 5 km to mi.'),
+    extra('', h('p', { className: 'hint', key: 'h' }, 'Type ! for a site, a sum such as 12*7, or 5 km to mi.')),
   ];
 }

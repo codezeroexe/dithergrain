@@ -55,7 +55,7 @@ function Colors({ s, set }) {
 // what the control of its own does, where its name does not say
 const KNOB = { image: 'How much the picture moves; 0 holds it still' };
 
-export function BackgroundTab({ s, set, p, adv, row, group, patch, opt, tog, pick, meter, rmeter, btn }) {
+export function BackgroundTab({ s, set, p, row, extra, group, patch, opt, tog, pick, meter, rmeter, btn }) {
   const { field } = s;
   const file = useRef(null);
   const choices = fieldsOf(s).map((f) => [f.value, f.title]);
@@ -100,7 +100,15 @@ export function BackgroundTab({ s, set, p, adv, row, group, patch, opt, tog, pic
     const on = field === f.value;
     const empty = f.value === 'image' && !s.picture;
     // a still picture has no use for these
-    const look = without(fieldOpts(s, f.value, false), ['speed', 'pointer', 'press', 'frost', 'tint', 'noise']);
+    const look = without(fieldOpts(s, f.value, false), [
+      'speed',
+      'pointer',
+      'press',
+      'frost',
+      'tint',
+      'noise',
+      'round',
+    ]);
     return h(
       'button',
       {
@@ -120,18 +128,21 @@ export function BackgroundTab({ s, set, p, adv, row, group, patch, opt, tog, pic
     );
   };
   return [
-    h(
-      'section',
-      { className: 'grp', key: 'bg' },
-      h('div', { className: 'thumbs', role: 'radiogroup', 'aria-label': 'Background' }, FIELDS.map(thumb)),
-      h('input', {
-        ref: file,
-        type: 'file',
-        accept: 'image/*',
-        hidden: true,
-        'aria-label': 'Your image',
-        onChange: load,
-      }),
+    extra(
+      `Background ${FIELDS.map((f) => f.title).join(' ')}`,
+      h(
+        'section',
+        { className: 'grp', key: 'bg' },
+        h('div', { className: 'thumbs', role: 'radiogroup', 'aria-label': 'Background' }, FIELDS.map(thumb)),
+        h('input', {
+          ref: file,
+          type: 'file',
+          accept: 'image/*',
+          hidden: true,
+          'aria-label': 'Your image',
+          onChange: load,
+        }),
+      ),
     ),
     field === 'image'
       ? group('Your image', [
@@ -159,47 +170,48 @@ export function BackgroundTab({ s, set, p, adv, row, group, patch, opt, tog, pic
           row('Swap light and dark', 'For drawings on white', tog('pictureInvert', 'Swap light and dark')),
         ])
       : null,
-    group('Look', [
-      field === 'bare' ? null : row('Color', null, h(Colors, { s, set }), true),
-      field !== 'bare' && colorOf(s, field) === 'tint'
-        ? row(
-            'Tint',
-            null,
-            h('input', {
-              type: 'color',
-              className: 'tin color',
-              'aria-label': 'Tint',
-              value: tintOf(s, field),
-              onChange: (e) => set({ tints: { ...s.tints, [field]: e.target.value } }),
-            }),
-          )
-        : null,
-      LOOKS[field] ? own(LOOKS[field].knob.name, KNOB[field], 'knobs', knobOf(s, field)) : null,
-      LOOKS[field] ? own('Glow', null, 'glows', glowOf(s, field)) : null,
-      AMOUNT[field] ? own('Amount', AMOUNT[field], 'amount', amountOf(s, field)) : null,
-      field === 'ball-moon'
-        ? row(
-            'Phase',
-            s.moonPhase < 0 ? 'As it is today' : null,
-            rmeter(
-              h(Meter, {
-                label: 'Phase',
-                value: Math.max(0, s.moonPhase),
-                min: 0,
-                max: 100,
-                step: 5,
-                format: (v) => (s.moonPhase < 0 ? 'Today' : percent(v)),
-                onChange: (v) => patch('moonPhase', v),
-              }),
-              s.moonPhase >= 0,
-              () => patch('moonPhase', -1),
-              'Back to today',
-            ),
-          )
-        : null,
-      row('Speed', null, meter('speed', 0, 10, 1)),
-      adv
-        ? row(
+    field === 'bare'
+      ? null
+      : group('Look', [
+          row('Color', null, h(Colors, { s, set }), true),
+          colorOf(s, field) === 'tint'
+            ? row(
+                'Tint',
+                null,
+                h('input', {
+                  type: 'color',
+                  className: 'tin color',
+                  'aria-label': 'Tint',
+                  value: tintOf(s, field),
+                  onChange: (e) => set({ tints: { ...s.tints, [field]: e.target.value } }),
+                }),
+              )
+            : null,
+          LOOKS[field] ? own(LOOKS[field].knob.name, KNOB[field], 'knobs', knobOf(s, field)) : null,
+          LOOKS[field] ? own('Glow', null, 'glows', glowOf(s, field)) : null,
+          AMOUNT[field] ? own('Amount', AMOUNT[field], 'amount', amountOf(s, field)) : null,
+          field === 'ball-moon'
+            ? row(
+                'Phase',
+                s.moonPhase < 0 ? 'As it is today' : null,
+                rmeter(
+                  h(Meter, {
+                    label: 'Phase',
+                    value: Math.max(0, s.moonPhase),
+                    min: 0,
+                    max: 100,
+                    step: 5,
+                    format: (v) => (s.moonPhase < 0 ? 'Today' : percent(v)),
+                    onChange: (v) => patch('moonPhase', v),
+                  }),
+                  s.moonPhase >= 0,
+                  () => patch('moonPhase', -1),
+                  'Back to today',
+                ),
+              )
+            : null,
+          row('Speed', s.effects === 'Still' ? 'Held still by Frame rate in Motion' : null, meter('speed', 0, 10, 1)),
+          row(
             'Resolution',
             null,
             rmeter(
@@ -215,43 +227,33 @@ export function BackgroundTab({ s, set, p, adv, row, group, patch, opt, tog, pic
               s.cell !== DEFAULTS.cell,
               () => patch('cell', DEFAULTS.cell),
             ),
-          )
-        : null,
-      row('Light under the pointer', null, tog('pointer', 'Light under the pointer')),
-      row('Click effects', null, tog('press', 'Click effects')),
-      adv ? row('Ripples', null, tog('ripples', 'Ripples')) : null,
-    ]),
-    group('Glass', [
-      row(
-        'Behind text',
-        null,
-        opt('pane', [
-          ['glass', 'Frosted glass'],
-          ['plain', 'Plain'],
+          ),
+          row('Light under the pointer', null, tog('pointer', 'Light under the pointer')),
+          row('Click effects', 'Each background answers a press its own way', tog('press', 'Click effects')),
+          row('Ripples', 'A ring of light around each press', tog('ripples', 'Ripples')),
         ]),
-      ),
-      s.pane === 'glass'
-        ? row(
-            'Frost',
+    field === 'bare'
+      ? null
+      : group('Glass', [
+          row(
+            'Behind text',
             null,
-            meter('frost', 0, 100, 5, (v) => `${v}%`),
-          )
-        : null,
-      s.pane === 'glass'
-        ? row(
-            'Tint',
-            null,
-            meter('tint', 0, 100, 5, (v) => `${v}%`),
-          )
-        : null,
-      s.pane === 'glass'
-        ? row(
-            'Grain',
-            null,
-            meter('glassGrain', 0, 100, 5, (v) => `${v}%`),
-          )
-        : null,
-    ]),
+            opt('pane', [
+              ['glass', 'Frosted glass'],
+              ['plain', 'Plain'],
+            ]),
+          ),
+          s.pane === 'glass'
+            ? row(
+                'Blur',
+                '0% is clear, with the background sharp behind it',
+                meter('frost', 0, 100, 5, percent, 'Blur'),
+              )
+            : null,
+          s.pane === 'glass' ? row('Tint', 'How dark the glass is', meter('tint', 0, 100, 5, percent, 'Tint')) : null,
+          s.pane === 'glass' ? row('Grain', null, meter('glassGrain', 0, 100, 5, percent, 'Grain')) : null,
+          s.pane === 'glass' ? row('Rounded corners', null, tog('glassRound', 'Rounded corners')) : null,
+        ]),
     group('Change by itself', [
       row(
         'Change',

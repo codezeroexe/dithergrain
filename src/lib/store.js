@@ -21,6 +21,45 @@ const store = {
   },
 };
 
+// Settings are written a moment after the last change, not on every step of a slider, and at once
+// when the tab goes away. Other open tabs hear of it, so none of them later writes old settings back.
+const TAB = Math.random().toString(36).slice(2);
+let waiting = null;
+let timer = 0;
+let count = 0;
+
+function flush() {
+  clearTimeout(timer);
+  timer = 0;
+  if (!waiting) return;
+  const dt = waiting;
+  waiting = null;
+  if (isExt && api.storage) api.storage.local.set({ dt, by: `${TAB}.${count++}` });
+  else store.set(dt);
+}
+
+function save(dt) {
+  waiting = dt;
+  timer ||= setTimeout(flush, 120);
+}
+addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', () => document.hidden && flush());
+
+// calls back with the settings another tab has saved
+function onSaved(fn) {
+  if (isExt && api.storage?.onChanged) {
+    const f = (c, area) => {
+      if (area && area !== 'local') return;
+      if (c.dt?.newValue && c.by?.newValue && !c.by.newValue.startsWith(`${TAB}.`)) fn(c.dt.newValue);
+    };
+    api.storage.onChanged.addListener(f);
+    return () => api.storage.onChanged.removeListener(f);
+  }
+  const f = (e) => e.key === 'dt' && e.newValue && fn(JSON.parse(e.newValue));
+  addEventListener('storage', f);
+  return () => removeEventListener('storage', f);
+}
+
 function firstTabOfSession() {
   try {
     if (isExt && api.storage && api.storage.session) {
@@ -37,4 +76,4 @@ function firstTabOfSession() {
   }
 }
 
-export { store, firstTabOfSession };
+export { save, onSaved, store, firstTabOfSession };

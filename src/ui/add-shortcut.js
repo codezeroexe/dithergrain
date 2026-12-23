@@ -1,6 +1,6 @@
 import { createElement as h, useEffect, useRef, useState } from 'react';
 import * as D from '../vendor/dithergrain.js';
-import { safeUrl, domain } from '../lib/url.js';
+import { linkFrom } from '../lib/url.js';
 
 function AddShortcut(p) {
   const a = useState(''),
@@ -13,12 +13,9 @@ function AddShortcut(p) {
     return () => cancelAnimationFrame(id);
   }, [p.open]);
   function add() {
-    let url = b[0].trim();
-    if (!url) return;
-    if (!/^[a-z][\w+.-]*:/i.test(url)) url = `https://${url}`;
-    url = safeUrl(url);
-    if (!url) return; // web addresses only: no javascript:, data: or file: links
-    p.add({ name: (a[0].trim() || domain(url)).slice(0, 60), url });
+    const l = linkFrom(a[0], b[0]);
+    if (!l) return;
+    p.add(l);
     a[1]('');
     b[1]('');
     p.onClose();

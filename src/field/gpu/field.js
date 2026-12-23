@@ -6,6 +6,7 @@ import { atlas, makeCanvas } from '../glyphs.js';
 import { LOOKS } from '../looks.js';
 import { rgb, sat } from '../math.js';
 import { introOf } from '../meta.js';
+import { blurs, cornerOf } from '../panes-look.js';
 import { Stage } from '../stage.js';
 import { HEAD, MAIN, RINGS } from './glsl.js';
 import { LAND } from './land.js';
@@ -533,7 +534,7 @@ export class GpuField extends Stage {
     let a = this.target('frost', w, h);
     let b = this.target('frost2', w, h);
     this.pass('gather', a, [['S', light.t]], { ...common, N: [w, h] });
-    for (const r of [0.7 + frost, 1 + frost * 2.2])
+    for (const r of blurs(frost))
       for (const step of [
         [r / w, 0],
         [0, r / h],
@@ -545,15 +546,14 @@ export class GpuField extends Stage {
     const u = this.use('pane', [['S', a.t]], {
       RES: common.RES,
       FULL: [common.N[0] * common.FD, common.N[1] * common.FD],
-      RAD: 14 * d,
-      SOFT: 8 * d,
+      RAD: cornerOf(opt) * d,
       FROST: frost,
       TINTED: sat(opt.tint),
       NOISE: opt.noise,
       FD: common.FD,
     });
     this.aim(null);
-    const e = 4 * d;
+    const e = 1;
     const quad = new Float32Array(8);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuf);
     for (const p of this.panes.values()) {
