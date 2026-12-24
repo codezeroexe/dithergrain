@@ -3,9 +3,9 @@
 </p>
 
 <p align="center">
-  <a href="builds/dithergrain-tab-4.6.1-chrome.zip?raw=1"><img src="docs/badges/chrome.svg" alt="Available for Chrome" height="48"></a>
+  <a href="builds/dithergrain-tab-4.6.1-chrome.zip?raw=1"><img src="docs/badges/chrome.svg" alt="Download for Chrome" height="52"></a>
   &nbsp;
-  <a href="builds/dithergrain-tab-4.6.1-firefox.zip?raw=1"><img src="docs/badges/firefox.svg" alt="Available for Firefox" height="48"></a>
+  <a href="builds/dithergrain-tab-4.6.1-firefox.zip?raw=1"><img src="docs/badges/firefox.svg" alt="Download for Firefox" height="52"></a>
 </p>
 
 <p align="center">
