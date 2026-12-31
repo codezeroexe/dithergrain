@@ -50,10 +50,10 @@ void main(){vec2 u=gl_FragCoord.xy/N,d=.5/N;vec3 s=UN(texture(S,u).rgb)*4.;
  o=vec4(PK(s/8.),1.);}`;
 
 export const UP = `${TOP}
-uniform sampler2D S,B;uniform vec2 N,ND;uniform float W;
+uniform sampler2D S,B;uniform vec2 N,ND;uniform float V,W;
 void main(){vec2 u=gl_FragCoord.xy/N,d=1./ND;vec3 s=vec3(0.);
  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)s+=UN(texture(S,u+d*vec2(i,j)).rgb)*float((2-abs(i))*(2-abs(j)));
- o=vec4(PK(UN(texture(B,u).rgb)+s/16.*W),1.);}`;
+ o=vec4(PK(UN(texture(B,u).rgb)*V+s/16.*W),1.);}`;
 
 const GRADE = `
 uniform float MONO,GLOW,LIFT;uniform vec3 TINT;

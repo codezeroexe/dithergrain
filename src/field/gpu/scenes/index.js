@@ -17,8 +17,7 @@ import tide from './tide.js';
 // that light is drawn. `make` is for what moves on the processor: fish, planets, a bouncing ball.
 //   threshold, glow, spread   what glows, how much, how far
 //   body, edge, lift          fill behind bright characters, strokes along edges, gain
-//   mode                      'code': it picks its own characters; 'grain': one-bit squares; 'lines':
-//                             its shader draws the page itself, at full sharpness
+//   mode                      'code': it picks its own characters; 'grain': one-bit squares
 export const SCENES = {
   hole,
   orbit,

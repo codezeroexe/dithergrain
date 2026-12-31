@@ -5,13 +5,16 @@ import { addPicture, dropPicture } from '../../lib/picture.js';
 import {
   DEFAULTS,
   amountOf,
+  bloomOf,
   colorOf,
   fieldOpts,
   fieldsOf,
   glowOf,
   knobOf,
+  ownOn,
   paletteOf,
   tintOf,
+  trioOf,
 } from '../../lib/settings.js';
 import { Meter } from '../controls.js';
 import { Thumb } from './thumb.js';
@@ -45,7 +48,14 @@ function Colors({ s, set }) {
     'div',
     { className: 'pals', role: 'radiogroup', 'aria-label': 'Color' },
     Object.entries(LOOKS[field].palettes || {}).map(([name, p]) =>
-      chip(name, mode === 'color' && palette === name, () => choose('color', name), swatch(p), p ? '' : ' plain'),
+      name === 'Your colors'
+        ? chip(
+            name,
+            mode === 'color' && palette === name,
+            () => choose('color', name),
+            trioOf(s, field).map((c, i) => h('i', { key: i, style: { background: c } })),
+          )
+        : chip(name, mode === 'color' && palette === name, () => choose('color', name), swatch(p), p ? '' : ' plain'),
     ),
     chip('Mono', mode === 'mono', () => choose('mono'), h('i', { style: { background: '#f4f4f4' } })),
     chip('Your tint', mode === 'tint', () => choose('tint'), h('i', { style: { background: own } })),
@@ -60,7 +70,6 @@ const KNOB = {
 
 export function BackgroundTab({ s, set, p, row, extra, group, patch, opt, tog, pick, meter, rmeter, btn }) {
   const { field } = s;
-  const drawn = field === 'ripple'; // in lines, not in characters
   const file = useRef(null);
   const choices = fieldsOf(s).map((f) => [f.value, f.title]);
   // picking a background by hand ends the automatic change
@@ -191,8 +200,26 @@ export function BackgroundTab({ s, set, p, row, extra, group, patch, opt, tog, p
                 }),
               )
             : null,
+          ...(ownOn(s, field)
+            ? Object.keys(LOOKS[field].own).map((name, i) =>
+                row(
+                  name,
+                  null,
+                  h('input', {
+                    type: 'color',
+                    className: 'tin color',
+                    'aria-label': name,
+                    value: trioOf(s, field)[i],
+                    onChange: (e) => set({ trios: { ...s.trios, [field]: trioOf(s, field).with(i, e.target.value) } }),
+                  }),
+                ),
+              )
+            : []),
           LOOKS[field] ? own(LOOKS[field].knob.name, KNOB[field], 'knobs', knobOf(s, field)) : null,
-          LOOKS[field] && !drawn ? own('Glow', null, 'glows', glowOf(s, field)) : null,
+          LOOKS[field]
+            ? own('Glow', LOOKS[field].bloom ? 'Close around the characters' : null, 'glows', glowOf(s, field))
+            : null,
+          LOOKS[field]?.bloom ? own('Bloom', 'The wide light around the lines', 'blooms', bloomOf(s, field)) : null,
           AMOUNT[field] ? own('Amount', AMOUNT[field], 'amount', amountOf(s, field)) : null,
           field === 'ball-moon'
             ? row(
@@ -215,28 +242,26 @@ export function BackgroundTab({ s, set, p, row, extra, group, patch, opt, tog, p
               )
             : null,
           row('Speed', s.effects === 'Still' ? 'Held still by Frame rate in Motion' : null, meter('speed', 0, 10, 1)),
-          drawn
-            ? null
-            : row(
-                'Resolution',
-                null,
-                rmeter(
-                  h(Meter, {
-                    label: 'Resolution',
-                    value: 30 - s.cell,
-                    min: 8,
-                    max: 22,
-                    step: 1,
-                    format: (v) => `${Math.round(1200 / (30 - v))}%`,
-                    onChange: (v) => patch('cell', 30 - v),
-                  }),
-                  s.cell !== DEFAULTS.cell,
-                  () => patch('cell', DEFAULTS.cell),
-                ),
-              ),
+          row(
+            'Resolution',
+            null,
+            rmeter(
+              h(Meter, {
+                label: 'Resolution',
+                value: 30 - s.cell,
+                min: 8,
+                max: 22,
+                step: 1,
+                format: (v) => `${Math.round(1200 / (30 - v))}%`,
+                onChange: (v) => patch('cell', 30 - v),
+              }),
+              s.cell !== DEFAULTS.cell,
+              () => patch('cell', DEFAULTS.cell),
+            ),
+          ),
           row('Light under the pointer', null, tog('pointer', 'Light under the pointer')),
           row('Click effects', 'Each background answers a press its own way', tog('press', 'Click effects')),
-          drawn ? null : row('Rings', 'A ring of light around each press', tog('ripples', 'Rings')),
+          row('Rings', 'A ring of light around each press', tog('ripples', 'Rings')),
         ]),
     field === 'bare'
       ? null

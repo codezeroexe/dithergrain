@@ -22,7 +22,9 @@ export const OPTIONS = {
   press: false,
   palette: '',
   ink: '', // one colour for everything, '#rrggbb'
+  own: '', // three colours in place of the palette, '#rrggbb,#rrggbb,#rrggbb'
   glow: 0.5,
+  bloom: 0.5,
   knob: null, // the scene's own control, 0..1; null is where it starts
   phase: null, // of the moon, 0..1; null is today's
   picture: '', // your image: which one, how it fills the page, light and dark swapped

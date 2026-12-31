@@ -1,4 +1,5 @@
 import { LOOKS } from '../looks.js';
+import { rgb } from '../math.js';
 import { MID, outline } from '../tide-mark.js';
 
 // ---- Ripple: the Nihilum mark and its outline repeated round it, in characters ------------------
@@ -10,10 +11,10 @@ export default function (F) {
     step(dt, t) {
       const { opt, W, H, ent } = F;
       const { knob, palettes } = LOOKS.ripple;
-      const [lines, ground, mark] = palettes[opt.palette] || palettes.Ink;
-      // characters stand on black: a light ground lends its colour to the lines
+      const [lines, ground, mark] = opt.own ? opt.own.split(',').map(rgb) : palettes[opt.palette] || palettes.Ink;
+      // the ground stays black here, so on Red the lines are red
       const css = (c) => `rgb(${c.map((v) => v * 255).join(' ')})`;
-      const color = css(ground[0] > 0.25 ? ground : lines);
+      const color = css(!opt.own && ground[0] > 0.25 ? ground : lines);
       const s = (Math.max(W, H) / 420) * (0.4 + (opt.knob ?? knob.def) * 2.4);
       const gap = Math.max(14 * 2 ** (1 - 2 * opt.density), (F.c * 1.6) / s);
       const x = F.paint();

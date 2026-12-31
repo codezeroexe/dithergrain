@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="builds/dithergrain-tab-4.7.0-chrome.zip?raw=1"><img src="docs/badges/chrome.svg" alt="Download for Chrome" height="52"></a>
+  <a href="builds/dithergrain-tab-4.7.1-chrome.zip?raw=1"><img src="docs/badges/chrome.svg" alt="Download for Chrome" height="52"></a>
   &nbsp;
-  <a href="builds/dithergrain-tab-4.7.0-firefox.zip?raw=1"><img src="docs/badges/firefox.svg" alt="Download for Firefox" height="52"></a>
+  <a href="builds/dithergrain-tab-4.7.1-firefox.zip?raw=1"><img src="docs/badges/firefox.svg" alt="Download for Firefox" height="52"></a>
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-4.7.0-ededed?style=flat-square&labelColor=0a0a0a">
+  <img alt="version" src="https://img.shields.io/badge/version-4.7.1-ededed?style=flat-square&labelColor=0a0a0a">
   <img alt="backgrounds" src="https://img.shields.io/badge/backgrounds-19-F0A050?style=flat-square&labelColor=0a0a0a">
   <img alt="browsers" src="https://img.shields.io/badge/Chromium%20%C2%B7%20Firefox%20140%2B-9CC8F0?style=flat-square&labelColor=0a0a0a">
 </p>
@@ -57,7 +57,7 @@ The backgrounds come from **Dithergrain**, a design system of one ink on one gro
 </tr>
 <tr>
 <td><img src="docs/screens/ripple.webp" alt="Ripple"></td>
-<td><b>Ripple</b><br><br>One shape and its own outline, repeated outward in sharp lines. Five tones, or a colour of your own.</td>
+<td><b>Ripple</b><br><br>One shape and its own outline, repeated outward in characters. Four palettes, or three colours of your own for the lines, the ground and the shape, with glow and bloom set apart.</td>
 </tr>
 <tr>
 <td><img src="docs/screens/settings.webp" alt="Settings"></td>
@@ -75,8 +75,8 @@ Also: Night, Matrix rain, Snow, Contour, Bare, the Dithergrain ball scenes (Glob
 
 | Browser | Build | Install |
 |---|---|---|
-| Chrome, Helium, Edge, Brave and other Chromium browsers | [dithergrain-tab-4.7.0-chrome.zip](builds/dithergrain-tab-4.7.0-chrome.zip?raw=1) | Unzip it. Open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and pick the unzipped folder. |
-| Firefox 140 or later | [dithergrain-tab-4.7.0-firefox.zip](builds/dithergrain-tab-4.7.0-firefox.zip?raw=1) | Open `about:debugging`, This Firefox, **Load Temporary Add-on**, and pick the zip. This build has not been run in Firefox yet (the 4.5 Firefox build passed Mozilla's add-ons linter), and it is not signed, so Firefox removes it when it closes. |
+| Chrome, Helium, Edge, Brave and other Chromium browsers | [dithergrain-tab-4.7.1-chrome.zip](builds/dithergrain-tab-4.7.1-chrome.zip?raw=1) | Unzip it. Open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and pick the unzipped folder. |
+| Firefox 140 or later | [dithergrain-tab-4.7.1-firefox.zip](builds/dithergrain-tab-4.7.1-firefox.zip?raw=1) | Open `about:debugging`, This Firefox, **Load Temporary Add-on**, and pick the zip. This build has not been run in Firefox yet (the 4.5 Firefox build passed Mozilla's add-ons linter), and it is not signed, so Firefox removes it when it closes. |
 
 Every earlier build, from 0.5.0 on, is in [builds/archive](builds/archive). Changes per version are on the [Releases](../../releases) page.
 
