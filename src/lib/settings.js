@@ -19,7 +19,7 @@ import { safeUrl, domain } from './url.js';
 
 // Every setting and what a new install starts with. A stored value is kept only if its key is here.
 const DEFAULTS = {
-  v: 2,
+  v: 3,
   searchPanel: 'Match',
   searchSites: 'Match',
   field: 'night',
@@ -51,7 +51,7 @@ const DEFAULTS = {
   focus: false,
   city: null,
   hero: 'clock',
-  clockStyle: 'dither',
+  clockStyle: 'plain',
   seconds: false,
   heroSize: 100,
   logoKind: 'grain',
@@ -69,7 +69,7 @@ const DEFAULTS = {
   space: 'Normal',
   infoTime: true,
   showWeather: true,
-  infoFace: 'mono',
+  infoFace: 'sans',
   infoStyle: 'plain',
   searchPlace: 'with',
   searchAlign: 'center',
@@ -83,7 +83,6 @@ const DEFAULTS = {
   btnFocus: true,
   btnSettings: true,
   ripples: false,
-  changeAnim: true,
   color: 'color',
   colors: {},
   amount: {},
@@ -100,8 +99,8 @@ const DEFAULTS = {
   dayAt: '07:00',
   nightAt: '19:00',
   battery: 'move',
-  searchStyle: 'Brackets',
-  tileLook: 'brackets',
+  searchStyle: 'Box',
+  tileLook: 'plain',
   folderLook: 'slash',
   folderView: 'accordion',
   pasteGo: true,
@@ -302,12 +301,16 @@ const ONE_OF = {
   nightField: FIELDS.map((f) => f.value),
 };
 
+const OLD_DEFAULTS = { searchStyle: 'Brackets', tileLook: 'brackets', clockStyle: 'dither', infoFace: 'mono' };
+
 // settings of older versions, and values that are no longer offered; raw is what was stored
 function migrate(s, raw = s) {
   // before 0.7 the load effect was a setting of its own
   if (typeof raw?.sweep === 'string') s.introWhen = raw.sweep;
   if (s.clockStyle === 'grain') s.clockStyle = 'dither';
   if (s.clockStyle === 'type') s.clockStyle = 'roll';
+  // 4.7: the plain looks became the defaults. What was still on the old default follows; the rest stays.
+  if (!(raw?.v >= 3)) for (const [k, was] of Object.entries(OLD_DEFAULTS)) if (raw[k] === was) s[k] = DEFAULTS[k];
   // 3.0.3: each ball scene became a background
   if (s.field === 'ball' && raw?.ballStyle && raw.ballStyle !== 'bayer') s.field = `ball-${raw.ballStyle}`;
   // 4.6: More has a choice of its own, and a block of shortcuts keeps its rows

@@ -10,7 +10,24 @@ import koi from './koi.js';
 import night from './night.js';
 import orbit from './orbit.js';
 import rain from './rain.js';
+import ripple from './ripple.js';
 import snow from './snow.js';
 import tide from './tide.js';
 
-export const SCENES = { night, rain, drift, tide, contour, snow, koi, embers, orbit, aurora, bare, hole, ball, image };
+export const SCENES = {
+  night,
+  rain,
+  drift,
+  tide,
+  contour,
+  snow,
+  koi,
+  embers,
+  orbit,
+  aurora,
+  bare,
+  hole,
+  ball,
+  image,
+  ripple,
+};

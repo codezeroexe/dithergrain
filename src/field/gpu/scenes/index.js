@@ -9,6 +9,7 @@ import koi from './koi.js';
 import night from './night.js';
 import orbit from './orbit.js';
 import rain from './rain.js';
+import ripple from './ripple.js';
 import snow from './snow.js';
 import tide from './tide.js';
 
@@ -16,7 +17,8 @@ import tide from './tide.js';
 // that light is drawn. `make` is for what moves on the processor: fish, planets, a bouncing ball.
 //   threshold, glow, spread   what glows, how much, how far
 //   body, edge, lift          fill behind bright characters, strokes along edges, gain
-//   mode                      'code': it picks its own characters; 'grain': one-bit squares
+//   mode                      'code': it picks its own characters; 'grain': one-bit squares; 'lines':
+//                             its shader draws the page itself, at full sharpness
 export const SCENES = {
   hole,
   orbit,
@@ -36,5 +38,6 @@ export const SCENES = {
   'ball-moon': moon,
   'ball-lantern': lantern,
   image,
+  ripple,
   bare: {}, // nothing at all
 };

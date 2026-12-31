@@ -1,9 +1,9 @@
 import { createElement as h, useState } from 'react';
-import * as D from '../vendor/dithergrain.js';
 import { hasBookmarksApi, useBookmarks, askBookmarks } from '../lib/bookmarks.js';
 import { api } from '../lib/env.js';
 import { domain } from '../lib/url.js';
 import { SHOW_MAX } from './menus.js';
+import { Button, Check } from './parts.js';
 
 function BookmarkPicker(p) {
   const ps = useState(hasBookmarksApi()),
@@ -40,7 +40,7 @@ function BookmarkPicker(p) {
         { className: 'hint' },
         'Pick shortcuts and folders from your bookmarks. The browser asks you once to allow reading them; nothing leaves this page.',
       ),
-      h('div', { className: 'row' }, h(D.Button, { variant: 'secondary', size: 'sm', onClick: ask }, 'Use bookmarks')),
+      h('div', { className: 'row' }, h(Button, { onClick: ask }, 'Use bookmarks')),
     );
   }
   if (!list) return h('p', { className: 'hint' }, 'Reading bookmarks...');
@@ -95,31 +95,10 @@ function BookmarkPicker(p) {
           'div',
           { className: 'bmk-h' },
           h('h5', null, g || 'Bookmarks'),
-          f
-            ? h(
-                D.Check,
-                {
-                  checked: !!pickedF[f.id],
-                  onChange(e) {
-                    toggleF(f, e.target.checked);
-                  },
-                },
-                h('small', null, 'Folder button'),
-              )
-            : null,
+          f ? h(Check, { on: !!pickedF[f.id], onChange: (on) => toggleF(f, on) }, 'Folder button') : null,
         ),
         byPath[g].map((b) =>
-          h(
-            D.Check,
-            {
-              key: b.id,
-              checked: !!picked[b.id],
-              onChange(e) {
-                toggle(b, e.target.checked);
-              },
-            },
-            h('span', { className: 'bmk-n' }, h('b', null, b.name), h('small', null, domain(b.url))),
-          ),
+          h(Check, { key: b.id, on: !!picked[b.id], onChange: (on) => toggle(b, on), note: domain(b.url) }, b.name),
         ),
       );
     }),
@@ -129,10 +108,8 @@ function BookmarkPicker(p) {
       { className: 'row' },
       count
         ? h(
-            D.Button,
+            Button,
             {
-              variant: 'quiet',
-              size: 'sm',
               onClick() {
                 p.setLinks(p.links.filter((l) => !l.bid && !l.folder));
               },
@@ -140,7 +117,7 @@ function BookmarkPicker(p) {
             'Clear picked',
           )
         : null,
-      h(D.Button, { variant: 'quiet', size: 'sm', onClick: forget }, 'Stop reading bookmarks'),
+      h(Button, { tone: 'quiet', onClick: forget }, 'Stop reading bookmarks'),
     ),
   );
 }

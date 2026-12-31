@@ -79,6 +79,89 @@ test('settings from 3.1 open without loss', async () => {
   await done(p);
 });
 
+test('the plain looks replace the old defaults once, and nothing that was chosen', async () => {
+  const old = { v: 2, intro: 'None', searchStyle: 'Brackets', tileLook: 'cells', clockStyle: 'flap', infoFace: 'mono' };
+  const p = await open(old, true);
+  await settings(p);
+  await p.locator('.sfind').fill('hours');
+  await p.getByRole('radio', { name: '12 h' }).first().click();
+  await p.waitForTimeout(300);
+  const { searchStyle, tileLook, clockStyle, infoFace, v } = await stored(p);
+  assert.deepEqual([searchStyle, tileLook, clockStyle, infoFace, v], ['Box', 'cells', 'flap', 'sans', 3]);
+  // chosen again, the old look stays
+  await p.evaluate((dt) => chrome.storage.local.set({ dt }), { ...old, v: 3 });
+  await p.reload();
+  await p.locator('.s-brackets').waitFor();
+  await done(p);
+});
+
+test('menus, the settings and dialogs are there at once, and work from the keyboard', async () => {
+  const p = await open({ widgets: [] });
+  const shown = (sel) =>
+    p.evaluate(
+      (q) =>
+        new Promise((r) =>
+          setTimeout(() => {
+            const el = document.querySelector(q);
+            const s = el && getComputedStyle(el.closest('.gone') || el);
+            r(!!el && +s.opacity === 1 && s.clipPath === 'none' && s.maskImage === 'none');
+          }, 250),
+        ),
+      sel,
+    );
+  await p.locator('.tb-end button').click();
+  assert.ok(await shown('.tb-menu'), 'More');
+  await p.keyboard.press('Escape');
+  await settings(p);
+  assert.ok(await shown('.sheet'), 'settings');
+  await p.keyboard.press('Escape');
+  await p.locator('.sheet').waitFor({ state: 'detached' });
+  await p.keyboard.press('Control+k');
+  assert.ok(await shown('.cmd'), 'commands');
+  await p.keyboard.type('add a sh');
+  await p.keyboard.press('Enter');
+  assert.ok(await shown('.dlg'), 'the dialog');
+  await p.keyboard.type('Example');
+  await p.keyboard.press('Tab');
+  await p.keyboard.type('example.com');
+  await p.keyboard.press('Enter');
+  await p.locator('.dlg').waitFor({ state: 'detached' });
+  await p.waitForTimeout(300);
+  assert.equal((await stored(p)).links.at(-1).name, 'Example');
+  await done(p);
+});
+
+test('Ripple is drawn in the colour that was picked, and moves', async () => {
+  const p = await open({ field: 'ripple', widgets: [], pointer: false });
+  await p.evaluate(() => localStorage.setItem('dg-gpu', 'anyway'));
+  await p.reload();
+  await settings(p);
+  await p.locator('.pal', { hasText: 'Your tint' }).click();
+  await p.locator('input[type=color]').fill('#00ff00');
+  await p.waitForTimeout(300);
+  assert.equal((await stored(p)).tints.ripple, '#00ff00');
+  await p.keyboard.press('Escape');
+  await p.locator('.sheet').waitFor({ state: 'detached' });
+  await p.waitForTimeout(3500);
+  const clip = { x: 700, y: 100, width: 700, height: 600 };
+  const shots = [await p.screenshot({ clip })];
+  await p.waitForTimeout(700);
+  shots.push(await p.screenshot({ clip }));
+  assert.ok(!shots[0].equals(shots[1]), 'the lines travel');
+  const share = await p.evaluate(async (b64) => {
+    const img = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]));
+    const g = new OffscreenCanvas(img.width, img.height).getContext('2d');
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, img.width, img.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) n += d[i] < 20 && d[i + 1] > 235 && d[i + 2] < 20;
+    return n / (d.length / 4);
+  }, shots[1].toString('base64'));
+  assert.ok(share > 0.35 && share < 0.8, `green lines and dark gaps, got ${share}`);
+  await p.evaluate(() => localStorage.removeItem('dg-gpu'));
+  await done(p);
+});
+
 test('"," opens settings from the empty search, Escape closes them', async () => {
   const p = await open();
   await p.locator('.search input').focus();
@@ -93,16 +176,13 @@ test('"," opens settings from the empty search, Escape closes them', async () =>
   await done(p);
 });
 
-test('holding Reset restores the defaults, and Undo brings the settings back', async () => {
+test('Reset, pressed twice, restores the defaults, and Undo brings the settings back', async () => {
   const p = await open({ field: 'koi' });
   await settings(p);
   await section(p, 'Data');
-  const b = await p.locator('.d-pill', { hasText: 'Hold' }).boundingBox();
-  await p.waitForTimeout(900);
-  await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-  await p.mouse.down();
-  await p.waitForTimeout(1300);
-  await p.mouse.up();
+  await p.getByRole('button', { name: 'Reset', exact: true }).click();
+  assert.notEqual((await stored(p)).field, 'night', 'the first press only asks');
+  await p.getByRole('button', { name: 'Reset everything' }).click();
   await p.waitForTimeout(300);
   assert.equal((await stored(p)).field, 'night');
   await p.locator('.undo button').click();
@@ -302,7 +382,7 @@ for (const chip of [false, true])
   });
 
 const NAMES =
-  'Mail Calendar GitHub YouTube Drive Claude Reddit Wikipedia Figma Notion Maps Weather Spotify Linear Bandcamp Letterboxd Translate Photos';
+  'Mail Calendar GitHub YouTube Drive Claude Reddit Wikipedia Figma Notion Maps Weather Spotify Linear Bandcamp Letterboxd Translate Podcasts Newsletter Documents Dictionary Timetable Bookshop Photos';
 const MANY = NAMES.split(' ').map((name) => ({ name, url: `https://${name.toLowerCase()}.example/` }));
 const inBar = (p) => p.locator('.tb-row:not(.tb-ruler) .bi:not(.tb-end)').count();
 
@@ -405,7 +485,7 @@ test('what does not fit in the bar goes into More, and comes back up from there'
   assert.ok(n > 3 && n < MANY.length);
   assert.match(await p.locator('.tb-end').innerText(), new RegExp(`More ${MANY.length - n}`));
   await p.locator('.tb-end button').click();
-  await p.getByRole('button', { name: '\u2191 Show: Photos' }).click();
+  await p.getByRole('button', { name: 'Show: Photos' }).click();
   await p.waitForTimeout(400);
   assert.equal((await stored(p)).links[n - 1].name, 'Photos');
   await p.setViewportSize({ width: 900, height: 700 });

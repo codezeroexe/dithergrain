@@ -1,5 +1,6 @@
 import { createElement as h } from 'react';
 import { Spot } from '../controls.js';
+import { Check } from '../parts.js';
 
 export function LayoutTab({ s, set, row, extra, group, patch, opt, tog, meter }) {
   return [
@@ -34,23 +35,7 @@ export function LayoutTab({ s, set, row, extra, group, patch, opt, tog, meter })
             ['hints', 'Key legend', 'bottom'],
             ['btnFocus', 'Focus button', 'bottom right'],
             ['btnSettings', 'Settings button', 'or press ,'],
-          ].map((c) => {
-            const on = !!s[c[0]];
-            return h(
-              'label',
-              { key: c[0], className: `cbx${on ? ' on' : ''}` },
-              h('input', {
-                type: 'checkbox',
-                checked: on,
-                onChange() {
-                  patch(c[0], !on);
-                },
-              }),
-              h('i', { 'aria-hidden': true }, on ? '\u00d7' : ''),
-              h('span', null, c[1]),
-              h('small', null, c[2]),
-            );
-          }),
+          ].map(([key, name, note]) => h(Check, { key, on: !!s[key], note, onChange: (v) => patch(key, v) }, name)),
         ),
       ),
     ]),

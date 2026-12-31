@@ -54,16 +54,17 @@ const FIELDS = [
   { value: 'ball-cradle', title: 'Cradle' },
   { value: 'ball-moon', title: 'Moon phase' },
   { value: 'ball-lantern', title: 'Lantern' },
+  { value: 'ripple', title: 'Ripple' },
   { value: 'image', title: 'Your image' },
 ];
 
 // 2.5: one panel renderer, styled to match the search box styles (or picked on its own)
-const PANEL_STYLES = ['Brackets', 'Cells', 'Ruler', 'Prompt', 'Crop marks', 'Tab', 'Bare'];
+const PANEL_STYLES = ['Box', 'Brackets', 'Cells', 'Ruler', 'Prompt', 'Crop marks', 'Tab', 'Bare'];
 
 const SIZE = { S: 'sm', M: 'md', L: 'lg' };
 
 // ---- settings data --------------------------------------------------------
-const SEARCH_STYLES = ['Brackets', 'Cells', 'Ruler', 'Prompt', 'Crop marks', 'Tab', 'Bare'];
+const SEARCH_STYLES = ['Box', 'Brackets', 'Cells', 'Ruler', 'Prompt', 'Crop marks', 'Tab', 'Bare'];
 
 const INTROS = ['Field', 'Quick', 'None'];
 
@@ -94,6 +95,7 @@ const AMOUNT = {
   'ball-cradle': 'How many stars',
   'ball-moon': 'How many stars',
   'ball-lantern': 'How many stars',
+  ripple: 'How close the lines are',
   image: 'How bright the picture is',
 };
 

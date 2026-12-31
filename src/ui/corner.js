@@ -1,5 +1,5 @@
 import { createElement as h, useEffect } from 'react';
-import * as D from '../vendor/dithergrain.js';
+import { Button } from './parts.js';
 import { Gone } from './motion.js';
 
 function UndoBar(p) {
@@ -11,12 +11,7 @@ function UndoBar(p) {
       Gone,
       { show: !!u },
       u
-        ? h(
-            'div',
-            { className: 'undo-in' },
-            h('span', null, u.text),
-            h(D.Button, { variant: 'quiet', size: 'sm', onClick: p.onUndo }, 'Undo'),
-          )
+        ? h('div', { className: 'undo-in surface' }, h('span', null, u.text), h(Button, { onClick: p.onUndo }, 'Undo'))
         : h('div'),
     ),
   );

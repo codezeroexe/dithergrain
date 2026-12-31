@@ -34,16 +34,13 @@ void main(){vec2 uv=gl_FragCoord.xy/uOut;vec3 c=texture2D(uSrc,uv).rgb*.227;
  c+=(texture2D(uSrc,uv+uStep*3.231).rgb+texture2D(uSrc,uv-uStep*3.231).rgb)*.0702;
  gl_FragColor=vec4(c,1.);}`;
 
-// a pane: frameless, tinted, its edge melting into the field; it arrives cell by cell in an
-// ordered dither, like everything else on the page
+// a pane: frameless, tinted, with a hard edge; it comes and goes in a short fade
 const PANE = `precision highp float;uniform sampler2D uBlur,uMeta;uniform vec2 uRes,uFC;uniform vec4 uR;uniform float uRad,uFrost,uTint,uNoise,uOn,uCd;
-float bayer2(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}
-float bayer(vec2 a){return bayer2(a*.5)*.25+bayer2(a);}
 void main(){vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);
  vec2 c=(uR.xy+uR.zw)*.5,h=(uR.zw-uR.xy)*.5;float rad=min(uRad,min(h.x,h.y));
  vec2 q=abs(p-c)-h+rad;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-rad;
  float m=clamp(.5-d,0.,1.); // a hard edge, smooth over one pixel only
- if(uOn<1.&&bayer(p/uCd)>=uOn)m=0.;
+ m*=uOn;
  if(m<=0.)discard;
  vec4 cell=texture2D(uMeta,(floor(p/uCd)+.5)/uFC);if(cell.a<.5&&cell.r>0.)discard;
  vec2 uv=vec2(p.x,p.y)/uRes;

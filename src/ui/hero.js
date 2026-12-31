@@ -1,5 +1,5 @@
 import { createElement as h } from 'react';
-import * as D from '../vendor/dithergrain.js';
+import { Roll } from './parts.js';
 import { FACES } from '../lib/data.js';
 import { useViewport, uz } from '../lib/scale.js';
 import { clockText, useNow } from '../lib/time.js';
@@ -99,13 +99,13 @@ function Hero(p) {
             letterSpacing: `${f0.ls}em`,
           },
         },
-        h(D.Scramble, { text: p.greeting }),
+        p.greeting,
       ),
       s.greetClock
         ? h(
             'p',
             { className: 'gtime', 'data-hug': '' },
-            h(D.Roll, { value: clockText(s, now) }),
+            h(Roll, { value: clockText(s, now) }),
             h24 ? null : h('span', { className: 'gam' }, hr < 12 ? 'am' : 'pm'),
           )
         : null,
@@ -118,12 +118,12 @@ function Hero(p) {
   const style = { fontSize: size, fontFamily: face.font, fontWeight: face.weight, letterSpacing: `${face.ls}em` };
   const digits =
     s.clockStyle === 'roll'
-      ? h(D.Roll, { value: time })
+      ? h(Roll, { value: time })
       : h(DitherDigits, { text: time, fast: s.seconds, face, mode: s.clockStyle });
   return h(
     'div',
     { className: 'hero clock', 'data-hug': '', style },
-    h('span', { className: 'o-sr' }, `Time ${time}`),
+    h('span', { className: 'sr' }, `Time ${time}`),
     digits,
     ampm,
   );

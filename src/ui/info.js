@@ -1,5 +1,5 @@
 import { createElement as h } from 'react';
-import * as D from '../vendor/dithergrain.js';
+import { Roll } from './parts.js';
 import { dateText, clockText, useNow } from '../lib/time.js';
 import { faceStyle } from '../lib/type.js';
 
@@ -28,7 +28,7 @@ function Info(p) {
     st = s.infoStyle || 'plain';
   const town = s.city ? s.city.name.split(',')[0] : ''; // the country is known to whoever lives there
   if (s.showDate) parts.push({ k: 'date', key: 'd', v: dateText(s, now) });
-  if (s.infoTime && s.hero !== 'clock') parts.push({ k: 'time', key: 't', v: h(D.Roll, { value: clockText(s, now) }) });
+  if (s.infoTime && s.hero !== 'clock') parts.push({ k: 'time', key: 't', v: h(Roll, { value: clockText(s, now) }) });
   if (s.showWeather && s.city) {
     parts.push({
       k: 'weather',
@@ -42,7 +42,7 @@ function Info(p) {
               h(
                 'b',
                 { key: 'b' },
-                h(D.Roll, { value: s.units === 'F' ? Math.round((w.temp * 9) / 5 + 32) : Math.round(w.temp) }),
+                h(Roll, { value: s.units === 'F' ? Math.round((w.temp * 9) / 5 + 32) : Math.round(w.temp) }),
               ),
               s.units === 'F' ? '\u00b0F' : '\u00b0C',
               h('span', { key: 'w', className: 'wd' }, ` ${w.word}, ${town}`),

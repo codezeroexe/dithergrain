@@ -76,7 +76,7 @@ function textBoxes(el, zoom) {
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const text = n.nodeValue;
-    if (!/\S/.test(text) || n.parentElement.closest('.o-sr')) continue;
+    if (!/\S/.test(text) || n.parentElement.closest('.sr')) continue;
     range.selectNodeContents(n);
     const rects = range.getClientRects();
     if (rects.length === 1) out.push(inkBox(n.parentElement, text, rects[0], zoom));

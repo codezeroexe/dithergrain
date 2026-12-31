@@ -1,10 +1,10 @@
 import { createElement as h, Fragment, useEffect, useRef, useState } from 'react';
-import * as D from '../../vendor/dithergrain.js';
 import { PERMS } from '../../lib/data.js';
 import { api, isExt } from '../../lib/env.js';
 import { allow, REFUSED } from '../../lib/permissions.js';
 import { keepPicture, pictureSrc } from '../../lib/picture.js';
 import { clean, DEFAULTS, migrate } from '../../lib/settings.js';
+import { Button } from '../parts.js';
 
 // every permission the extension can hold, what it is for, and whether the browser has granted it
 function Permissions({ row, group, toast }) {
@@ -29,7 +29,7 @@ function Permissions({ row, group, toast }) {
         x.p || x.o.replace('https://', '').replace('/*', ''),
         x.why,
         x.always
-          ? h('span', { className: 'ptag' }, 'Always')
+          ? h('span', { className: 'off' }, 'Always')
           : h(
               'button',
               { type: 'button', className: 'sbtn', disabled: !live, onClick: () => flip(x, on) },
@@ -62,6 +62,21 @@ async function readSettings(file) {
   if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('That file is not a settings file');
   const picture = o.pictureFile ? await keepPicture(o.pictureFile).catch(() => '') : '';
   return migrate(clean({ ...o, picture }), o);
+}
+
+// a second press within a few seconds goes through with it
+function Sure({ onSure }) {
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (!asked) return;
+    const id = setTimeout(() => setAsked(false), 4000);
+    return () => clearTimeout(id);
+  }, [asked]);
+  const press = () => {
+    setAsked(!asked);
+    if (asked) onSure();
+  };
+  return h(Button, { tone: asked ? 'danger' : '', onClick: press }, asked ? 'Reset everything' : 'Reset');
 }
 
 export function DataTab({ s, set, p, row, group, btn }) {
@@ -104,18 +119,12 @@ export function DataTab({ s, set, p, row, group, btn }) {
       row(
         'Reset',
         'Can be undone',
-        h(
-          D.HoldButton,
-          {
-            ms: 1000,
-            doneText: 'Reset',
-            onDone() {
-              set({ ...DEFAULTS });
-              p.undo('Settings reset', () => set(s));
-            },
+        h(Sure, {
+          onSure() {
+            set({ ...DEFAULTS });
+            p.undo('Settings reset', () => set(s));
           },
-          'Hold',
-        ),
+        }),
       ),
     ]),
     h(Permissions, { row, group, toast: p.toast }),

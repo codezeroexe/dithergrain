@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="builds/dithergrain-tab-4.6.1-chrome.zip?raw=1"><img src="docs/badges/chrome.svg" alt="Download for Chrome" height="52"></a>
+  <a href="builds/dithergrain-tab-4.7.0-chrome.zip?raw=1"><img src="docs/badges/chrome.svg" alt="Download for Chrome" height="52"></a>
   &nbsp;
-  <a href="builds/dithergrain-tab-4.6.1-firefox.zip?raw=1"><img src="docs/badges/firefox.svg" alt="Download for Firefox" height="52"></a>
+  <a href="builds/dithergrain-tab-4.7.0-firefox.zip?raw=1"><img src="docs/badges/firefox.svg" alt="Download for Firefox" height="52"></a>
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-4.6.1-ededed?style=flat-square&labelColor=0a0a0a">
+  <img alt="version" src="https://img.shields.io/badge/version-4.7.0-ededed?style=flat-square&labelColor=0a0a0a">
   <img alt="backgrounds" src="https://img.shields.io/badge/backgrounds-19-F0A050?style=flat-square&labelColor=0a0a0a">
   <img alt="browsers" src="https://img.shields.io/badge/Chromium%20%C2%B7%20Firefox%20140%2B-9CC8F0?style=flat-square&labelColor=0a0a0a">
 </p>
@@ -20,16 +20,16 @@
 
 Dithergrain Tab replaces your browser's new tab page with a live picture drawn entirely in characters. A black hole bends its own light, koi glide under lily pads, the aurora folds over a lake, and every one of them is made of grain: little letters and dots lit from inside.
 
-On top sit a clock whose digits change through dither, a search box you can type into from anywhere (with `!yt`, `!gh` and other shortcuts), your bookmarks as bracket buttons, and glass widgets for the weather, clocks, a calendar, a to-do list and a focus timer.
+On top sit a clock, a search box you can type into from anywhere (with `!yt`, `!gh` and other shortcuts), your bookmarks, and glass widgets for the weather, clocks, a calendar, a to-do list and a focus timer.
 
-It is built from **Dithergrain**, a design system of one ink on one ground, where dither is how things arrive.
+The backgrounds come from **Dithergrain**, a design system of one ink on one ground. The settings, menus and buttons are plain controls on frosted glass, in the manner of **Nihilum**, whose Ripple is one of the backgrounds.
 
 ## See it
 
 <table>
 <tr>
 <td width="62%"><img src="docs/screens/intro-hole.webp" alt="The black hole building itself as the tab opens"></td>
-<td><b>Every tab arrives</b><br><br>Each background builds itself when a tab opens: the black hole's disk ignites and wraps around it, stars come out over the night sky, the sea rises on Tide. Then the clock, search and widgets dither in.</td>
+<td><b>Every tab arrives</b><br><br>Each background builds itself when a tab opens: the black hole's disk ignites and wraps around it, stars come out over the night sky, the sea rises on Tide. Then the clock, search and widgets appear.</td>
 </tr>
 <tr>
 <td><img src="docs/screens/koi.webp" alt="Koi pond"></td>
@@ -56,6 +56,10 @@ It is built from **Dithergrain**, a design system of one ink on one ground, wher
 <td><b>Drift</b><br><br>Fog banks carried by one wind, light against dark.</td>
 </tr>
 <tr>
+<td><img src="docs/screens/ripple.webp" alt="Ripple"></td>
+<td><b>Ripple</b><br><br>One shape and its own outline, repeated outward in sharp lines. Five tones, or a colour of your own.</td>
+</tr>
+<tr>
 <td><img src="docs/screens/settings.webp" alt="Settings"></td>
 <td><b>Settings</b><br><br>Every background has its own colours, glow and controls, shown as still previews. Find any setting by typing, or reset a single section.</td>
 </tr>
@@ -71,8 +75,8 @@ Also: Night, Matrix rain, Snow, Contour, Bare, the Dithergrain ball scenes (Glob
 
 | Browser | Build | Install |
 |---|---|---|
-| Chrome, Helium, Edge, Brave and other Chromium browsers | [dithergrain-tab-4.6.1-chrome.zip](builds/dithergrain-tab-4.6.1-chrome.zip?raw=1) | Unzip it. Open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and pick the unzipped folder. |
-| Firefox 140 or later | [dithergrain-tab-4.6.1-firefox.zip](builds/dithergrain-tab-4.6.1-firefox.zip?raw=1) | Open `about:debugging`, This Firefox, **Load Temporary Add-on**, and pick the zip. This build has not been run in Firefox yet (the 4.5 Firefox build passed Mozilla's add-ons linter), and it is not signed, so Firefox removes it when it closes. |
+| Chrome, Helium, Edge, Brave and other Chromium browsers | [dithergrain-tab-4.7.0-chrome.zip](builds/dithergrain-tab-4.7.0-chrome.zip?raw=1) | Unzip it. Open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and pick the unzipped folder. |
+| Firefox 140 or later | [dithergrain-tab-4.7.0-firefox.zip](builds/dithergrain-tab-4.7.0-firefox.zip?raw=1) | Open `about:debugging`, This Firefox, **Load Temporary Add-on**, and pick the zip. This build has not been run in Firefox yet (the 4.5 Firefox build passed Mozilla's add-ons linter), and it is not signed, so Firefox removes it when it closes. |
 
 Every earlier build, from 0.5.0 on, is in [builds/archive](builds/archive). Changes per version are on the [Releases](../../releases) page.
 

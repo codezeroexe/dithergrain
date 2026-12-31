@@ -64,7 +64,7 @@ export class GpuField extends Stage {
     this.programs = new Map();
     this.targets = new Map();
     this.atlases = new Map();
-    this.landTex = this.pic = this.shotTex = this.keepKey = null;
+    this.landTex = this.mapTex = this.pic = this.shotTex = this.keepKey = null;
     this.tri = gl.createVertexArray();
     gl.bindVertexArray(this.tri);
     this.quadBuf = gl.createBuffer();
@@ -128,8 +128,18 @@ export class GpuField extends Stage {
 
   // every program this frame needs, started together
   need(S) {
-    const list = [this.program(`scene-${this.key}`, HEAD + S.frag + MAIN)];
+    const lines = S.mode === 'lines';
+    const list = [this.program(`scene-${this.key}`, lines ? S.frag : HEAD + S.frag + MAIN)];
     const add = (name, src, vert) => list.push(this.program(name, src, vert));
+    if (lines) {
+      if (this.panes.size) add('pane', PASS.PANE);
+      if (this.panes.size && this.opt.glass) {
+        add('gather', PASS.GATHER);
+        add('blur', PASS.BLUR);
+      }
+      if (this.bits.length) add('bits', PASS.BITS, PASS.BITS_VERT);
+      return list.map((p) => this.ready(p)).every(Boolean);
+    }
     add('bright', PASS.BRIGHT);
     add('down', PASS.DOWN);
     add('up', PASS.UP);
@@ -384,6 +394,11 @@ export class GpuField extends Stage {
     this.startTimer();
     gl.bindVertexArray(this.tri);
     gl.disable(gl.BLEND);
+    if (S.mode === 'lines') {
+      this.lines(S, now, dt);
+      if (this.timing) gl.endQuery(this.timer.TIME_ELAPSED_EXT);
+      return true;
+    }
     const grain = S.mode === 'grain';
     const cell = grain ? opt.cell / 3 : opt.cell / 2; // css px
     const ss = grain ? 1 : Math.min(S.ss || 2, this.quality);
@@ -418,12 +433,50 @@ export class GpuField extends Stage {
     return true;
   }
 
+  // a scene that draws the page itself; once more, small, for the glass to blur
+  lines(S, now, dt) {
+    const { opt } = this;
+    const cell = opt.cell / 2;
+    const N = [Math.ceil(this.W / cell), Math.ceil(this.H / cell)];
+    const common = { RES: [this.pw, this.ph], N, FD: cell * this.dpr, LIFT: 1, MONO: 0, TINT: [1, 1, 1] };
+    const set = {
+      T: this.t,
+      E: this.ent,
+      PR: { v4: this.pressed() },
+      M: opt.pointer ? [this.sx, this.sy, this.pon] : [0, 0, 0],
+      ...S.uniforms(this),
+    };
+    const tex = [['D', this.map(S.map)]];
+    const name = `scene-${this.key}`;
+    if (this.panes.size) {
+      const light = this.target('light', ...N);
+      if (opt.glass) this.pass(name, light, tex, { ...set, PX: cell, FLIP: 0 });
+      this.pass(name, null, tex, { ...set, PX: 1 / this.dpr, FLIP: this.H });
+      this.glass(light, cell, common, !opt.glass);
+    } else this.pass(name, null, tex, { ...set, PX: 1 / this.dpr, FLIP: this.H });
+    if (this.bits.length) this.grains(now, dt);
+  }
+
+  // exact numbers on a grid, worked out once
+  map({ w, h, make }) {
+    if (this.mapTex) return this.mapTex;
+    const { gl } = this;
+    this.mapTex = this.texture(gl.NEAREST, gl.CLAMP_TO_EDGE);
+    this.mapData ||= make();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, w, h, 0, gl.RED, gl.FLOAT, this.mapData);
+    return this.mapTex;
+  }
+
+  pressed() {
+    const pr = new Float32Array(24).fill(-1);
+    this.presses.forEach((p, i) => pr.set([p.x, p.y, p.t, p.r], i * 4));
+    return pr;
+  }
+
   lightPass(S, cell, ss, N, now) {
     const { gl, opt } = this;
     const look = LOOKS[this.key];
     const pal = look.palettes && (look.palettes[opt.palette] || Object.values(look.palettes)[0]);
-    const pr = new Float32Array(24).fill(-1);
-    this.presses.forEach((p, i) => pr.set([p.x, p.y, p.t, p.r], i * 4));
     const rings = new Float32Array(RINGS * 4);
     this.rings.forEach((r, i) => {
       const age = (now - r.t0) / 1000;
@@ -448,7 +501,7 @@ export class GpuField extends Stage {
       C: opt.cell,
       PX: cell / ss,
       CL: cell,
-      PR: { v4: pr },
+      PR: { v4: this.pressed() },
       M: opt.pointer ? [this.sx, this.sy, this.pon] : [0, 0, 0],
       RG: { v4: rings },
       RN: this.rings.length,
@@ -525,23 +578,27 @@ export class GpuField extends Stage {
     this.pass('compose', null, tex, { ...common, ...sizes });
   }
 
-  glass(light, cell, common) {
+  // solid: plain dark panes, for a background that text cannot stand on
+  glass(light, cell, common, solid) {
     const { gl, opt } = this;
     const d = this.dpr;
     const w = Math.max(8, Math.round(this.W / opt.cell));
     const h = Math.max(8, Math.round(this.H / opt.cell));
-    const frost = sat(opt.frost);
+    const frost = solid ? 0.34 : sat(opt.frost);
     let a = this.target('frost', w, h);
     let b = this.target('frost2', w, h);
-    this.pass('gather', a, [['S', light.t]], { ...common, N: [w, h] });
-    for (const r of blurs(frost))
-      for (const step of [
-        [r / w, 0],
-        [0, r / h],
-      ]) {
-        this.pass('blur', b, [['S', a.t]], { N: [w, h], STEP: step });
-        [a, b] = [b, a];
-      }
+    if (solid) a = this.target('none', 1, 1, true);
+    else {
+      this.pass('gather', a, [['S', light.t]], { ...common, N: [w, h] });
+      for (const r of blurs(frost))
+        for (const step of [
+          [r / w, 0],
+          [0, r / h],
+        ]) {
+          this.pass('blur', b, [['S', a.t]], { N: [w, h], STEP: step });
+          [a, b] = [b, a];
+        }
+    }
     gl.enable(gl.BLEND);
     const u = this.use('pane', [['S', a.t]], {
       RES: common.RES,
@@ -550,7 +607,6 @@ export class GpuField extends Stage {
       FROST: frost,
       TINTED: sat(opt.tint),
       NOISE: opt.noise,
-      FD: common.FD,
     });
     this.aim(null);
     const e = 1;

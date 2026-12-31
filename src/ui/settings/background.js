@@ -53,10 +53,14 @@ function Colors({ s, set }) {
 }
 
 // what the control of its own does, where its name does not say
-const KNOB = { image: 'How much the picture moves; 0 holds it still' };
+const KNOB = {
+  ripple: 'Of the shape in the middle',
+  image: 'How much the picture moves; 0 holds it still',
+};
 
 export function BackgroundTab({ s, set, p, row, extra, group, patch, opt, tog, pick, meter, rmeter, btn }) {
   const { field } = s;
+  const drawn = field === 'ripple'; // in lines, not in characters
   const file = useRef(null);
   const choices = fieldsOf(s).map((f) => [f.value, f.title]);
   // picking a background by hand ends the automatic change
@@ -188,7 +192,7 @@ export function BackgroundTab({ s, set, p, row, extra, group, patch, opt, tog, p
               )
             : null,
           LOOKS[field] ? own(LOOKS[field].knob.name, KNOB[field], 'knobs', knobOf(s, field)) : null,
-          LOOKS[field] ? own('Glow', null, 'glows', glowOf(s, field)) : null,
+          LOOKS[field] && !drawn ? own('Glow', null, 'glows', glowOf(s, field)) : null,
           AMOUNT[field] ? own('Amount', AMOUNT[field], 'amount', amountOf(s, field)) : null,
           field === 'ball-moon'
             ? row(
@@ -211,26 +215,28 @@ export function BackgroundTab({ s, set, p, row, extra, group, patch, opt, tog, p
               )
             : null,
           row('Speed', s.effects === 'Still' ? 'Held still by Frame rate in Motion' : null, meter('speed', 0, 10, 1)),
-          row(
-            'Resolution',
-            null,
-            rmeter(
-              h(Meter, {
-                label: 'Resolution',
-                value: 30 - s.cell,
-                min: 8,
-                max: 22,
-                step: 1,
-                format: (v) => `${Math.round(1200 / (30 - v))}%`,
-                onChange: (v) => patch('cell', 30 - v),
-              }),
-              s.cell !== DEFAULTS.cell,
-              () => patch('cell', DEFAULTS.cell),
-            ),
-          ),
+          drawn
+            ? null
+            : row(
+                'Resolution',
+                null,
+                rmeter(
+                  h(Meter, {
+                    label: 'Resolution',
+                    value: 30 - s.cell,
+                    min: 8,
+                    max: 22,
+                    step: 1,
+                    format: (v) => `${Math.round(1200 / (30 - v))}%`,
+                    onChange: (v) => patch('cell', 30 - v),
+                  }),
+                  s.cell !== DEFAULTS.cell,
+                  () => patch('cell', DEFAULTS.cell),
+                ),
+              ),
           row('Light under the pointer', null, tog('pointer', 'Light under the pointer')),
           row('Click effects', 'Each background answers a press its own way', tog('press', 'Click effects')),
-          row('Ripples', 'A ring of light around each press', tog('ripples', 'Ripples')),
+          drawn ? null : row('Rings', 'A ring of light around each press', tog('ripples', 'Rings')),
         ]),
     field === 'bare'
       ? null

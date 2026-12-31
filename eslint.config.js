@@ -8,5 +8,5 @@ export default [
     rules: { 'no-empty': ['error', { allowEmptyCatch: true }] },
   },
   { files: ['*.mjs', 'test/**'], languageOptions: { globals: { ...globals.node, ...globals.browser, chrome: 'readonly' } } },
-  { ignores: ['src/vendor/**', 'extension/**', 'dist/**'] },
+  { ignores: ['extension/**', 'dist/**'] },
 ];

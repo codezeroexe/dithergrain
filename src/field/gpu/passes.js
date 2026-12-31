@@ -117,17 +117,14 @@ void main(){vec2 u=gl_FragCoord.xy/N;vec3 c=texture(S,u).rgb*.227;
  c+=(texture(S,u+STEP*1.385).rgb+texture(S,u-STEP*1.385).rgb)*.316;
  c+=(texture(S,u+STEP*3.231).rgb+texture(S,u-STEP*3.231).rgb)*.0702;o=vec4(c,1.);}`;
 
-// a pane: frameless, tinted, its edge melting into the field; it arrives cell by cell in an
-// ordered dither, like everything else on the page
+// a pane: frameless, tinted, with a hard edge; it comes and goes in a short fade
 export const PANE = `${TOP}
-uniform sampler2D S;uniform vec2 RES,FULL;uniform vec4 BOX;uniform float RAD,FROST,TINTED,NOISE,ON,FD;
-float bayer2(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}
-float bayer(vec2 a){return bayer2(a*.5)*.25+bayer2(a);}
+uniform sampler2D S;uniform vec2 RES,FULL;uniform vec4 BOX;uniform float RAD,FROST,TINTED,NOISE,ON;
 void main(){vec2 p=vec2(gl_FragCoord.x,RES.y-gl_FragCoord.y);
  vec2 c=(BOX.xy+BOX.zw)*.5,h=(BOX.zw-BOX.xy)*.5;float rad=min(RAD,min(h.x,h.y));
  vec2 q=abs(p-c)-h+rad;float d=length(max(q,0.))+min(max(q.x,q.y),0.)-rad;
  float m=clamp(.5-d,0.,1.); // a hard edge, smooth over one pixel only
- if(ON<1.&&bayer(p/FD)>=ON)m=0.;
+ m*=ON;
  if(m<=0.)discard;
  vec3 b=texture(S,p/FULL).rgb;
  b*=1.9-1.25*TINTED;
