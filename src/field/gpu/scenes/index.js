@@ -9,7 +9,6 @@ import koi from './koi.js';
 import night from './night.js';
 import orbit from './orbit.js';
 import rain from './rain.js';
-import ripple from './ripple.js';
 import snow from './snow.js';
 import tide from './tide.js';
 
@@ -37,6 +36,5 @@ export const SCENES = {
   'ball-moon': moon,
   'ball-lantern': lantern,
   image,
-  ripple,
   bare: {}, // nothing at all
 };

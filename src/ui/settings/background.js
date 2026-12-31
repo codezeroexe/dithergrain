@@ -5,16 +5,13 @@ import { addPicture, dropPicture } from '../../lib/picture.js';
 import {
   DEFAULTS,
   amountOf,
-  bloomOf,
   colorOf,
   fieldOpts,
   fieldsOf,
   glowOf,
   knobOf,
-  ownOn,
   paletteOf,
   tintOf,
-  trioOf,
 } from '../../lib/settings.js';
 import { Meter } from '../controls.js';
 import { Thumb } from './thumb.js';
@@ -48,14 +45,7 @@ function Colors({ s, set }) {
     'div',
     { className: 'pals', role: 'radiogroup', 'aria-label': 'Color' },
     Object.entries(LOOKS[field].palettes || {}).map(([name, p]) =>
-      name === 'Your colors'
-        ? chip(
-            name,
-            mode === 'color' && palette === name,
-            () => choose('color', name),
-            trioOf(s, field).map((c, i) => h('i', { key: i, style: { background: c } })),
-          )
-        : chip(name, mode === 'color' && palette === name, () => choose('color', name), swatch(p), p ? '' : ' plain'),
+      chip(name, mode === 'color' && palette === name, () => choose('color', name), swatch(p), p ? '' : ' plain'),
     ),
     chip('Mono', mode === 'mono', () => choose('mono'), h('i', { style: { background: '#f4f4f4' } })),
     chip('Your tint', mode === 'tint', () => choose('tint'), h('i', { style: { background: own } })),
@@ -64,7 +54,6 @@ function Colors({ s, set }) {
 
 // what the control of its own does, where its name does not say
 const KNOB = {
-  ripple: 'Of the shape in the middle',
   image: 'How much the picture moves; 0 holds it still',
 };
 
@@ -200,26 +189,8 @@ export function BackgroundTab({ s, set, p, row, extra, group, patch, opt, tog, p
                 }),
               )
             : null,
-          ...(ownOn(s, field)
-            ? Object.keys(LOOKS[field].own).map((name, i) =>
-                row(
-                  name,
-                  null,
-                  h('input', {
-                    type: 'color',
-                    className: 'tin color',
-                    'aria-label': name,
-                    value: trioOf(s, field)[i],
-                    onChange: (e) => set({ trios: { ...s.trios, [field]: trioOf(s, field).with(i, e.target.value) } }),
-                  }),
-                ),
-              )
-            : []),
           LOOKS[field] ? own(LOOKS[field].knob.name, KNOB[field], 'knobs', knobOf(s, field)) : null,
-          LOOKS[field]
-            ? own('Glow', LOOKS[field].bloom ? 'Close around the characters' : null, 'glows', glowOf(s, field))
-            : null,
-          LOOKS[field]?.bloom ? own('Bloom', 'The wide light around the lines', 'blooms', bloomOf(s, field)) : null,
+          LOOKS[field] ? own('Glow', null, 'glows', glowOf(s, field)) : null,
           AMOUNT[field] ? own('Amount', AMOUNT[field], 'amount', amountOf(s, field)) : null,
           field === 'ball-moon'
             ? row(

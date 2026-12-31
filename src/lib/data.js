@@ -54,7 +54,6 @@ const FIELDS = [
   { value: 'ball-cradle', title: 'Cradle' },
   { value: 'ball-moon', title: 'Moon phase' },
   { value: 'ball-lantern', title: 'Lantern' },
-  { value: 'ripple', title: 'Ripple' },
   { value: 'image', title: 'Your image' },
 ];
 
@@ -95,7 +94,6 @@ const AMOUNT = {
   'ball-cradle': 'How many stars',
   'ball-moon': 'How many stars',
   'ball-lantern': 'How many stars',
-  ripple: 'How close the lines are',
   image: 'How bright the picture is',
 };
 

@@ -387,36 +387,6 @@ export const LOOKS = {
       ],
     },
   },
-  // the design system's own tones: lines, ground, mark
-  ripple: {
-    knob: { name: 'Size', def: 0.35 },
-    // three colours of your own: what each is for, and what it starts with
-    own: { Lines: '#ecebeb', Ground: '#000000', Shape: '#e5301f' },
-    bloom: true,
-    palettes: {
-      Ink: [
-        [0.925, 0.918, 0.922],
-        [0, 0, 0],
-        [0.898, 0.188, 0.122],
-      ],
-      Red: [
-        [1, 1, 1],
-        [0.898, 0.188, 0.122],
-        [1, 1, 1],
-      ],
-      Blue: [
-        [0.561, 0.722, 0.871],
-        [0, 0, 0],
-        [0.898, 0.188, 0.122],
-      ],
-      Quiet: [
-        [0.42, 0.4, 0.425],
-        [0, 0, 0],
-        [0.1, 0.095, 0.1],
-      ],
-      'Your colors': null,
-    },
-  },
   ball: {
     knob: { name: 'Light height', def: 0.5 },
   },

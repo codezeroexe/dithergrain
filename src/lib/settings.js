@@ -25,9 +25,7 @@ const DEFAULTS = {
   field: 'night',
   palettes: {},
   tints: {},
-  trios: {}, // three colours of your own, '#rrggbb' each
   glows: {},
-  blooms: {},
   knobs: {},
   moonPhase: -1, // today's, or 0 to 100 through the month
   picture: '', // the id of your image, see picture.js
@@ -174,9 +172,7 @@ const CHECK = {
   colors: perField((v) => ['mono', 'color', 'tint'].includes(v)),
   palettes: perField((v, field) => typeof v === 'string' && Object.hasOwn(LOOKS[field]?.palettes || {}, v)),
   tints: perField((v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)),
-  trios: perField((v) => Array.isArray(v) && v.length === 3 && v.every((c) => /^#[0-9a-f]{6}$/i.test(c))),
   glows: perField(percent),
-  blooms: perField(percent),
   knobs: perField(percent),
   moonPhase: (v) => (percent(v) ? v : -1),
   picture: (v) => (typeof v === 'string' && /^\w{1,20}$/.test(v) ? v : ''),
@@ -241,12 +237,7 @@ function colorOf(s, field) {
 }
 
 const paletteOf = (s, field) => s.palettes[field] || Object.keys(LOOKS[field]?.palettes || {})[0] || '';
-const ownOn = (s, field) =>
-  colorOf(s, field) === 'color' && !!LOOKS[field]?.own && paletteOf(s, field) === 'Your colors';
 const glowOf = (s, field) => s.glows[field] ?? 50;
-// the wide light round the glow; where a background has no control for it, it goes with the glow
-const bloomOf = (s, field) => (LOOKS[field]?.bloom ? (s.blooms[field] ?? 50) : glowOf(s, field));
-const trioOf = (s, field) => s.trios[field] || Object.values(LOOKS[field]?.own || {});
 const knobOf = (s, field) => s.knobs[field] ?? Math.round((LOOKS[field]?.knob.def ?? 0.5) * 100);
 const TINT = '#ffb45c';
 const tintOf = (s, field) => s.tints[field] || TINT;
@@ -386,9 +377,7 @@ function fieldOpts(s, style, still) {
     color: colorOf(s, style) === 'color',
     ink: colorOf(s, style) === 'tint' ? tintOf(s, style) : '',
     palette: paletteOf(s, style),
-    own: ownOn(s, style) ? trioOf(s, style).join() : '',
     glow: glowOf(s, style) / 100,
-    bloom: bloomOf(s, style) / 100,
     knob: knobOf(s, style) / 100,
     phase: s.moonPhase < 0 ? null : s.moonPhase / 100,
     picture: s.picture,
@@ -408,9 +397,6 @@ export {
   fieldsOf,
   paletteOf,
   glowOf,
-  bloomOf,
-  trioOf,
-  ownOn,
   knobOf,
   tintOf,
   DEFAULTS,

@@ -64,7 +64,7 @@ export class GpuField extends Stage {
     this.programs = new Map();
     this.targets = new Map();
     this.atlases = new Map();
-    this.landTex = this.mapTex = this.pic = this.shotTex = this.keepKey = null;
+    this.landTex = this.pic = this.shotTex = this.keepKey = null;
     this.tri = gl.createVertexArray();
     gl.bindVertexArray(this.tri);
     this.quadBuf = gl.createBuffer();
@@ -183,16 +183,6 @@ export class GpuField extends Stage {
     this.landTex = this.texture(gl.LINEAR, gl.REPEAT);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 512, 256, 0, gl.RED, gl.UNSIGNED_BYTE, px);
     return this.landTex;
-  }
-
-  // exact numbers on a grid, worked out once
-  map({ w, h, make }) {
-    if (this.mapTex) return this.mapTex;
-    const { gl } = this;
-    this.mapTex = this.texture(gl.NEAREST, gl.CLAMP_TO_EDGE);
-    this.mapData ||= make();
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, w, h, 0, gl.RED, gl.FLOAT, this.mapData);
-    return this.mapTex;
   }
 
   // a picture a scene paints once, such as the lantern's word
@@ -399,13 +389,14 @@ export class GpuField extends Stage {
     const ss = grain ? 1 : Math.min(S.ss || 2, this.quality);
     const N = [Math.ceil(this.W / cell), Math.ceil(this.H / cell)];
     const light = this.lightPass(S, cell, ss, N, now);
-    const bloom = this.glowPasses(S, light, opt.glow * 2, opt.bloom * 2);
+    const glow = opt.glow * 2 * (S.glow ?? 1);
+    const bloom = this.glowPasses(S, light, glow);
     const ink = opt.ink && rgb(opt.ink);
     const common = {
       RES: [this.pw, this.ph],
       N,
       FD: cell * this.dpr,
-      GLOW: opt.glow + opt.bloom > 0.001 ? (S.glow ?? 1) * 0.2 : 0,
+      GLOW: glow * 0.2,
       LIFT: S.lift ?? 1,
       MONO: ink ? 2 : S.mono || !opt.color ? 1 : 0,
       TINT: ink || [1, 1, 1],
@@ -430,9 +421,7 @@ export class GpuField extends Stage {
   lightPass(S, cell, ss, N, now) {
     const { gl, opt } = this;
     const look = LOOKS[this.key];
-    const pal = opt.own
-      ? opt.own.split(',').map(rgb)
-      : look.palettes && (look.palettes[opt.palette] || Object.values(look.palettes)[0]);
+    const pal = look.palettes && (look.palettes[opt.palette] || Object.values(look.palettes)[0]);
     const pr = new Float32Array(24).fill(-1);
     this.presses.forEach((p, i) => pr.set([p.x, p.y, p.t, p.r], i * 4));
     const rings = new Float32Array(RINGS * 4);
@@ -442,7 +431,6 @@ export class GpuField extends Stage {
     });
     const tex = [['NT', this.noiseTex, gl.TEXTURE_3D]];
     if (S.land) tex.push(['LD', this.land()]);
-    if (S.map) tex.push(['DM', this.map(S.map)]);
     if (S.picture) tex.push(['PIC', S.picture(this)]);
     if (S.image) tex.push(['PIC', this.shotTexture()]);
     const plain = !opt.glass && this.panes.size > 0;
@@ -465,7 +453,7 @@ export class GpuField extends Stage {
       RG: { v4: rings },
       RN: this.rings.length,
       PLAIN: plain ? 1 : 0,
-      ...(pal && { P0: pal[0], P1: pal[1], P2: pal[2], P3: pal[3] || pal[2] }),
+      ...(pal && { P0: pal[0], P1: pal[1], P2: pal[2], P3: pal[3] }),
       ...(S.image && this.shotUniforms(cell / ss)),
       ...this.state?.uniforms?.(this),
     });
@@ -489,9 +477,8 @@ export class GpuField extends Stage {
     return to;
   }
 
-  // the brightest light, halved again and again, then added back up: the two finest sizes are the
-  // glow, the rest the bloom
-  glowPasses(S, light, glow, wide) {
+  // the brightest light, halved again and again, then added back up
+  glowPasses(S, light, glow) {
     const d = [];
     let { w, h } = light;
     for (let i = 0; i < LEVELS; i++) {
@@ -499,7 +486,7 @@ export class GpuField extends Stage {
       h = Math.max(2, h >> 1);
       d.push(this.target(`d${i}`, w, h));
     }
-    if (glow + wide <= 0.001) return d[0];
+    if (glow <= 0.001) return d[0];
     this.pass('bright', d[0], [['S', light.t]], { N: [d[0].w, d[0].h], TH: S.threshold ?? 0.7 });
     for (let i = 1; i < LEVELS; i++) this.pass('down', d[i], [['S', d[i - 1].t]], { N: [d[i].w, d[i].h] });
     let up = d[LEVELS - 1];
@@ -509,12 +496,7 @@ export class GpuField extends Stage {
         ['S', up.t],
         ['B', d[i].t],
       ];
-      this.pass('up', to, tex, {
-        N: [to.w, to.h],
-        ND: [up.w, up.h],
-        V: i > 1 ? 1 : glow,
-        W: (S.spread ?? 0.9) * (i === 1 ? wide : 1),
-      });
+      this.pass('up', to, tex, { N: [to.w, to.h], ND: [up.w, up.h], W: S.spread ?? 0.9 });
       up = to;
     }
     return up;

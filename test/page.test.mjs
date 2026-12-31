@@ -131,43 +131,6 @@ test('menus, the settings and dialogs are there at once, and work from the keybo
   await done(p);
 });
 
-test('Ripple is drawn in the three colours that were picked, in characters, and moves', async () => {
-  const p = await open({ field: 'ripple', widgets: [], pointer: false, pane: 'plain' });
-  await p.evaluate(() => localStorage.setItem('dg-gpu', 'anyway'));
-  await p.reload();
-  await settings(p);
-  await p.locator('.pal', { hasText: 'Your colors' }).click();
-  const picked = { Lines: '#00ff00', Ground: '#0000ff', Shape: '#ff0000' };
-  for (const [name, hex] of Object.entries(picked)) await p.locator(`input[aria-label=${name}]`).fill(hex);
-  await p.waitForTimeout(300);
-  assert.deepEqual((await stored(p)).trios.ripple, Object.values(picked));
-  await p.keyboard.press('Escape');
-  await p.locator('.sheet').waitFor({ state: 'detached' });
-  await p.waitForTimeout(3500);
-  const clip = { x: 700, y: 100, width: 700, height: 600 };
-  const shots = [await p.screenshot({ clip })];
-  await p.waitForTimeout(700);
-  shots.push(await p.screenshot({ clip }));
-  assert.ok(!shots[0].equals(shots[1]), 'the lines travel');
-  const share = await p.evaluate(async (b64) => {
-    const img = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))]));
-    const g = new OffscreenCanvas(img.width, img.height).getContext('2d');
-    g.drawImage(img, 0, 0);
-    const d = g.getImageData(0, 0, img.width, img.height).data;
-    const n = [0, 0, 0];
-    for (let i = 0; i < d.length; i += 4)
-      for (let c = 0; c < 3; c++)
-        n[c] += d[i + c] > 130 && d[i + c] > 1.5 * Math.max(d[i + ((c + 1) % 3)], d[i + ((c + 2) % 3)]);
-    return n.map((v) => v / (d.length / 4));
-  }, shots[1].toString('base64'));
-  assert.ok(
-    share.every((v) => v > 0.04 && v < 0.5),
-    `red shape, green lines, blue ground, got ${share}`,
-  );
-  await p.evaluate(() => localStorage.removeItem('dg-gpu'));
-  await done(p);
-});
-
 test('"," opens settings from the empty search, Escape closes them', async () => {
   const p = await open();
   await p.locator('.search input').focus();
