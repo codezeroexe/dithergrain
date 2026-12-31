@@ -1,9 +1,8 @@
-import { createElement as h, useState } from 'react';
-import * as React from 'react';
+import { createElement as h, useEffect, useRef, useState } from 'react';
 import { findZones, KINDS } from './data.js';
-import { WD } from './dither.js';
 import { widgetHTML } from './render.js';
-import { BracketLink } from '../ui/bracket-link.js';
+import { FADE } from '../ui/motion.js';
+import { Button, Cross } from '../ui/parts.js';
 import { Opt } from '../ui/controls.js';
 
 function CitySearch(p) {
@@ -50,65 +49,29 @@ function CitySearch(p) {
         ),
       ),
     ),
-    h('button', { type: 'button', className: 'cclose', onClick: p.close }, 'esc'),
+    h('button', { type: 'button', className: 'cclose', onClick: p.close }, 'Close'),
   );
 }
 
 function Widget(p) {
   const w = p.w,
     des = KINDS[w.k].d;
-  const wgRef = React.useRef(null),
-    bodyRef = React.useRef(null),
-    cvRef = React.useRef(null),
-    an = React.useRef({ p: 0 });
-  const pn = useState(false),
-    pane = pn[0],
-    setPane = pn[1];
   const want = p.edit || p.show !== false;
-  React.useLayoutEffect(() => {
-    const t = an.current;
-    t.wg = wgRef.current;
-    t.body = bodyRef.current;
-    t.cv = cvRef.current;
-    t.key = `${w.k} ${w.d}`;
-    t.dur = p.dur;
-    t.onPane = setPane;
-    if (!t.wg) return;
-    // nothing shows before its entrance: a widget waiting for the page's intro is fully cut away
-    if (t.p === 0) {
-      t.body.style.clipPath = WD.NONE;
+  const shown = useRef(want);
+  useEffect(() => {
+    if (want) shown.current = true;
+    else if (shown.current && p.onGone) {
+      const id = setTimeout(p.onGone, FADE);
+      return () => clearTimeout(id);
     }
-    if (want && t.p < 1) {
-      if (t.p === 0) t.body.style.clipPath = WD.NONE;
-      WD.run(t, 1, t.p === 0 ? (p.i || 0) * 60 : 0);
-    } else if (!want && t.p > 0)
-      WD.run(t, -1, (p.i || 0) * 40, () => {
-        if (p.onGone) p.onGone();
-      });
   }, [want]);
-  React.useEffect(() => {
-    const t = an.current;
-    return () => {
-      WD.stop(t);
-    };
-  }, []);
-  // a new design or size starts the entrance again for that widget only
-  React.useLayoutEffect(() => {
-    const t = an.current;
-    if (!t.wg || !want) return;
-    t.key = `${w.k} ${w.d}`;
-    t.p = 0;
-    t.body.style.clipPath = WD.NONE;
-    WD.run(t, 1, 0);
-  }, [w.d, w.z]);
   return h(
     'div',
     {
       className: `wg ${w.z} k-${w.k}${p.edit ? ' editing' : ''}${p.sel ? ' sel' : ''}${p.lift ? ' lifted' : ''}${p.show === false && !p.edit ? ' hid' : ''}`,
-      'data-object': pane || p.edit ? 'flush' : null,
+      'data-object': want ? 'flush' : null,
       'data-leaving': want ? null : '',
       'data-snap': p.lift ? '' : null,
-      ref: wgRef,
       'data-id': w.id,
       'data-idx': p.i,
       onPointerDown: p.edit
@@ -134,16 +97,14 @@ function Widget(p) {
     },
     h('div', {
       className: 'wgi',
-      ref: bodyRef,
       dangerouslySetInnerHTML: { __html: widgetHTML(w, p.s, p.now, p.fc, p.ics) },
     }),
-    h('canvas', { className: 'wgfx', ref: cvRef, 'aria-hidden': true }),
     p.adding ? h(CitySearch, { close: p.closeAdd, pick: p.pickCity }) : null,
     p.edit
       ? h(
           'button',
           { type: 'button', className: 'wx', title: 'Remove', 'aria-label': 'Remove', onClick: p.remove },
-          '\u00d7',
+          h(Cross),
         )
       : null,
     p.edit
@@ -300,11 +261,7 @@ function Picker(p) {
               on
                 ? h('em', null, 'In use')
                 : fits || sel
-                  ? h(
-                      BracketLink,
-                      { size: 'sm', onClick: add, title: `${sel ? 'Use' : 'Add'} ${name}` },
-                      sel ? 'Use' : 'Add',
-                    )
+                  ? h(Button, { onClick: add, title: `${sel ? 'Use' : 'Add'} ${name}` }, sel ? 'Use' : 'Add')
                   : null,
             ),
           );
@@ -315,10 +272,10 @@ function Picker(p) {
       'footer',
       null,
       h('p', null, sel ? 'Drag its corner to resize, drag it to move.' : 'Drag one where you want it, or press Add.'),
-      sel ? h('button', { type: 'button', className: 'sbtn', onClick: p.removeSel }, 'Remove') : null,
-      h('button', { type: 'button', className: 'sbtn', disabled: !p.canUndo, onClick: p.undo }, 'Undo'),
-      h('button', { type: 'button', className: 'sbtn', onClick: p.cancel }, 'Cancel'),
-      h('button', { type: 'button', className: 'sbtn on', onClick: p.save }, 'Save layout'),
+      sel ? h(Button, { onClick: p.removeSel }, 'Remove') : null,
+      h(Button, { disabled: !p.canUndo, onClick: p.undo }, 'Undo'),
+      h(Button, { onClick: p.cancel }, 'Cancel'),
+      h(Button, { tone: 'lead', onClick: p.save }, 'Save layout'),
     ),
   );
 }

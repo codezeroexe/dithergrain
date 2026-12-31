@@ -1,9 +1,9 @@
 import { createElement as h, useRef, useState, useLayoutEffect, useEffect } from 'react';
-import * as D from '../vendor/dithergrain.js';
 import { askBookmarks, hasBookmarksApi, useBookmarks, folderSections, isFolder } from '../lib/bookmarks.js';
 import { uz } from '../lib/scale.js';
 import { domain, safeUrl } from '../lib/url.js';
 import { Pop } from './motion.js';
+import { Button } from './parts.js';
 
 const SHOW_MAX = 60;
 
@@ -114,12 +114,7 @@ function LinkMenu(p) {
     h(
       'div',
       { className: 'tb-menu ctx faced', ref, role: 'menu', 'aria-label': l.name, style: p.face },
-      h(
-        'p',
-        { className: 'fm-t' },
-        l.folder ? `${l.name}/` : l.name,
-        l.folder ? null : h('small', null, domain(l.url)),
-      ),
+      h('p', { className: 'fm-t' }, l.name, l.folder ? h('small', null, 'Folder') : h('small', null, domain(l.url))),
       name != null
         ? h(
             'div',
@@ -137,7 +132,7 @@ function LinkMenu(p) {
                 if (e.key === 'Enter') save();
               },
             }),
-            h(D.Button, { variant: 'primary', size: 'sm', onClick: save }, 'Save'),
+            h(Button, { tone: 'lead', onClick: save }, 'Save'),
           )
         : h(
             'ul',
@@ -187,7 +182,7 @@ function LinkMenu(p) {
   );
 }
 
-function menuEntry(key, name, url, pin, pinText = '+ Add') {
+function menuEntry(key, name, url, pin, pinText = 'Add') {
   return h(
     'li',
     { key },
@@ -211,10 +206,8 @@ function NeedBookmarks(p) {
       'div',
       { className: 'row' },
       h(
-        D.Button,
+        Button,
         {
-          variant: 'secondary',
-          size: 'sm',
           onClick() {
             askBookmarks(p.toast, p.ok);
           },
@@ -256,6 +249,19 @@ function count(n) {
   return (n.children || []).reduce((c, k) => c + (k.url ? 1 : count(k)), 0);
 }
 
+const Chevron = () =>
+  h(
+    'svg',
+    { viewBox: '0 0 12 12', width: 12, height: 12, 'aria-hidden': true },
+    h('path', {
+      d: 'M4.5 3 7.5 6l-3 3',
+      fill: 'none',
+      stroke: 'currentColor',
+      strokeWidth: 1.4,
+      strokeLinecap: 'round',
+    }),
+  );
+
 function FolderNode(p) {
   const st = useState(false),
     open = st[0],
@@ -273,8 +279,8 @@ function FolderNode(p) {
           setOpen(!open);
         },
       },
-      h('i', null, open ? '\u2212' : '+'),
-      h('span', null, `${p.node.title || 'Folder'}/`),
+      h(Chevron),
+      h('span', null, p.node.title || 'Folder'),
       h('small', null, count(p.node)),
     ),
     open ? h(FolderTree, { node: p.node, depth: p.depth + 1 }) : null,
@@ -294,7 +300,7 @@ function FolderMenu(p) {
     h(
       'div',
       { className: 'tb-menu fm', role: 'dialog', 'aria-label': `${p.name} folder` },
-      h('h5', { className: 'fm-t' }, `${p.name}/`),
+      h('h5', { className: 'fm-t' }, p.name),
       !allowed
         ? h(NeedBookmarks, {
             toast: p.toast,
@@ -376,9 +382,7 @@ function MoreMenu(p) {
             h(
               'ul',
               null,
-              spillLinks.map((l) =>
-                menuEntry(`s${l.i}`, l.name, l.url, p.bringUp && (() => p.bringUp(l.i)), '\u2191 Show'),
-              ),
+              spillLinks.map((l) => menuEntry(`s${l.i}`, l.name, l.url, p.bringUp && (() => p.bringUp(l.i)), 'Show')),
             ),
           )
         : null,
@@ -388,7 +392,7 @@ function MoreMenu(p) {
         return h(
           'section',
           { key: `f${l.fid}` },
-          h('h5', null, `${l.name}/`),
+          h('h5', null, l.name),
           !got
             ? h(
                 'p',
@@ -462,8 +466,8 @@ function MoreMenu(p) {
       h(
         'div',
         { className: 'row mfoot' },
-        h(D.Button, { variant: 'quiet', size: 'sm', onClick: p.onAdd }, '+ Add'),
-        p.links.length ? h(D.Button, { variant: 'quiet', size: 'sm', onClick: p.onEdit }, 'Edit shortcuts') : null,
+        h(Button, { onClick: p.onAdd }, 'Add a shortcut'),
+        p.links.length ? h(Button, { tone: 'quiet', onClick: p.onEdit }, 'Edit shortcuts') : null,
       ),
     ),
   );

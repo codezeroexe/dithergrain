@@ -1,7 +1,7 @@
 import { createElement as h } from 'react';
-import * as D from '../../vendor/dithergrain.js';
 import { CLOCK_TEXT, CLOCK_CHANGE } from '../../lib/data.js';
 import { shrink } from '../../lib/picture.js';
+import { FilePick } from '../parts.js';
 
 const LOGOS = [
   ['grain', 'Dithergrain'],
@@ -135,9 +135,10 @@ export function CenterTab({ s, set, p, row, group, opt, tog, pick, meter, face, 
                   'div',
                   { className: 'row' },
                   h(
-                    D.FileDrop,
+                    FilePick,
                     {
                       accept: 'image/*',
+                      label: 'Logo picture',
                       onFile(f) {
                         shrink(f, 320).then(
                           (r) => {

@@ -1,5 +1,4 @@
 import { createElement as h, useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
-import * as D from '../vendor/dithergrain.js';
 import { hasBookmarksApi, flatBookmarks } from '../lib/bookmarks.js';
 import { background } from '../field/background.js';
 import { FIELDS } from '../lib/data.js';
@@ -17,7 +16,8 @@ import { Pill, UndoBar } from './corner.js';
 import { Hero } from './hero.js';
 import { Info } from './info.js';
 import { LinkMenu } from './menus.js';
-import { Gone, Quiet, Swap } from './motion.js';
+import { Gone, Quiet } from './motion.js';
+import { Command, Toasts, useToasts } from './parts.js';
 import { Search } from './search.js';
 import { Settings } from './settings/index.js';
 import { Shortcuts } from './shortcuts.js';
@@ -45,7 +45,7 @@ function App(p) {
   const o4 = useState(false),
     edit = o4[0],
     setEdit = o4[1];
-  const tl = D.useToasts(3),
+  const tl = useToasts(),
     toasts = tl[0],
     toast = tl[1];
   const inputRef = useRef(null);
@@ -176,6 +176,7 @@ function App(p) {
 
   useEffect(() => {
     document.documentElement.dataset.pane = s.pane;
+    document.documentElement.classList.toggle('square', !s.glassRound);
     background.set(fieldOpts(s, liveField, battery));
   }, [s, liveField, battery]);
   useLayoutEffect(() => setScale(s.uiScale), [s.uiScale]);
@@ -237,26 +238,15 @@ function App(p) {
   }, [settingsOpen, addOpen, cmdOpen]);
 
   const cmdItems = useMemo(
-    () =>
-      [
-        { label: 'Open settings' },
-        { label: s.focus ? 'Leave focus mode' : 'Focus mode' },
-        { label: 'Add a shortcut' },
-        { label: edit ? 'Stop editing shortcuts' : 'Edit shortcuts' },
-        { label: 'Play intro' },
-      ]
-        .concat(
-          fieldsOf(s).map((f) => ({
-            label: `Field: ${f.title}`,
-          })),
-        )
-        .concat(
-          s.links
-            .filter((l) => !l.folder)
-            .map((l) => ({
-              label: `Open ${l.name}`,
-            })),
-        ),
+    () => [
+      'Open settings',
+      s.focus ? 'Leave focus mode' : 'Focus mode',
+      'Add a shortcut',
+      edit ? 'Stop editing shortcuts' : 'Edit shortcuts',
+      'Play intro',
+      ...fieldsOf(s).map((f) => `Background: ${f.title}`),
+      ...s.links.filter((l) => !l.folder).map((l) => `Open ${l.name}`),
+    ],
     [s.focus, s.links, edit, !!s.picture],
   );
   function pick(label) {
@@ -266,14 +256,13 @@ function App(p) {
     else if (label === 'Add a shortcut') setAdd(true);
     else if (/editing|Edit shortcuts/.test(label)) setEdit(!edit);
     else if (label === 'Play intro') replay();
-    else if (label.indexOf('Field: ') === 0) set({ field: FIELDS.find((f) => f.title === label.slice(7)).value });
+    else if (label.startsWith('Background: ')) set({ field: FIELDS.find((f) => f.title === label.slice(12)).value });
     else if (label.indexOf('Open ') === 0) {
       const l = s.links.find((x) => !x.folder && `Open ${x.name}` === label);
       l && go(l.url);
     }
   }
 
-  const anim = s.changeAnim !== false;
   const topLinks = !s.focus && s.shortcuts && s.linksPlace === 'top';
   const infoTop = !s.focus && s.infoPlace === 'corner',
     infoSide = s.infoSide === 'left' ? 'left' : 'right';
@@ -347,70 +336,41 @@ function App(p) {
     h(
       'header',
       { className: `top${topLinks ? ' has-bar' : ''} info-${infoSide} bar-${barAlign}${infoTop ? ' has-info' : ''}` },
-      h(Gone, { k, show: stage >= 3 && topLinks, cls: 'barg' }, h(Quiet, { hide: idle && !edit }, bar(true))),
-      h(Gone, { k, show: stage >= 4 && !s.focus && s.infoPlace === 'corner' }, h(Quiet, { hide: idle }, info)),
+      h(Gone, { show: stage >= 3 && topLinks, cls: 'barg' }, h(Quiet, { hide: idle && !edit }, bar(true))),
+      h(Gone, { show: stage >= 4 && !s.focus && s.infoPlace === 'corner' }, h(Quiet, { hide: idle }, info)),
     ),
     h(
       'main',
       { className: `main a-${s.align} v-${s.valign}` },
+      h(Gone, { show: stage >= 1 && !s.focus && s.hero !== 'minimal' }, h(Hero, { s, greeting })),
+      h(Gone, { show: stage >= 1 && !s.focus && s.infoPlace === 'center' }, info),
       h(
         Gone,
-        { k, show: stage >= 1 && !s.focus && s.hero !== 'minimal' },
+        { show: stage >= 2 && (s.showSearch || s.focus) && (s.searchPlace || 'with') === 'with' },
         h(
-          Swap,
-          {
-            on: anim,
-            id: [
-              s.hero,
-              s.clock,
-              s.clockStyle,
-              s.logoKind,
-              s.logoWord,
-              s.greetFace,
-              s.greetLines,
-              s.logoFace,
-              s.align,
-            ].join(),
-          },
-          h(Hero, { s, greeting }),
+          'div',
+          { className: 'sface faced', style: faceStyle(s.searchFace) },
+          h(Search, {
+            q,
+            setQ,
+            inputRef,
+            engine: s.engine,
+            look: s.searchStyle,
+            size: s.searchSize,
+            toast,
+            ripple: s.ripples,
+            cycle: s.cycle,
+            panel: s.searchPanel,
+            sites: s.searchSites,
+            pasteGo: s.pasteGo,
+            find: { tabs: s.findTabs, hist: s.findHist, closed: s.findClosed, live: s.findLive },
+          }),
         ),
       ),
       h(
         Gone,
-        { k, show: stage >= 1 && !s.focus && s.infoPlace === 'center' },
-        h(Swap, { on: anim, id: s.infoFace + s.align }, info),
-      ),
-      h(
-        Gone,
-        { k, show: stage >= 2 && (s.showSearch || s.focus) && (s.searchPlace || 'with') === 'with' },
-        h(
-          Swap,
-          { on: anim, id: s.searchStyle + s.searchSize + s.searchFace + s.align },
-          h(
-            'div',
-            { className: 'sface faced', style: faceStyle(s.searchFace) },
-            h(Search, {
-              q,
-              setQ,
-              inputRef,
-              engine: s.engine,
-              look: s.searchStyle,
-              size: s.searchSize,
-              toast,
-              ripple: s.ripples,
-              cycle: s.cycle,
-              panel: s.searchPanel,
-              sites: s.searchSites,
-              pasteGo: s.pasteGo,
-              find: { tabs: s.findTabs, hist: s.findHist, closed: s.findClosed, live: s.findLive },
-            }),
-          ),
-        ),
-      ),
-      h(
-        Gone,
-        { k, show: stage >= 3 && !s.focus && s.shortcuts && s.linksPlace === 'center' },
-        h(Quiet, { hide: idle && !edit }, h(Swap, { on: anim, id: s.tile + s.tileFace + s.align }, bar(false))),
+        { show: stage >= 3 && !s.focus && s.shortcuts && s.linksPlace === 'center' },
+        h(Quiet, { hide: idle && !edit }, bar(false)),
       ),
     ),
     (s.searchPlace || 'with') !== 'with'
@@ -419,37 +379,32 @@ function App(p) {
           { className: `sfloat at-${s.searchPlace} a-${s.searchAlign || 'center'}` },
           h(
             Gone,
-            { k, show: stage >= 2 && (s.showSearch || s.focus) },
+            { show: stage >= 2 && (s.showSearch || s.focus) },
             h(
-              Swap,
-              { on: anim, id: s.searchStyle + s.searchSize + s.searchFace + s.align },
-              h(
-                'div',
-                { className: 'sface faced', style: faceStyle(s.searchFace) },
-                h(Search, {
-                  q,
-                  setQ,
-                  inputRef,
-                  engine: s.engine,
-                  look: s.searchStyle,
-                  size: s.searchSize,
-                  toast,
-                  ripple: s.ripples,
-                  cycle: s.cycle,
-                  panel: s.searchPanel,
-                  sites: s.searchSites,
-                  pasteGo: s.pasteGo,
-                  find: { tabs: s.findTabs, hist: s.findHist, closed: s.findClosed, live: s.findLive },
-                }),
-              ),
+              'div',
+              { className: 'sface faced', style: faceStyle(s.searchFace) },
+              h(Search, {
+                q,
+                setQ,
+                inputRef,
+                engine: s.engine,
+                look: s.searchStyle,
+                size: s.searchSize,
+                toast,
+                ripple: s.ripples,
+                cycle: s.cycle,
+                panel: s.searchPanel,
+                sites: s.searchSites,
+                pasteGo: s.pasteGo,
+                find: { tabs: s.findTabs, hist: s.findHist, closed: s.findClosed, live: s.findLive },
+              }),
             ),
           ),
         )
       : null,
-    s.field === 'bare' ? h(Gone, { k, show: stage >= 4, cls: 'termg' }, h(Terminal, { s })) : null,
+    s.field === 'bare' ? h(Gone, { show: stage >= 4, cls: 'termg' }, h(Terminal, { s })) : null,
     h(Grid, {
       show: stage >= 4 && !s.focus && !idle,
-      dur: Math.round(820 * (k || 1)),
       s,
       set,
       faceStyle,
@@ -465,7 +420,7 @@ function App(p) {
     }),
     h(
       Gone,
-      { k, show: stage >= 4 && !edit && (s.showName || (s.hints && !s.focus)), cls: 'footg' },
+      { show: stage >= 4 && !edit && (s.showName || (s.hints && !s.focus)), cls: 'footg' },
       h(
         Quiet,
         { hide: idle },
@@ -492,7 +447,7 @@ function App(p) {
     ),
     h(
       Gone,
-      { k, show: stage >= 4 && !settingsOpen, cls: 'pillg' },
+      { show: stage >= 4 && !settingsOpen, cls: 'pillg' },
       h(
         Quiet,
         { hide: idle && !settingsOpen },
@@ -561,7 +516,7 @@ function App(p) {
         toast(`Added ${l.name}`);
       },
     }),
-    h(D.Command, {
+    h(Command, {
       open: cmdOpen,
       onClose() {
         setCmd(false);
@@ -569,10 +524,10 @@ function App(p) {
       items: cmdItems,
       onPick: pick,
     }),
-    h(D.Toasts, { list: toasts }),
+    h(Toasts, { list: toasts }),
   );
 
-  return h(D.DitherGroup, { off: true }, page);
+  return page;
 }
 
 export { App };

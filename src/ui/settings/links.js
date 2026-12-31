@@ -3,6 +3,7 @@
 import { createElement as h, Fragment, useRef, useState } from 'react';
 import { domain, linkFrom } from '../../lib/url.js';
 import { linkKey } from '../../lib/bookmarks.js';
+import { Cross } from '../parts.js';
 
 // the name is kept when the field is left or on Enter; Escape puts the old one back
 function Name({ link, rename }) {
@@ -121,7 +122,7 @@ export function LinkList({ links, fit, move, remove, rename, add, toast }) {
           'aria-label': `Remove ${l.name}`,
           onClick: () => remove(i),
         },
-        '\u00d7',
+        h(Cross),
       ),
     );
   const line = (text) => h('li', { className: 'lk-line' }, h('span', null, text));

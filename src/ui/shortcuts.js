@@ -1,10 +1,10 @@
 import { createElement as h, useRef, useState, useEffect, useLayoutEffect } from 'react';
-import * as D from '../vendor/dithergrain.js';
+import { Cross } from './parts.js';
 import { linkKey } from '../lib/bookmarks.js';
 import { SIZE } from '../lib/data.js';
 import { onZoom, uz } from '../lib/scale.js';
 import { domain } from '../lib/url.js';
-import { BracketLink } from './bracket-link.js';
+import { LinkButton, LinkStill } from './link-button.js';
 import { MoreMenu, FolderMenu } from './menus.js';
 
 const MENU_W = 380;
@@ -31,8 +31,8 @@ export function howMany(size, total, { max, rows, more }) {
   return 0;
 }
 
-// The shortcuts: bracket buttons along the top or under the search. What does not fit, or is over
-// the limit, sits behind [ More ], together with every other bookmark.
+// The shortcuts: words along the top or under the search. What does not fit, or is over
+// the limit, sits behind More, together with every other bookmark.
 export function Shortcuts(p) {
   const { links, edit } = p;
   const size = SIZE[p.tile] || 'sm';
@@ -109,14 +109,7 @@ export function Shortcuts(p) {
     setMenu({ ...what, left: (left - w.left) / z, top: (b.bottom - w.top) / z + 10 });
   }
 
-  const still = (text, key) =>
-    h(
-      'span',
-      { key, className: `d-btn d-btn-secondary d-btn-${size} bl still`, style: { '--n': 0 } },
-      h('i', null, '['),
-      h('span', null, text),
-      h('i', null, ']'),
-    );
+  const still = (text) => h(LinkStill, { size }, text);
 
   const item = (l, i) => {
     const props = { key: linkKey(l, i), role: 'listitem', className: 'bi' };
@@ -138,7 +131,17 @@ export function Shortcuts(p) {
           },
         },
         still(labels[i]),
-        h(D.RemoveButton, { dither: false, onRemove: () => p.remove(i) }, 'Remove'),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'bi-x',
+            'aria-label': `Remove ${l.name}`,
+            title: 'Remove',
+            onClick: () => p.remove(i),
+          },
+          h(Cross),
+        ),
       );
     const open = l.folder
       ? {
@@ -156,16 +159,16 @@ export function Shortcuts(p) {
           p.onMenu?.(i, e);
         },
       },
-      h(BracketLink, { size, ...open }, labels[i]),
+      h(LinkButton, { size, ...open }, labels[i]),
     );
   };
 
   const moreText = (k) => (k ? `More ${k}` : 'More');
   const more = edit
-    ? h(BracketLink, { size, variant: 'primary', onClick: () => p.setEdit(false) }, 'Done')
+    ? h(LinkButton, { size, main: true, onClick: () => p.setEdit(false) }, 'Done')
     : hidden || p.more !== 'needed'
       ? h(
-          BracketLink,
+          LinkButton,
           { size, expanded: !!menu && !menu.fid, onClick: (e) => openMenu(e, { fid: undefined }) },
           moreText(hidden),
         )
@@ -173,7 +176,7 @@ export function Shortcuts(p) {
 
   return h(
     'div',
-    { className: `tb-wrap faced tl-${p.look || 'brackets'}`, ref: wrap, style: p.face },
+    { className: `tb-wrap faced tl-${p.look || 'plain'}`, ref: wrap, style: p.face },
     h(
       'nav',
       { className: `tb z-${size}${edit ? ' edit' : ''}${p.rows > 1 ? ' tall' : ''}`, 'aria-label': 'Shortcuts' },

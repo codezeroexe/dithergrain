@@ -67,9 +67,9 @@ export function ShortcutsTab({ s, set, p, row, extra, group, opt, tog, pick, loo
         looks(
           'tileLook',
           [
-            ['brackets', 'Brackets'],
-            ['cells', 'Cells'],
             ['plain', 'Plain'],
+            ['cells', 'Cells'],
+            ['brackets', 'Brackets'],
             ['underline', 'Underline'],
             ['terminal', 'Terminal'],
             ['index', 'Numbered'],
@@ -87,9 +87,9 @@ export function ShortcutsTab({ s, set, p, row, extra, group, opt, tog, pick, loo
         pick(
           'folderLook',
           [
+            ['chevron', 'Name \u25be'],
             ['slash', 'Name/'],
             ['plus', '+ Name'],
-            ['chevron', 'Name \u25be'],
             ['plain', 'Name'],
           ],
           'Folder label',

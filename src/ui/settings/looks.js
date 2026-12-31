@@ -2,6 +2,8 @@
 import { createElement as h, useEffect, useState } from 'react';
 import { faceStyle } from '../../lib/type.js';
 import { isFolder } from '../../lib/bookmarks.js';
+import { LinkStill } from '../link-button.js';
+import { Glass } from '../parts.js';
 
 export function SearchLook({ look, engine }) {
   const st = look.toLowerCase().replace(/\s+/g, '-');
@@ -13,6 +15,7 @@ export function SearchLook({ look, engine }) {
       'span',
       { className: 'sbox' },
       st === 'brackets' ? i('br') : null,
+      st === 'box' ? h(Glass) : null,
       st === 'crop-marks' ? h('span', { className: 'cm' }, h('i'), h('i'), h('i'), h('i')) : null,
       st === 'tab' ? h('span', { className: 'tlbl' }, engine) : null,
       st === 'ruler' ? h('span', { className: 'rfill' }, h('span', null, 'Search')) : null,
@@ -33,15 +36,7 @@ export function LinksLook({ look, links, face }) {
     h(
       'span',
       { className: 'tb-row' },
-      names.map((n, i) =>
-        h(
-          'span',
-          { key: i, className: 'd-btn d-btn-secondary d-btn-sm bl still' },
-          h('i', null, '['),
-          h('span', null, look === 'index' ? `0${i + 1} ${n}` : n),
-          h('i', null, ']'),
-        ),
-      ),
+      names.map((n, i) => h(LinkStill, { key: i }, look === 'index' ? `0${i + 1} ${n}` : n)),
     ),
   );
 }

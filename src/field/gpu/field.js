@@ -550,7 +550,6 @@ export class GpuField extends Stage {
       FROST: frost,
       TINTED: sat(opt.tint),
       NOISE: opt.noise,
-      FD: common.FD,
     });
     this.aim(null);
     const e = 1;

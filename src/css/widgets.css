@@ -84,7 +84,12 @@
 .wg.L {
   grid-area: span 2 / span 2;
 }
+.wg {
+  animation: appear var(--fade) linear;
+  transition: opacity var(--fade) linear;
+}
 .wg.hid {
+  opacity: 0;
   pointer-events: none;
 }
 .wgi {
@@ -96,13 +101,6 @@
   min-width: 0;
   min-height: 0;
   padding: 15px;
-}
-.wgfx {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 2;
-  pointer-events: none;
 }
 
 /* the picture: ink, a softer ink, and the dots of the empty grid */
@@ -134,9 +132,8 @@
   font: 400 13.5px/18px var(--font-sans);
 }
 .wg :is(.m, .hd span + span, .facts dd, .hrs, small, .wk) {
-  font-family: var(--font-mono);
   font-size: 13px;
-  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 .wg p {
   margin: 0;
@@ -277,34 +274,20 @@
   max-width: 24ch;
 }
 
-/* an action is type in brackets, as everywhere on the page */
 .wg .act {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  padding: 0 10px;
+  border-radius: var(--r-s);
+  background: #ffffff1f;
   color: var(--ink);
   font-weight: 500;
+  line-height: 26px;
   cursor: pointer;
   white-space: nowrap;
 }
-.wg .act::before,
-.wg .act::after {
-  color: var(--soft);
-  font-family: var(--font-mono);
-  font-weight: 400;
-  transition: transform var(--duration-150) var(--ease-standard);
-  content: '[';
-}
-.wg .act::after {
-  content: ']';
-}
-.wg .act:hover::before {
-  color: var(--ink);
-  transform: translateX(3px);
-}
-.wg .act:hover::after {
-  color: var(--ink);
-  transform: translateX(-3px);
+.wg .act:hover {
+  background: #ffffff33;
 }
 /* a choice is a fill */
 .pickm {
@@ -313,8 +296,9 @@
 }
 .pickm span {
   padding: 3px 6px;
+  border-radius: min(var(--r-s), 5px);
   color: var(--soft);
-  font: 400 13px/18px var(--font-mono);
+  font: 400 13px/18px var(--font-sans);
   cursor: pointer;
 }
 .pickm span:hover {
@@ -878,6 +862,7 @@
   color: var(--faint);
 }
 .cal .t {
+  border-radius: min(var(--r-s), 5px);
   background: var(--ink);
   color: var(--ground);
   font-weight: 500;
@@ -917,7 +902,7 @@
   flex-direction: column;
   gap: 6px;
   padding: 15px;
-  background: var(--ground);
+  background: #1b1a1c;
 }
 .csearch input {
   padding: 0 30px 7px 0;
@@ -951,7 +936,7 @@
 .csearch li small {
   overflow: hidden;
   opacity: 0.65;
-  font: 400 11px/19px var(--font-mono);
+  font: 400 12px/19px var(--font-sans);
   text-overflow: ellipsis;
 }
 .cclose {
@@ -962,7 +947,7 @@
   border: 0;
   background: none;
   color: var(--soft);
-  font: 400 11.5px/18px var(--font-mono);
+  font: 400 13px/18px var(--font-sans);
   cursor: pointer;
 }
 
@@ -991,15 +976,14 @@
   opacity: 0.25;
 }
 .wslot {
-  background: radial-gradient(circle, var(--gray-alpha-500) 1px, transparent 1.4px) 50% 50% / 14px 14px;
+  background: radial-gradient(circle, var(--edge) 1px, transparent 1.4px) 50% 50% / 14px 14px;
   outline: 1px solid var(--line-2);
   outline-offset: -1px;
 }
 .wmaybe {
   display: grid;
   place-items: center;
-  background: conic-gradient(var(--gray-alpha-500) 25%, transparent 0 50%, var(--gray-alpha-500) 0 75%, transparent 0) 0
-    0 / 10px 10px;
+  background: conic-gradient(var(--edge) 25%, transparent 0 50%, var(--edge) 0 75%, transparent 0) 0 0 / 10px 10px;
   outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
@@ -1049,7 +1033,7 @@
   left: 0;
   z-index: 100;
   box-sizing: border-box;
-  background: var(--ground);
+  background: #1b1a1c;
   outline: 2px solid var(--ink);
   outline-offset: -2px;
   pointer-events: none;
@@ -1085,7 +1069,7 @@
   align-items: center;
   gap: 12px;
   color: var(--soft);
-  font: 400 13px/18px var(--font-mono);
+  font: 400 13px/18px var(--font-sans);
 }
 .wroom .map {
   display: grid;
@@ -1095,7 +1079,7 @@
 .wroom .map i {
   width: 7px;
   height: 7px;
-  background: var(--gray-alpha-400);
+  background: var(--line);
 }
 .wroom .map i.f {
   background: var(--soft);
@@ -1106,6 +1090,8 @@
 .wkinds {
   display: grid;
   align-content: start;
+  gap: 2px;
+  padding: 12px;
   border-top: 1px solid var(--line);
   border-right: 1px solid var(--line);
 }
@@ -1113,10 +1099,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 48px;
-  padding: 0 16px 0 24px;
+  height: 36px;
+  padding: 0 10px;
   border: 0;
-  border-bottom: 1px solid var(--line-2);
+  border-radius: var(--r-s);
   background: none;
   color: var(--soft);
   font: 400 15px/20px var(--font-sans);
@@ -1127,11 +1113,11 @@
   color: var(--ink);
 }
 .wkinds button.on {
-  background: var(--ink);
-  color: var(--ground);
+  background: #ffffff24;
+  color: var(--ink);
 }
 .wkinds small {
-  font: 400 13px/1 var(--font-mono);
+  font: 400 13px/1 var(--font-sans);
 }
 .wkinds .note {
   margin: 0;
@@ -1183,8 +1169,8 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: radial-gradient(circle, var(--line) 1px, transparent 1.4px) 50% 50% / 14px 14px;
-  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: var(--r-s);
+  background: #00000059;
 }
 .wframe .wg {
   flex: none;
@@ -1203,15 +1189,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 26px;
+  height: 28px;
   font: 500 15px/20px var(--font-sans);
 }
-.wcap .d-btn {
-  font-size: 14px;
+.wcap .sbtn {
+  height: 28px;
+  padding: 0 12px;
 }
 .wcap em {
   color: var(--soft);
-  font: 400 13px/18px var(--font-mono);
+  font: 400 13px/18px var(--font-sans);
 }
 .wpick > footer {
   display: flex;

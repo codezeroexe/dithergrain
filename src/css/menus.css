@@ -1,19 +1,13 @@
-/* Everything that opens over the page wears the same surface. */
+/* Everything that opens over the page is one frosted glass. */
 .surface,
-.tb-menu,
-.o-dialog,
-.o-command,
-.o-toast,
-.undo-in,
-.wtray {
+.tb-menu {
   border: 0;
-  border-radius: 0;
-  background: var(--ground);
+  border-radius: var(--r);
+  background: var(--glass);
   box-shadow: inset 0 0 0 1px var(--line);
   color: var(--ink);
-}
-dialog::backdrop {
-  background: #00000080;
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
 }
 
 .popd.pop-menu {
@@ -41,7 +35,7 @@ dialog::backdrop {
 .tb-menu.ctx {
   gap: 0;
   width: 248px;
-  padding: 0;
+  padding: 0 0 6px;
 }
 .fm-t {
   display: grid;
@@ -54,27 +48,14 @@ dialog::backdrop {
   padding: 14px 16px 12px;
   border-bottom: 1px solid var(--line);
 }
-.ctx ul {
-  padding: 6px 0;
-}
-.ctx .danger {
-  margin-top: 13px;
-}
-.ctx .danger::before {
-  position: absolute;
-  right: 0;
-  left: 0;
-  height: 1px;
-  margin-top: -50px;
-  background: var(--line);
-  content: '';
+.tb-menu.ctx ul {
+  padding: 6px 6px 0;
 }
 .fm-t small,
-.bmk-n small,
 .tb-menu li small {
   overflow: hidden;
   color: var(--soft);
-  font: 400 13px/18px var(--font-mono);
+  font: 400 13px/18px var(--font-sans);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -100,6 +81,7 @@ dialog::backdrop {
   list-style: none;
 }
 .tb-menu li {
+  border-radius: var(--r-s);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -122,7 +104,7 @@ dialog::backdrop {
 .tb-menu .mi {
   flex: 1;
   height: 36px;
-  padding: 0 16px;
+  padding: 0 10px;
   border: 0;
   background: none;
   color: inherit;
@@ -131,34 +113,30 @@ dialog::backdrop {
   cursor: pointer;
 }
 .tb-menu li:is(:hover, :focus-within):not(:has(ul)) {
-  background: var(--ink);
-  color: var(--ground);
-}
-.tb-menu li:is(:hover, :focus-within):not(:has(ul)) small {
-  color: inherit;
+  background: #ffffff24;
 }
 .tb-menu li.danger {
-  color: var(--red-900);
+  color: var(--danger);
 }
 .tb-menu li.danger:is(:hover, :focus-within) {
-  background: var(--red-900);
-  color: var(--on-danger);
+  background: #c4230f;
+  color: #fff;
 }
 .tb-menu .pin {
   flex: none;
-  height: 24px;
+  height: 26px;
   margin-right: 5px;
-  padding: 0 8px;
+  padding: 0 9px;
   border: 0;
-  background: none;
-  box-shadow: inset 0 0 0 1px currentColor;
+  border-radius: calc(var(--r-s) - 2px);
+  background: #ffffff1f;
   color: inherit;
-  font: 400 12px/16px var(--font-mono);
+  font: 500 13px/18px var(--font-sans);
   cursor: pointer;
 }
 .tb-menu .pin:hover {
-  background: var(--ground);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
 }
 .tb-menu .row,
 .bmk .row {
@@ -181,11 +159,6 @@ dialog::backdrop {
   width: auto;
   min-width: 0;
 }
-.tb-menu .d-btn,
-.bmk .d-btn {
-  font-size: 12.5px;
-  line-height: 30px;
-}
 
 /* folders as a tree */
 .ftree {
@@ -201,20 +174,16 @@ dialog::backdrop {
   height: 36px;
   padding: 0 10px;
   border: 0;
+  border-radius: var(--r-s);
   background: none;
   color: var(--ink);
   font: 400 15px/20px var(--font-sans);
   text-align: left;
   cursor: pointer;
 }
-.fhead i {
-  display: grid;
+.fhead svg {
   flex: none;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  box-shadow: inset 0 0 0 1px var(--gray-alpha-500);
-  font: normal 400 12px/1 var(--font-mono);
+  color: var(--soft);
 }
 .fhead span {
   flex: 1;
@@ -225,15 +194,13 @@ dialog::backdrop {
 }
 .fhead small {
   color: var(--faint);
-  font: 400 11.5px/16px var(--font-mono);
+  font: 400 13px/18px var(--font-sans);
 }
 .fhead:hover {
   background: var(--hover);
 }
-.fnode.open > .fhead i {
-  background: var(--ink);
-  box-shadow: none;
-  color: var(--ground);
+.fnode.open > .fhead svg {
+  transform: rotate(90deg);
 }
 
 /* picking bookmarks */
@@ -256,119 +223,14 @@ dialog::backdrop {
 .bmk-top small {
   flex: none;
   color: var(--soft);
-  font: 400 12px/16px var(--font-mono);
+  font: 400 13px/18px var(--font-sans);
 }
-.bmk-n {
-  display: grid;
-  min-width: 0;
-}
-.bmk-n b {
-  overflow: hidden;
-  font: 400 15px/20px var(--font-sans);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.bmk .d-row {
-  min-height: 40px;
-  margin: 0;
-  padding: 0 10px 0 6px;
-  gap: 6px;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-.bmk .d-row:hover {
-  background: var(--hover);
-}
-.bmk-h .d-row {
+.bmk-h .cbx {
   flex: none;
-  min-height: 28px;
-}
-.d-row.is-on .bmk-n :is(b, small),
-.d-x .bmk-n :is(b, small) {
-  color: inherit;
+  height: 30px;
 }
 
-/* dialogs, commands, toasts, undo: over the vendor's */
-.set {
-  display: grid;
-  gap: 20px;
-}
-.o-dialog-in {
-  gap: 20px;
-  padding: 20px;
-}
-.o-dialog header {
-  align-items: center;
-}
-.o-dialog h4 {
-  font: 500 20px/28px var(--font-sans);
-  letter-spacing: -0.03em;
-}
-.o-dialog .o-btn {
-  border-radius: 0;
-}
-.o-dialog .o-field > label {
-  color: var(--soft);
-  font: 400 12px/16px var(--font-mono);
-}
-.o-dialog .o-field-box {
-  border-radius: 0;
-  background-color: transparent;
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.o-dialog .o-field-box:focus-within {
-  outline: 0;
-  box-shadow: inset 0 0 0 1px var(--ink);
-}
-.o-command {
-  width: min(560px, calc(100vw - 32px));
-  overflow: hidden;
-}
-.o-command label {
-  height: 52px;
-  border-color: var(--line);
-}
-.o-command input {
-  height: 52px;
-  font-size: 17px;
-}
-.o-command ul {
-  max-height: 324px;
-  padding: 0;
-  scrollbar-width: thin;
-}
-.o-command li {
-  box-sizing: border-box;
-  align-items: center;
-  height: 36px;
-  padding: 0 16px;
-  border-radius: 0;
-  font-size: 14px;
-}
-.o-command li kbd:empty {
-  display: none;
-}
-.o-toasts {
-  right: auto;
-  bottom: calc(var(--margin) - 8px);
-  left: 50%;
-  justify-items: center;
-  transform: translateX(-50%);
-}
-.o-toast,
-.undo-in {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  box-sizing: border-box;
-  height: 40px;
-  padding: 0 14px;
-  font: 400 14px/20px var(--font-sans);
-}
-.o-toast > b {
-  display: none;
-}
+/* messages, and taking back the last change */
 .undo {
   position: fixed;
   bottom: calc(var(--margin) - 8px);
@@ -376,34 +238,104 @@ dialog::backdrop {
   z-index: 41;
   transform: translateX(-50%);
 }
-.undo-in {
-  padding-right: 6px;
+.undo-in,
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 16px;
+  font: 400 14px/20px var(--font-sans);
+  white-space: nowrap;
 }
-.undo-in .o-btn {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 0;
-  font-size: 13px;
+.undo-in {
+  padding-right: 5px;
+}
+.toasts {
+  position: fixed;
+  bottom: calc(var(--margin) - 8px);
+  left: 50%;
+  z-index: 70;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.page:has(.undo-in) .toasts {
+  bottom: calc(var(--margin) + 44px);
+}
+
+/* dialogs */
+.modal {
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+  max-height: calc(var(--vh) - 40px);
+  margin: 18vh auto auto;
+  padding: 0;
+  overflow: hidden;
+}
+.modal::backdrop {
+  background: #00000066;
+}
+.dlg {
+  width: min(420px, calc(var(--vw) - 32px));
+}
+.dlg form {
+  display: grid;
+  gap: 18px;
+  padding: 24px;
+}
+.dlg h2 {
+  margin: 0;
+  font: 600 20px/26px var(--font-sans);
+  letter-spacing: -0.02em;
+}
+.dlg footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
 }
 
 /* commands */
-.o-command {
-  width: min(620px, calc(var(--vw) - 40px));
+.cmd {
+  width: min(600px, calc(var(--vw) - 40px));
 }
-.o-command label {
-  height: 64px;
+.cmd input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 60px;
   padding: 0 20px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  outline: 0;
+  background: none;
+  font: 400 18px/26px var(--font-sans);
 }
-.o-command input {
-  font: 400 20px/28px var(--font-sans);
-  letter-spacing: -0.02em;
+.cmd input::placeholder {
+  color: var(--faint);
 }
-.o-command ul {
+.cmd ul {
   max-height: 400px;
-  padding: 8px 0;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  list-style: none;
+  scrollbar-width: thin;
 }
-.o-command li {
+.cmd li {
   height: 40px;
-  padding: 0 20px;
+  padding: 0 12px;
+  border-radius: var(--r-s);
   font: 400 15px/40px var(--font-sans);
+  cursor: pointer;
+}
+.cmd li[aria-selected='true'] {
+  background: #ffffff24;
+}
+.cmd .hint {
+  padding: 4px 20px 22px;
 }

@@ -1,12 +1,12 @@
 import { background } from '../field/background.js';
 import { createElement as h, useState, useEffect, useRef } from 'react';
-import * as D from '../vendor/dithergrain.js';
 import { parse } from '../lib/bangs.js';
 import { answer } from '../lib/calc.js';
 import { BANGS, CYCLE, ENGINES, PANEL_STYLES } from '../lib/data.js';
 import { api, isExt } from '../lib/env.js';
 import { domain, looksLikeUrl, openRow, go, openUrl } from '../lib/url.js';
 import { Pop } from './motion.js';
+import { Glass } from './parts.js';
 
 // the results keep to the window: as tall as the room under the box
 function fit(el) {
@@ -16,7 +16,7 @@ function fit(el) {
 }
 
 function slug(x) {
-  return String(x || 'brackets')
+  return String(x || 'box')
     .toLowerCase()
     .replace(/\s+/g, '-');
 }
@@ -100,7 +100,7 @@ function ResultPanel(p) {
     { cls: 'pop-rp' },
     h(
       'div',
-      { ref: fit, className: `rp pp p-${st}`, role: 'listbox' },
+      { ref: fit, className: `rp surface p-${st}`, role: 'listbox' },
       ansEl,
       body,
       h(
@@ -392,7 +392,7 @@ function Search(p) {
     const x = Math.min(r.right, r.left + g.measureText(e.target.value.slice(0, e.target.selectionStart || 0)).width);
     if (p.ripple) background.pulse(x, r.top + r.height / 2, 0.3);
   }
-  const look = (p.look || 'Brackets').toLowerCase().replace(/\s+/g, '-'),
+  const look = (p.look || 'Box').toLowerCase().replace(/\s+/g, '-'),
     br = look === 'brackets';
   const eng1 = String(p.engine || 'Search');
   return h(
@@ -402,6 +402,7 @@ function Search(p) {
       'label',
       { className: 'sbox' },
       br ? h('i', { className: 'br', 'aria-hidden': true }) : null,
+      look === 'box' ? h(Glass) : null,
       look === 'crop-marks'
         ? h('span', { className: 'cm', 'aria-hidden': true }, h('i'), h('i'), h('i'), h('i'))
         : null,
@@ -411,7 +412,7 @@ function Search(p) {
       look === 'prompt'
         ? h('span', { className: 'ptag', 'aria-hidden': true }, eng1.toLowerCase(), h('em', null, ' ~ '), '$')
         : null,
-      parsed.bang ? h('span', { className: 'chip' }, h(D.Scramble, { text: parsed.bang.name })) : null,
+      parsed.bang ? h('span', { className: 'chip' }, parsed.bang.name) : null,
       h('input', {
         ref: inputRef,
         value: q,
@@ -463,7 +464,7 @@ function Search(p) {
           { cls: 'pop-rp' },
           h(
             'div',
-            { ref: fit, className: `rp pp p-${s3}` },
+            { ref: fit, className: `rp surface p-${s3}` },
 
             h(
               'ul',

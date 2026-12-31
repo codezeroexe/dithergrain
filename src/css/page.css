@@ -58,15 +58,11 @@
   align-self: end;
   padding-bottom: 4vh;
 }
-.main :is(.gone, .gone > div, .sface) {
+.main :is(.gone, .sface) {
   display: grid;
   justify-items: inherit;
   width: 100%;
 }
-.gone {
-  display: block;
-}
-
 .footg {
   align-self: end;
 }
@@ -137,20 +133,19 @@
   gap: 2px;
 }
 .pb,
-.px,
-.o-ib {
+.px {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
   padding: 0;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--r-s);
   background: none;
   color: var(--soft);
   cursor: pointer;
 }
-:is(.pb, .px, .o-ib):hover {
+:is(.pb, .px):hover {
   background: var(--hover);
   color: var(--ink);
 }

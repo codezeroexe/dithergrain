@@ -44,7 +44,6 @@ export function MotionTab({ s, p, row, group, opt, tog, pick, meter, btn }) {
           ['still', 'Hold still'],
         ]),
       ),
-      row('Dither between changes', null, tog('changeAnim', 'Dither between changes')),
       row('Quiet when idle', 'After 8 s', tog('idle', 'Quiet when idle')),
     ]),
   ];

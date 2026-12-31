@@ -58,12 +58,12 @@ const FIELDS = [
 ];
 
 // 2.5: one panel renderer, styled to match the search box styles (or picked on its own)
-const PANEL_STYLES = ['Brackets', 'Cells', 'Ruler', 'Prompt', 'Crop marks', 'Tab', 'Bare'];
+const PANEL_STYLES = ['Box', 'Brackets', 'Cells', 'Ruler', 'Prompt', 'Crop marks', 'Tab', 'Bare'];
 
 const SIZE = { S: 'sm', M: 'md', L: 'lg' };
 
 // ---- settings data --------------------------------------------------------
-const SEARCH_STYLES = ['Brackets', 'Cells', 'Ruler', 'Prompt', 'Crop marks', 'Tab', 'Bare'];
+const SEARCH_STYLES = ['Box', 'Brackets', 'Cells', 'Ruler', 'Prompt', 'Crop marks', 'Tab', 'Bare'];
 
 const INTROS = ['Field', 'Quick', 'None'];
 

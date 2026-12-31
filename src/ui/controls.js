@@ -1,8 +1,7 @@
-import { createElement as h, useMemo, useRef, useState, useEffect } from 'react';
-import { grain } from '../widgets/grain.js';
+import { createElement as h, useRef, useState, useEffect } from 'react';
 
 // ---- settings controls ------------------------------------------------------
-// The panel's own controls, drawn here rather than taken from the library, so every row has the
+// The panel's own controls, so every row has the
 // same height, the same outline and the same filled selection.
 function Opt(p) {
   // a row of choices; the chosen one is filled
@@ -73,10 +72,8 @@ function Tog(p) {
   );
 }
 
-const BAR = 48; // cells along the bar
-
 function Meter(p) {
-  // a number, as a bar of grain that fills up: press or drag along it, or use the arrow keys
+  // a number, as a bar that fills up: press or drag along it, or use the arrow keys
   const ref = useRef(null);
   const fmt = p.format ? p.format(p.value) : String(p.value);
   function clamp(v) {
@@ -88,15 +85,7 @@ function Meter(p) {
     const v = clamp(p.min + f * (p.max - p.min));
     if (v !== p.value) p.onChange(v);
   }
-  const at = Math.round(((p.value - p.min) / (p.max - p.min)) * (BAR - 1));
-  const bar = useMemo(
-    () =>
-      grain(BAR * 4, 16, (x) => (x > at ? 0 : x === at ? 1 : 0.2 + 0.7 * (x / Math.max(at, 1)) ** 1.6), {
-        cell: 4,
-        cls: 'floor',
-      }),
-    [at],
-  );
+  const at = `${((p.value - p.min) / (p.max - p.min)) * 100}%`;
   return h(
     'div',
     { className: 'meter' },
@@ -131,8 +120,8 @@ function Meter(p) {
           p.onChange(clamp(p.value + d * p.step));
         },
       },
-      h('span', { dangerouslySetInnerHTML: { __html: bar } }),
-      h('i', { style: { left: `${(at / (BAR - 1)) * 100}%` } }),
+      h('span', null, h('b', { style: { width: at } })),
+      h('i', { style: { left: at } }),
     ),
     h('output', { className: 'mv' }, fmt),
   );

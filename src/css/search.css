@@ -1,4 +1,4 @@
-/* The search: one line, seven looks. Its results wear the menu surface in the same look. */
+/* The search: one line, in several looks. Its results wear the menu surface in the same look. */
 .search {
   --h: 60px;
   --fs: 22px;
@@ -62,12 +62,34 @@
   font: 400 13px/1 var(--font-mono);
 }
 .search .chip {
+  border-radius: var(--r-s);
   flex: none;
   padding: 0 9px;
   background: var(--ink);
   color: var(--ground);
   font: 500 14px/26px var(--font-sans);
   white-space: nowrap;
+}
+
+/* Box: a plain field */
+.s-box .sbox {
+  padding: 0 20px;
+  border-radius: var(--r-s);
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.s-box .sbox:hover {
+  background: #ffffff1a;
+}
+.s-box .sbox:focus-within {
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.s-box .mag {
+  flex: none;
+  color: var(--soft);
+}
+.s-box input {
+  caret-shape: auto;
 }
 
 /* Brackets: drawn the full height of the line, and they close in on it when it is in use */
@@ -83,7 +105,7 @@
   width: 11px;
   border: 1.5px solid var(--soft);
   border-right: 0;
-  transition: transform var(--duration-200) var(--ease-standard);
+  transition: transform var(--fade) var(--ease);
 }
 .s-brackets .br:last-child {
   right: 0;
@@ -101,7 +123,7 @@
 /* Cells: the engine, the words, the key */
 .s-cells .sbox {
   gap: 0;
-  box-shadow: inset 0 0 0 1px var(--gray-alpha-500);
+  box-shadow: inset 0 0 0 1px var(--edge);
 }
 .s-cells .etag {
   display: grid;
@@ -109,7 +131,7 @@
   align-self: stretch;
   place-items: center;
   padding: 0 20px;
-  box-shadow: inset -1px 0 0 var(--gray-alpha-500);
+  box-shadow: inset -1px 0 0 var(--edge);
   color: var(--soft);
   font: 500 15px/20px var(--font-sans);
 }
@@ -118,7 +140,7 @@
 }
 .s-cells .hint {
   align-self: stretch;
-  box-shadow: inset 1px 0 0 var(--gray-alpha-500);
+  box-shadow: inset 1px 0 0 var(--edge);
 }
 .s-cells .hint kbd {
   width: var(--h);
@@ -152,7 +174,7 @@
 }
 .s-ruler .sbox::after {
   right: 0;
-  --c: var(--gray-alpha-500);
+  --c: var(--edge);
 }
 .s-ruler .rfill {
   z-index: 1;
@@ -191,8 +213,8 @@
   height: 14px;
   border: 0 solid var(--soft);
   transition:
-    width var(--duration-200) var(--ease-standard),
-    height var(--duration-200) var(--ease-standard);
+    width var(--fade) var(--ease),
+    height var(--fade) var(--ease);
 }
 .s-crop-marks .cm i:nth-child(-n + 2) {
   top: 0;
@@ -221,7 +243,7 @@
 }
 .s-tab .sbox {
   padding: 0 18px;
-  box-shadow: inset 0 0 0 1px var(--gray-alpha-500);
+  box-shadow: inset 0 0 0 1px var(--edge);
 }
 .s-tab .tlbl {
   position: absolute;
@@ -229,7 +251,7 @@
   left: 0;
   height: 28px;
   padding: 0 14px;
-  background: var(--gray-300);
+  background: #ffffff2e;
   color: var(--soft);
   font: 500 14px/28px var(--font-sans);
 }
@@ -271,8 +293,6 @@
   max-height: 460px;
   overflow: auto;
   overscroll-behavior: contain;
-  background: var(--ground);
-  box-shadow: inset 0 0 0 1px var(--line);
   scrollbar-width: none;
   text-align: left;
 }
@@ -305,17 +325,17 @@
 }
 .rp .rd {
   color: var(--faint);
-  font: 400 13px/18px var(--font-mono);
+  font: 400 13px/18px var(--font-sans);
 }
 .rp .rk {
   min-width: 64px;
   color: var(--soft);
-  font: 400 13px/18px var(--font-mono);
+  font: 400 13px/18px var(--font-sans);
   text-align: right;
 }
 .rp .rx {
   color: var(--faint);
-  font: 400 13px/18px var(--font-mono);
+  font: 400 13px/18px var(--font-sans);
 }
 .rp li.first {
   margin-top: 17px;
@@ -352,7 +372,7 @@
 .rp .rft {
   position: sticky;
   bottom: 0;
-  background: var(--ground);
+  background: #1b1a1c;
   display: flex;
   gap: 20px;
   padding: 0 24px;
@@ -364,6 +384,26 @@
   display: flex;
   align-items: center;
   gap: 8px;
+}
+/* Box */
+.p-box ul {
+  padding: 8px;
+}
+.p-box li {
+  padding: 0 14px;
+  border-radius: var(--r-s);
+}
+.p-box li.first::before {
+  right: 6px;
+  left: 6px;
+}
+.search .rp.p-box li.on,
+.search .rp.p-box li.on * {
+  background: #ffffff24;
+  color: var(--ink);
+}
+.search .rp.p-box li.on * {
+  background: none;
 }
 /* the row in hand is filled, unless its look marks it another way */
 .rp li.on,
@@ -418,7 +458,7 @@
 }
 .p-cells li.first {
   margin-top: 0;
-  border-top: 1px solid var(--gray-alpha-500);
+  border-top: 1px solid var(--edge);
 }
 .p-cells li.first::before {
   display: none;
@@ -460,7 +500,7 @@
   display: inline-block;
   height: 26px;
   padding: 0 14px;
-  background: var(--gray-300);
+  background: #ffffff2e;
   color: var(--soft);
   font: 500 13px/26px var(--font-sans);
 }
@@ -500,6 +540,7 @@
 }
 .cyc span {
   padding: 5px 12px;
+  border-radius: var(--r-s);
 }
 .cyc span.on {
   background: var(--ink);

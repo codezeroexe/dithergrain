@@ -1,6 +1,7 @@
 // The settings: a full-height sheet on one side of the page, one section at a time.
 import { createElement as h, useEffect, useMemo, useRef, useState } from 'react';
 import { Gone } from '../motion.js';
+import { Button, Cross } from '../parts.js';
 import { WidgetsTab } from '../../widgets/settings-tab.js';
 import { BackgroundTab } from './background.js';
 import { CenterTab } from './center.js';
@@ -38,12 +39,12 @@ const OWNS = {
   Shortcuts:
     'shortcuts linksPlace linksAlign linksMax linksRows linksMore tile tileLook tileFace folderLook folderView',
   Widgets: 'widgetsOn widgetFace widgetWeight widgetHours weekStart',
-  Motion: 'intro introWhen motion effects battery changeAnim idle',
+  Motion: 'intro introWhen motion effects battery idle',
 };
 const defaultsOf = (section) =>
   Object.fromEntries((OWNS[section]?.split(' ') || []).filter((k) => k in DEFAULTS).map((k) => [k, DEFAULTS[k]]));
 
-const SHEET_W = 712;
+const SHEET_W = 728;
 
 // how much of these parts a strip of the window would cover
 function covered(sel, x0, x1) {
@@ -154,42 +155,37 @@ export function Settings(p) {
       ),
       h(
         'section',
-        { className: `sbody${finding ? ' finding' : ''}`, ref: body, 'aria-label': finding ? 'Found' : cur },
+        { className: 'smain', 'aria-label': finding ? 'Found' : cur },
         h(
           'header',
           { className: 'shead' },
           h('h2', null, finding ? 'Found' : cur),
           !finding && changed.length
-            ? h('button', { type: 'button', className: 'sbtn sreset', onClick: reset }, 'Reset section')
+            ? h(Button, { tone: 'quiet', className: 'sreset', onClick: reset }, 'Reset section')
             : null,
           h(
             'button',
             { type: 'button', className: 'px', 'aria-label': 'Close settings', title: 'Close (Esc)', onClick: onClose },
-            h(
-              'svg',
-              { viewBox: '0 0 12 12', width: 14, height: 14, 'aria-hidden': true },
-              h('path', {
-                d: 'M2 2l8 8M10 2l-8 8',
-                stroke: 'currentColor',
-                strokeWidth: 1.2,
-                strokeLinecap: 'square',
-              }),
-            ),
+            h(Cross),
           ),
         ),
-        finding
-          ? [
-              ...Object.entries(TABS).map(([k, Tab]) =>
-                h(
-                  'div',
-                  { key: k, className: 'sfound' },
-                  h('button', { type: 'button', onClick: () => jump(k) }, k),
-                  h(Tab, kit(p, k, find)),
+        h(
+          'div',
+          { className: `sbody${finding ? ' finding' : ''}`, ref: body },
+          finding
+            ? [
+                ...Object.entries(TABS).map(([k, Tab]) =>
+                  h(
+                    'div',
+                    { key: k, className: 'sfound' },
+                    h('button', { type: 'button', onClick: () => jump(k) }, k),
+                    h(Tab, kit(p, k, find)),
+                  ),
                 ),
-              ),
-              h('p', { key: 'none', className: 'hint none' }, 'No setting by that name'),
-            ]
-          : h(TABS[cur], { key: cur, ...kit(p) }),
+                h('p', { key: 'none', className: 'hint none' }, 'No setting by that name'),
+              ]
+            : h(TABS[cur], { key: cur, ...kit(p) }),
+        ),
       ),
     ),
   );

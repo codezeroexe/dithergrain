@@ -30,7 +30,7 @@ export const OPTIONS = {
   invert: false,
 };
 
-const PANE_MS = 820; // a pane arrives and leaves with the part it sits under
+const PANE_MS = 160; // a pane arrives and leaves with the part it sits under
 
 export class Stage {
   constructor(canvas) {

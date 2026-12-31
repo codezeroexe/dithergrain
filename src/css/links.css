@@ -42,7 +42,6 @@
 }
 .tb-row {
   display: flex;
-  gap: 4px 20px;
   min-width: 0;
 }
 :is(.tall, .edit) > .tb-row {
@@ -86,34 +85,42 @@
   justify-content: flex-end;
 }
 
-/* the brackets hug the word, and dig in as the pointer arrives */
 .bl {
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
   color: var(--ink);
+  font: 500 15px/34px var(--font-sans);
   letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
 }
-.bl.d-btn-sm {
-  font-size: 15px;
+.bl-md {
+  font-size: 17px;
+  line-height: 40px;
 }
-.bl > span {
-  padding: 0 0.6ch;
-}
-.bl > s {
-  width: calc(var(--k, 0) * 1ch);
-}
-.bl > i:is(:first-child, :last-child) {
-  transform: none;
+.bl-lg {
+  font-size: 21px;
+  line-height: 50px;
 }
 .bl > i {
+  display: none;
   color: var(--faint);
+  font-style: normal;
 }
-.bl:is(:hover, [aria-expanded='true']) > i {
-  color: var(--ink);
+.bl:not(.still):is(:hover, [aria-expanded='true']) {
+  background: #ffffff24;
 }
-.bl:is(:hover, [aria-expanded='true']) > span {
+.bl.lead {
   background: var(--ink);
   color: var(--ground);
+}
+.bl.lead:hover {
+  background: #dcd9db;
 }
 .bl.still {
   cursor: inherit;
@@ -122,52 +129,63 @@
   gap: 8px;
 }
 .edit .bi {
-  padding: 0 4px;
-  box-shadow: inset 0 0 0 1px var(--line);
+  border-radius: var(--r-s);
+  background: #ffffff1f;
   cursor: grab;
+}
+.edit .bi:last-child:not(:has(.bi-x)) {
+  background: none;
+}
+.bi-x {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 3px 0 -6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--soft);
+  cursor: pointer;
+}
+.bi-x:hover {
+  background: #ffffff33;
+  color: var(--ink);
 }
 .edit .bi:active {
   cursor: grabbing;
 }
 
 /* looks */
-:is(.tl-cells, .tl-plain, .tl-underline, .tl-index) .bl > :is(i, s),
-.tl-terminal .bl > :is(i, s) {
-  display: none;
+.tb-row {
+  gap: 4px;
 }
-:is(.tl-plain, .tl-underline, .tl-index, .tl-terminal) .tb-row {
-  gap: 4px 14px;
+/* the words start on the page's margin, their hover reaches past it */
+:is(.tl-plain, .tl-brackets, .tl-underline, .tl-index, .tl-terminal) .tb:not(.edit) > .tb-row {
+  margin: 0 -10px;
 }
-.tl-cells .tb-row {
-  gap: 4px 0;
+.tl-brackets .bl > i {
+  display: inline;
 }
 .tl-cells .bl {
-  margin-right: -1px;
-  padding: 0 10px;
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.tl-cells .bl:is(:hover, [aria-expanded='true']) {
-  background: var(--ink);
+  background: #ffffff1f;
 }
 .tl-underline .bl > span {
-  padding: 0;
-  overflow: visible;
   line-height: 1.5;
   box-shadow: 0 1px 0 var(--soft);
 }
-.tl-underline .bl {
-  margin: 0 6px;
+.tl-underline .bl:not(.still):hover {
+  background: none;
 }
 .tl-underline .bl:hover > span {
-  background: none;
   box-shadow: 0 2px 0 var(--ink);
-  color: var(--ink);
 }
 .tl-terminal .bl {
   font-family: var(--font-mono);
 }
 .tl-terminal .bl > span::before {
-  margin-right: -0.4ch;
+  margin-right: 0.4ch;
   content: '>';
   color: var(--faint);
 }

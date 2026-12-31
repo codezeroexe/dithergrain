@@ -2,6 +2,7 @@ import { createElement as h } from 'react';
 import { allow, REFUSED } from '../../lib/permissions.js';
 import { CYCLE, SEARCH_STYLES, ENGINES, PANEL_STYLES, BANGS } from '../../lib/data.js';
 import { Tog } from '../controls.js';
+import { Check } from '../parts.js';
 import { SearchLook } from './looks.js';
 
 export function SearchTab({ s, set, p, row, extra, group, patch, opt, tog, pick, looks, face }) {
@@ -53,19 +54,17 @@ export function SearchTab({ s, set, p, row, extra, group, patch, opt, tog, pick,
             const cur = s.cycle && s.cycle.length ? s.cycle : CYCLE,
               on = cur.includes(b.key);
             return h(
-              'label',
-              { key: b.key, className: `cbx${on ? ' on' : ''}` },
-              h('input', {
-                type: 'checkbox',
-                checked: on,
+              Check,
+              {
+                key: b.key,
+                on,
+                note: `!${b.key}`,
                 onChange() {
                   const n = on ? cur.filter((k) => k !== b.key) : cur.concat([b.key]);
                   if (n.length) set({ cycle: n });
                 },
-              }),
-              h('i', { 'aria-hidden': true }, on ? '\u00d7' : ''),
-              h('span', null, b.name),
-              h('small', null, `!${b.key}`),
+              },
+              b.name,
             );
           }),
         ),

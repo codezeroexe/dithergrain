@@ -53,7 +53,9 @@ function Colors({ s, set }) {
 }
 
 // what the control of its own does, where its name does not say
-const KNOB = { image: 'How much the picture moves; 0 holds it still' };
+const KNOB = {
+  image: 'How much the picture moves; 0 holds it still',
+};
 
 export function BackgroundTab({ s, set, p, row, extra, group, patch, opt, tog, pick, meter, rmeter, btn }) {
   const { field } = s;
@@ -230,7 +232,7 @@ export function BackgroundTab({ s, set, p, row, extra, group, patch, opt, tog, p
           ),
           row('Light under the pointer', null, tog('pointer', 'Light under the pointer')),
           row('Click effects', 'Each background answers a press its own way', tog('press', 'Click effects')),
-          row('Ripples', 'A ring of light around each press', tog('ripples', 'Ripples')),
+          row('Rings', 'A ring of light around each press', tog('ripples', 'Rings')),
         ]),
     field === 'bare'
       ? null
